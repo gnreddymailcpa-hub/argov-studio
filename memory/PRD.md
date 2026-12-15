@@ -70,3 +70,11 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - Milestone 3C (2026-12-15): verdict FAIL (iteration_4 found 23 issues: 14 high, 9 medium). Report: staging/M3C_REPORT.md. NEW-01: the emergent-dec-15 branch contains backups/. No fixes made yet; waiting for user approval.
 - Milestone 3D (ff40dc6, 2026-12-15): implementation complete for all 23 iteration_4 findings. INC-01: emergent-dec-15 history rewritten (cf6296d). 21 pytest tests pass. Browser acceptance testing (4 personas) and the retest round are still pending. sa-verify+clerk_test@example.com is NOT currently a Super Admin; add it to SUPER_ADMIN_EMAIL only while browser testing runs.
 - Milestone 3D final (0dde8cf, 2026-12-15): verdict FAIL. Browser journeys PASS for Owner, Editor, Viewer, Super Admin MFA, sign-out and privacy. 21/21 pytest pass. iteration_5: 24 findings, 4 fixed (070, 128, 129, 124), 10 material highs open. Report: staging/M3D_REPORT.md. Temporary Super Admin removed. The mongod open-files limit is not persistent (needs the platform).
+
+## 2026-12-15 — M3D Release Closure (Option B, 131-credit cap)
+- Implemented the 17 corrections through shared components: core/safe.py (lease), core/gate.py (recovery gate), the usage journal in meter.py, and instructions.run_prompt.
+- Added PUT /api/conversations (private chat history saved without the workspace version).
+- Viewers can now read the governance inventory.
+- Tests: 26/26 passing.
+- Independent review iteration_6: FAIL, with remaining high findings (lease renewal/fencing, crash windows, operator identity, MFA during restore). See staging/M3D_CLOSURE_REPORT.md.
+- Next: get approval to close the iteration_6 high findings. emergent-staging on GitHub needs the workspace source (Save to GitHub) once INC-01 is cleared.

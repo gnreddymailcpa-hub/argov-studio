@@ -152,7 +152,10 @@ async def main(folder, target, force, include_all, rollback=False, drain_timeout
     if [n for n in present if await tdb[n].estimated_document_count()] and not force and not rollback:
         raise SystemExit(f"Target {target} is not empty. Use --force to replace it.")
     if live:  # recovery gate: lock changes, then wait for requests already in progress to finish before any snapshot
-        await gate.lock(tdb, "database restore")
+        if rollback:  # the interrupted restore still holds the lock; the rollback continues under it
+            await tdb.platform_settings.update_one({"key": "maintenance"}, {"$set": {"value": {"active": True, "reason": "database rollback", "since": datetime.now(timezone.utc).isoformat()}}}, upsert=True)
+        else:
+            await gate.lock(tdb, "database restore")
         try:
             await gate.drain(tdb, drain_timeout)
         except gate.Locked:

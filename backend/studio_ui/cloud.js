@@ -63,7 +63,7 @@ async function flush(){
  cloud.saving=true;cloud.pending=false
  try{
  if(cloud.lastShared===sharedKey()&&agents.every(x=>x.agentId))return await saveConversations()
- let sent=agents.slice(),r=await fetch(scopedPath('/api/workspace'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({version:cloud.version,data:snapshot()})})
+ let sent=agents.slice(),sentKey=sharedKey(),r=await fetch(scopedPath('/api/workspace'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({version:cloud.version,data:snapshot()})})
  let j=await r.json()
  if(r.ok&&Array.isArray(j.ids))j.ids.forEach((id,i)=>{let x=sent[i];if(x&&agents.includes(x))x.agentId=id})
  let blocked=r.ok&&Array.isArray(j.notices)?j.notices:[],x0=id=>agents.find(y=>y.agentId===id)?.nameInput
@@ -71,7 +71,7 @@ async function flush(){
  if(blocked.length){persist('studio1',agents);if(typeof render==='function')render()}
  if(r.ok&&!j.version)throw Error('Missing cloud save confirmation.')
  if(!r.ok){cloud.conflict=r.status===409;throw Error(j.error)}
- cloud.version=j.version;cloud.saving=false;cloud.lastShared=sharedKey()
+ cloud.version=j.version;cloud.saving=false;cloud.lastShared=sentKey
  if(blocked.length){cloud.notice=blocked.map(n=>(n.name||x0(n.agentId)||'Agent')+': '+n.error).join(' ');cloud.blockedIds=new Set(blocked.map(n=>n.agentId));if(typeof render==='function')render()}
  if(cloud.pending)return flush()
  syncText(cloud.notice?cloud.notice+' · Cloud saved':'Cloud saved · '+cloud.account)
@@ -83,7 +83,8 @@ async function flush(){
  }
 }
 const CONVO=['recall','draftChat','liveChat']
-function sharedKey(){return JSON.stringify({...snapshot(),agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>!CONVO.includes(k))))})}
+// organization activity and tool logs are not shared edits: they never force a version-checked save on their own
+function sharedKey(){return JSON.stringify({...snapshot(),...(orgId?{events:undefined,logs:undefined}:{}),agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>!CONVO.includes(k))))})}
 async function saveConversations(){
  // chat history is private per user and saved without the shared workspace version, so colleagues never conflict
  let r=await fetch(scopedPath('/api/conversations'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>k==='agentId'||CONVO.includes(k))))})})
