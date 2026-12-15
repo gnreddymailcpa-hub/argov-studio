@@ -97,11 +97,8 @@ async def _verify(ident: Identity, code: str, allow_recovery: bool) -> bool:
     secret = _fernet.decrypt(rec["secret_enc"].encode()).decode()
     totp, entered, now = pyotp.TOTP(secret), code.strip().replace(" ", ""), time.time()
     step = next((totp.timecode(now + o * 30) for o in (-1, 0, 1) if totp.at(now + o * 30) == entered), None) if entered.isdigit() else None
-    ok = step is not None and step > rec.get("last_step", -1)  # each TOTP code works once (replay protection)
-    if ok:
-        await MfaStore.put(ident.user_id, {"last_step": step})
-    if not ok and allow_recovery and _hash(code) in rec.get("recovery_hashes", []):
-        await MfaStore.put(ident.user_id, {"recovery_hashes": [h for h in rec["recovery_hashes"] if h != _hash(code)]})
+    ok = step is not None and await MfaStore.advance_step(ident.user_id, step)  # each TOTP code works once, atomically
+    if not ok and allow_recovery and await MfaStore.consume_recovery(ident.user_id, _hash(code)):
         await Audit.log("platform", ident.email, "mfa_recovery_code_used")
         ok = True
     if not ok:

@@ -39,6 +39,20 @@ async def main(name):
     async for r in d.agent_registry.find({}, {"agent_id": 1}):
         if not await d.assets.count_documents({"asset_id": r["agent_id"]}):
             problems.append(f"agent_registry {r['agent_id']} not migrated to assets")
+    import hashlib
+    fp = lambda o: hashlib.sha256(json.dumps(o, sort_keys=True, default=str).encode()).hexdigest()
+    asset_ids = set(await d.assets.distinct("asset_id"))
+    async for a in d.assets.find({"lifecycle_status": "published"}):
+        w = await d.workspaces.find_one({"workspace_id": a["workspace_id"], "saved": True})
+        row = await d.agents.find_one({"workspace_id": a["workspace_id"], "version": (w or {}).get("version"), "config.agentId": a["asset_id"]})
+        if not row or not a.get("published_hash") or fp(row["config"].get("published")) != a["published_hash"]:
+            problems.append(f"published asset {a['asset_id']} does not match its committed snapshot")
+    for aid in await d.approval_requests.distinct("agent_id"):
+        if aid != "builder" and aid not in asset_ids:
+            problems.append(f"approvals reference missing asset {aid}")
+    for aid in await d.execution_audit.distinct("agent_id"):
+        if aid and aid not in asset_ids:
+            problems.append(f"execution audit references missing asset {aid}")
     for coll, (validator, _) in COLLECTIONS.items():
         bad = await d[coll].count_documents({"$nor": [validator]})
         if bad:

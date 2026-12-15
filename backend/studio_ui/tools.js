@@ -66,7 +66,7 @@ async function requestAI(input,instructions,build,v){
  let tools=build?[]:allowed(agent).map(name=>({type:'function',name,description:kit[name][1],parameters:{type:'object',properties:{value:{type:'string'}},required:['value'],additionalProperties:false},strict:true}))
  if(!build)tools.push(...externalFunctions(agent).map(({label,...spec})=>spec))
  for(let round=0;round<=3;round++){
- let r=await fetch(scopedPath('/api/run'),{signal:AbortSignal.timeout(65000),method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:agent.nameInput,agentId:build?undefined:agent.agentId,kind:build?'Builder':'Chat',key,input,instructions,tools:round===3?[]:tools})}),j=await r.json()
+ let r=await fetch(scopedPath('/api/run'),{signal:AbortSignal.timeout(65000),method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:agent.nameInput,agentId:build?undefined:agent.agentId,mode:!build&&agents[idx]?.published===agent?'published':'draft',kind:build?'Builder':'Chat',key,input,instructions,tools:round===3?[]:tools})}),j=await r.json()
  if(revision!==v)throw Error('Configuration changed. Run again.')
  record(build,r.ok)
  if(!r.ok)throw Error(j.error)

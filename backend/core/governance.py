@@ -77,8 +77,8 @@ async def evaluate(ctx: dict) -> tuple[Decision, dict | None]:
         if agent["risk_class"] == "prohibited":
             d.add("DENY", "This agent is classified as prohibited risk.")
             return d, agent
-        if agent["lifecycle_status"] == "draft" and ctx["kind"] != "Publish":
-            d.add("MONITOR", "Draft agent run is monitored.")
+        if ctx.get("mode", "draft") == "draft" and ctx["kind"] != "Publish":
+            d.add("MONITOR", "Draft test run (browser configuration) is monitored.")
         if ctx["model"] not in agent.get("approved_model_ids", []):
             d.add("DENY", f"Model {ctx['model']} is not approved for this agent.")
             return d, agent
@@ -86,7 +86,7 @@ async def evaluate(ctx: dict) -> tuple[Decision, dict | None]:
             if ctx["tool"] not in assets.LOCAL_TOOLS:
                 d.add("DENY", "External tool actions are disabled in staging until secure server-side execution is available.")
                 return d, agent
-            if ctx["tool"] not in agent.get("tool_permissions", {}):
+            if ctx["tool"] not in ctx.get("tool_permissions", agent.get("tool_permissions", {})):
                 d.add("DENY", f"The {ctx['tool']} tool is not permitted for this agent. Enable it in the agent's saved tool settings.")
                 return d, agent
         if ctx["kind"] == "Publish" and agent["risk_class"] == "high":
@@ -108,7 +108,8 @@ async def evaluate(ctx: dict) -> tuple[Decision, dict | None]:
 def binding(ctx, agent) -> dict:
     """Everything an approval is bound to; any change produces a different binding and invalidates the grant."""
     return {"tenant_id": ctx["tenant_id"], "workspace_id": ctx["workspace_id"], "requested_by": ctx["user_id"], "agent_id": (agent or {}).get("asset_id", "builder"),
-            "agent_version": (agent or {}).get("version", 0), "action": ctx["kind"] if not ctx.get("tool") else "Tool", "tool": ctx.get("tool"),
+            "agent_version": ctx["published_version"] if ctx.get("mode") == "published" else (agent or {}).get("version", 0),
+            "mode": ctx.get("mode", "draft"), "published_hash": ctx.get("published_hash"), "action": ctx["kind"] if not ctx.get("tool") else "Tool", "tool": ctx.get("tool"),
             "tool_args_hash": _hash(ctx.get("tool_args")) if ctx.get("tool") else None, "input_hash": ctx["input_hash"], "policy_fingerprint": ctx.get("policy_fingerprint")}
 
 
@@ -147,7 +148,8 @@ async def audit(execution_id, ctx, agent, step, decision: Decision, outcome, usa
     u = usage or {}
     await db.execution_audit.insert_one({
         "event_id": new_id(), "execution_id": execution_id, "tenant_id": ctx["tenant_id"], "user_id": ctx["user_id"], "step": step,
-        "agent_id": (agent or {}).get("asset_id"), "agent_version": (agent or {}).get("version"), "agent_name": (agent or {}).get("name"), "kind": ctx["kind"],
+        "agent_id": (agent or {}).get("asset_id"), "agent_version": (agent or {}).get("version"), "agent_name": (agent or {}).get("name"), "kind": ctx["kind"], "mode": ctx.get("mode", "draft"),
+        "published_version": ctx.get("published_version"),
         "model": ctx["model"], "tool_name": ctx.get("tool"), "decision": decision.as_dict(), "outcome": outcome, "input_hash": ctx["input_hash"],
         "input_tokens": int(u.get("input", 0)), "output_tokens": int(u.get("output", 0)), "cached_tokens": int(u.get("cached", 0)), "cost_nanousd": int(u.get("cost", 0)),
         "timestamp": now_iso()})
