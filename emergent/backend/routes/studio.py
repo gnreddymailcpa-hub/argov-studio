@@ -10,13 +10,13 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from emergentintegrations.llm.chat import LlmChat
 
-from core import governance as gov, meter
+from core import assets, governance as gov, meter
+from core.authz import UUID, load_org
 from core.admin_mfa import mfa_elevated
 from core.db import Audit, Orgs, RateLimits, Workspaces, new_id
 from core.identity import Identity, current_identity, same_origin
 
 router = APIRouter(prefix="/api")
-UUID = re.compile(r"^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$")
 UI = Path(__file__).resolve().parent.parent / "studio_ui"
 SCRIPTS = ['studio.js', 'extensions.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
            'activation.js', 'catalog.js', 'provider-ui.js', 'costs.js', 'billing.js', 'market-schema.js', 'marketplace.js', 'privacy.js', 'legal.js']
@@ -41,6 +41,8 @@ def _build_html():
 
 
 HTML, SCRIPT_HASH = _build_html()
+# Preview wrapper origins are allowed only outside the live (production) Clerk instance.
+FRAME_ANCESTORS = "'self'" if os.environ.get("CLERK_PUBLISHABLE_KEY", "").startswith("pk_live_") else os.environ["STUDIO_FRAME_ANCESTORS"]
 
 
 async def limited(request: Request, ident: Identity = Depends(current_identity)) -> Identity:
@@ -69,7 +71,7 @@ def is_json(request: Request):
 @router.get("/studio", response_class=HTMLResponse)
 async def studio(ident: Identity = Depends(current_identity)):
     csp = (f"default-src 'self'; img-src 'self' data:; script-src 'sha256-{SCRIPT_HASH}'; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; "
-           f"object-src 'none'; base-uri 'none'; frame-ancestors {os.environ['STUDIO_FRAME_ANCESTORS']}; worker-src 'none'; form-action 'self'")
+           f"object-src 'none'; base-uri 'none'; frame-ancestors {FRAME_ANCESTORS}; worker-src 'none'; form-action 'self'")
     return HTMLResponse(HTML, headers={"Content-Security-Policy": csp, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"})
 
 
@@ -95,22 +97,6 @@ def org_info(org, member, members, invites):
         info["members"] = [{"uid": m["user_id"], "email": m["email"], "role": m["role"]} for m in members]
         info["invites"] = [{"email": i["email"], "role": i["role"], "expiry": i["expiry"]} for i in invites]
     return info
-
-
-async def load_org(oid, ident):
-    """Returns (org, member) or an error response. Membership is always read server-side."""
-    if not oid or not UUID.match(oid):
-        return None, None, j({"error": "Organization access denied."}, 403)
-    org = await Orgs.get(oid)
-    member = await Orgs.membership(oid, ident.user_id) if org else None
-    if not org:
-        return None, None, j({"error": "Organization access denied."}, 403)
-    if org.get("suspended") or (member or {}).get("suspended"):
-        return None, None, j({"error": "Organization access is suspended."}, 403)
-    if org["month"] != month():
-        await Orgs.update(oid, {"used": 0, "month": month()})
-        org.update(used=0, month=month())
-    return org, member, None
 
 
 async def invites_of(oid):
@@ -238,11 +224,14 @@ async def workspace(request: Request, ident: Identity = Depends(limited)):
         return j({"error": "Invalid workspace collections."}, 400)
     if not isinstance(version, str) or not isinstance(data, dict) or not isinstance(data.get("agents"), list) or not all(isinstance(a, dict) for a in data["agents"]):
         return j({"error": "Invalid workspace."}, 400)
-    await gov.assign_ids(wid, data["agents"])
+    await assets.assign_ids(wid, data["agents"])
+    blocked, changes = await publish_gate(wid, data["agents"], ident, "Owner")
+    if blocked:
+        return blocked
     new = await Workspaces.save(wid, version, data, "person", owner_id=ident.user_id)
     if new:
-        await gov.sync_inventory(wid, wid, data["agents"], ident.email)
-    return j({"version": new}) if new else j({"error": "Another tab saved changes. Download your edits before reloading."}, 409)
+        await commit_assets(wid, data["agents"], changes, ident)
+    return j({"version": new, "ids": [a["agentId"] for a in data["agents"]]}) if new else j({"error": "Another tab saved changes. Download your edits before reloading."}, 409)
 
 
 async def org_workspace(request, ident, oid):
@@ -272,11 +261,47 @@ async def org_workspace(request, ident, oid):
     snap = lambda x: json.dumps([a.get("published") for a in x.get("agents", [])], sort_keys=True)
     if member["role"] != "Owner" and (org.get("governance") or {}).get("ownerPublish") and snap(d) != snap(data):
         return j({"error": "Only an owner can change published snapshots."}, 403)
-    await gov.assign_ids(wid, d["agents"])
+    await assets.assign_ids(wid, d["agents"])
+    blocked, changes = await publish_gate(wid, d["agents"], ident, member["role"])
+    if blocked:
+        return blocked
     new = await Workspaces.save(wid, ws["version"], d, "org", org_id=oid)
     if new:
-        await gov.sync_inventory(wid, wid, d["agents"], ident.email)
-    return j({"version": new}) if new else j({"error": "Workspace changed. Back up your edits and reload."}, 409)
+        await commit_assets(wid, d["agents"], changes, ident)
+    return j({"version": new, "ids": [a["agentId"] for a in d["agents"]]}) if new else j({"error": "Workspace changed. Back up your edits and reload."}, 409)
+
+
+# ---------- single authoritative publishing status ----------
+async def publish_gate(wid, agents_in, ident, role):
+    """The registry's lifecycle_status is authoritative. A new or changed published snapshot passes the governance gate first."""
+    changes = []
+    current = {a["asset_id"]: a for a in await assets.active(wid)}
+    for a in agents_in:
+        snap = a.get("published")
+        h = assets.fingerprint(snap) if snap else None
+        cur = current.get(a["agentId"])
+        if h == (cur or {}).get("published_hash"):
+            continue
+        if h is None:
+            changes.append((a["agentId"], None))
+            continue
+        if cur is None:
+            return j({"error": "Save the agent once before publishing it.", "decision": {"effect": "DENY"}}, 409), []
+        ctx = {"tenant_id": wid, "workspace_id": wid, "user_id": ident.user_id, "email": ident.email, "role": role, "kind": "Publish",
+               "asset_id": a["agentId"], "model": ":".join(MODEL), "input_hash": h}
+        decision, agent = await gov.evaluate(ctx)
+        if decision.effect in ("DENY", "REQUIRE_APPROVAL"):
+            await gov.audit(new_id(), ctx, agent, "publish", decision, "denied" if decision.effect == "DENY" else "pending_approval")
+            msg = ("Publishing blocked: " + decision.reasons[-1]) if decision.effect == "DENY" else "Publishing needs approval. " + decision.reasons[-1] + "."
+            return j({"error": msg, "decision": decision.as_dict()}, 403), []
+        changes.append((a["agentId"], h))
+    return None, changes
+
+
+async def commit_assets(wid, agents_in, changes, ident):
+    await assets.sync_agents(wid, wid, agents_in, ident.email)
+    for aid, h in changes:
+        await assets.set_published(aid, h, ident.email)
 
 
 # ---------- AI run ----------
@@ -339,8 +364,8 @@ async def run(request: Request, ident: Identity = Depends(limited)):
     else:
         org, member, scope, name = None, {"role": "Owner"}, "person-" + ident.user_id, ident.email
     ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email, "role": member["role"], "kind": body.get("kind") if isinstance(body.get("kind"), str) else "Chat",
-           "agent_name": body.get("agent") if isinstance(body.get("agent"), str) else "", "agent_id": body.get("agentId") if isinstance(body.get("agentId"), str) else None,
-           "model": ":".join(MODEL), "input_hash": gov.input_hash(body)}
+           "asset_id": body.get("agentId") if isinstance(body.get("agentId"), str) else None, "tools_offered": [t["name"] for t in tools],
+           "model": ":".join(MODEL), "input_hash": gov.input_hash(body), "estimated_cost_usd": await meter.estimate_usd(body)}
     execution_id = new_id()
     decision, agent = await gov.evaluate(ctx)
     if decision.effect in ("DENY", "REQUIRE_APPROVAL"):
@@ -383,7 +408,7 @@ async def run(request: Request, ident: Identity = Depends(limited)):
     await gov.audit(execution_id, ctx, agent, "model", decision, "completed", rec)
     if resp.tool_calls:
         tc = resp.tool_calls[0]
-        tctx = {**ctx, "tool": tc.name}
+        tctx = {**ctx, "tool": tc.name, "tool_args": tc.raw_arguments}
         tdec, _ = await gov.evaluate(tctx)
         if tc.name not in {t["name"] for t in fn}:
             tdec.add("DENY", "Model requested a tool that was not offered.")

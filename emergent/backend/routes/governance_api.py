@@ -1,0 +1,188 @@
+"""Governance API: agent inventory (R1 assets), suspension, policies, approvals, execution audit.
+All authorization goes through core.authz; all asset changes through core.assets."""
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, Field
+
+from core import assets
+from core.authz import deny, fallback_orgs, resolve
+from core.db import Audit, db, new_id, now_iso
+from core.identity import Identity, same_origin
+from routes.studio import j, limited
+
+router = APIRouter(prefix="/api/governance")
+
+
+def _owner(t, request, mutating=False):
+    if t.role != "Owner":
+        return deny("Only an organization owner can manage governance.")
+    if mutating and not same_origin(request):
+        return deny("Invalid request origin.")
+    return None
+
+
+@router.get("/agents")
+async def agents(request: Request, q: str = "", ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident)
+    if err:
+        return err
+    if t.role not in ("Owner", "Editor"):
+        return deny("Viewers cannot see the AI inventory.")
+    query = {"tenant_id": t.tenant_id, "asset_type": "agent"}
+    if q.strip():
+        query["$or"] = [{"name": {"$regex": __import__("re").escape(q.strip()), "$options": "i"}}, {"asset_id": q.strip()}]
+    rows = await db.assets.find(query, {"_id": 0, "config_hash": 0, "published_hash": 0}).sort("name", 1).to_list(2000)
+    org_name = t.org["name"] if t.org else "Personal workspace"
+    return j({"agents": [{**r, "organization": org_name} for r in rows], "role": t.role})
+
+
+@router.get("/agents/{asset_id}/history")
+async def agent_history(asset_id: str, request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident)
+    if err or (err := _owner(t, request)):
+        return err
+    return j({"events": await Audit.for_subject(t.tenant_id, asset_id)})
+
+
+class AgentPatch(BaseModel):
+    risk_class: str | None = Field(None, pattern="^(minimal|limited|high|prohibited)$")
+    autonomy_level: str | None = Field(None, pattern="^L[0-3]$")
+    business_owner: str | None = Field(None, max_length=254)
+    suspended: bool | None = None
+    reason: str | None = Field(None, max_length=200)
+
+
+@router.patch("/agents/{asset_id}")
+async def patch_agent(asset_id: str, body: AgentPatch, request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident)
+    if err or (err := _owner(t, request, True)):
+        return err
+    if body.suspended is not None:
+        if body.suspended and not (body.reason or "").strip():
+            return deny("Give a suspension reason.", 400)
+        if not await assets.set_suspended(asset_id, t.tenant_id, body.suspended, (body.reason or "").strip(), ident.email):
+            return deny("Agent not found in this workspace.", 404)
+    fields = body.model_dump(exclude_none=True, exclude={"suspended", "reason"})
+    if fields:
+        res = await db.assets.update_one({"asset_id": asset_id, "tenant_id": t.tenant_id, "lifecycle_status": {"$ne": "retired"}}, {"$set": {**fields, "updated_at": now_iso(), "updated_by": ident.email}})
+        if not res.matched_count:
+            return deny("Agent not found in this workspace.", 404)
+        await Audit.log(t.tenant_id, ident.email, "agent_governance_update", ", ".join(f"{k}={v}" for k, v in fields.items()), subject=asset_id)
+    return j({"ok": True})
+
+
+class PolicyIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    effect: str = Field(pattern="^(ALLOW|DENY|REQUIRE_APPROVAL|MONITOR)$")
+    conditions: dict = {}
+    priority: int = Field(100, ge=0, le=10000)
+    enabled: bool = True
+
+
+@router.get("/policies")
+async def policies(request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident)
+    if err or (err := _owner(t, request)):
+        return err
+    return j({"policies": await db.governance_policies.find({"tenant_id": t.tenant_id}, {"_id": 0}).sort("priority", 1).to_list(500)})
+
+
+@router.post("/policies")
+async def create_policy(body: PolicyIn, request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident)
+    if err or (err := _owner(t, request, True)):
+        return err
+    allowed = {"risk_class", "autonomy_level", "kind", "tool", "lifecycle_status", "min_estimated_cost_usd"}
+    if set(body.conditions) - allowed:
+        return deny("Unsupported condition. Use: " + ", ".join(sorted(allowed)), 400)
+    pid = new_id()
+    await db.governance_policies.insert_one({"policy_id": pid, "tenant_id": t.tenant_id, **body.model_dump(), "version": 1, "created_by": ident.email, "created_at": now_iso()})
+    await Audit.log(t.tenant_id, ident.email, "policy_created", f"{body.name} {body.effect}", subject=pid)
+    return j({"policy_id": pid})
+
+
+@router.patch("/policies/{policy_id}")
+async def toggle_policy(policy_id: str, body: dict, request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident)
+    if err or (err := _owner(t, request, True)):
+        return err
+    if not isinstance(body.get("enabled"), bool):
+        return deny("Send enabled: true or false.", 400)
+    res = await db.governance_policies.update_one({"policy_id": policy_id, "tenant_id": t.tenant_id}, {"$set": {"enabled": body["enabled"], "updated_at": now_iso()}, "$inc": {"version": 1}})
+    if not res.matched_count:
+        return deny("Policy not found.", 404)
+    await Audit.log(t.tenant_id, ident.email, "policy_toggled", f"enabled={body['enabled']}", subject=policy_id)
+    return j({"ok": True})
+
+
+def _public(r):
+    exp = r["expires_at"]
+    return {k: v for k, v in {**r, "expires_at": exp.isoformat() if hasattr(exp, "isoformat") else exp}.items()
+            if k not in ("input_hash", "binding_hash", "tool_args_hash", "policy_fingerprint")}
+
+
+@router.get("/approvals")
+async def approvals(request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident, allow_fallback=True)
+    if err:
+        return err
+    await db.approval_requests.update_many({"tenant_id": t.tenant_id, "status": "pending", "expires_at": {"$lte": datetime.now(timezone.utc)}}, {"$set": {"status": "expired"}})
+    q = {"tenant_id": t.tenant_id} if t.role in ("Owner", "FallbackApprover") else {"tenant_id": t.tenant_id, "requested_by": ident.user_id}
+    rows = await db.approval_requests.find(q, {"_id": 0}).sort("created_at", -1).to_list(300)
+    return j({"approvals": [{**_public(r), "can_decide": r["status"] == "pending" and r["requested_by"] != ident.user_id and t.role in ("Owner", "FallbackApprover")} for r in rows],
+              "role": t.role})
+
+
+@router.get("/fallback-approvals")
+async def fallback_approvals(request: Request, ident: Identity = Depends(limited)):
+    """Super Admin (MFA) view across the explicitly authorized synthetic staging organizations only."""
+    from core.admin_mfa import mfa_elevated
+    if not await mfa_elevated(request, ident):
+        return deny("Super Admin MFA required.")
+    orgs = ["org-" + o for o in fallback_orgs()]
+    rows = await db.approval_requests.find({"tenant_id": {"$in": orgs}, "status": "pending"}, {"_id": 0}).sort("created_at", -1).to_list(300)
+    return j({"approvals": [{**_public(r), "org": r["tenant_id"][4:], "can_decide": r["requested_by"] != ident.user_id} for r in rows]})
+
+
+class DecisionIn(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+    reason: str = Field("", max_length=300)
+
+
+@router.post("/approvals/{approval_id}")
+async def decide(approval_id: str, body: DecisionIn, request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident, allow_fallback=True)
+    if err:
+        return err
+    if not same_origin(request):
+        return deny("Invalid request origin.")
+    if t.role not in ("Owner", "FallbackApprover"):
+        return deny("Only an independent organization owner can decide approvals.")
+    if body.decision == "reject" and not body.reason.strip():
+        return deny("Give a reason for rejecting.", 400)
+    req = await db.approval_requests.find_one({"approval_id": approval_id, "tenant_id": t.tenant_id})
+    if not req:
+        return deny("Approval request not found.", 404)
+    if req["requested_by"] == ident.user_id:
+        return deny("You cannot approve or reject your own request.")
+    exp = req["expires_at"] if req["expires_at"].tzinfo else req["expires_at"].replace(tzinfo=timezone.utc)
+    if exp <= datetime.now(timezone.utc):
+        await db.approval_requests.update_one({"approval_id": approval_id, "status": "pending"}, {"$set": {"status": "expired"}})
+        return deny("This request expired. The requester can run the agent again to create a new one.", 409)
+    status = "approved" if body.decision == "approve" else "rejected"
+    res = await db.approval_requests.update_one({"approval_id": approval_id, "status": "pending"},
+                                                {"$set": {"status": status, "decided_by": ident.email, "decision_reason": body.reason.strip(), "decided_at": now_iso(),
+                                                          "decided_as": t.role}})
+    if not res.modified_count:
+        return deny("This request was already decided.", 409)
+    await Audit.log(t.tenant_id, ident.email, "approval_" + status, body.reason.strip(), subject=req.get("agent_id"))
+    return j({"status": status})
+
+
+@router.get("/audit")
+async def execution_audit(request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident)
+    if err or (err := _owner(t, request)):
+        return err
+    return j({"events": await db.execution_audit.find({"tenant_id": t.tenant_id}, {"_id": 0}).sort("timestamp", -1).to_list(200)})

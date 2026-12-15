@@ -66,15 +66,22 @@ COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
                                 "lifecycle_status": {"enum": ["draft", "in_review", "approved", "published", "suspended", "retired"]},
                                 "autonomy_level": {"enum": ["L0", "L1", "L2", "L3"]}, "suspended": B, "approved_model_ids": A, "tool_permission_ids": A, "policy_ids": A}),
                        [IndexModel([("agent_id", ASCENDING)], unique=True, name="agent_id"), IndexModel([("workspace_id", ASCENDING), ("name", ASCENDING)], name="ws_name"), IndexModel([("tenant_id", ASCENDING)], name="tenant")]),
+    "assets": (_schema(["asset_id", "asset_type", "tenant_id", "workspace_id", "name", "version", "business_owner", "risk_class", "lifecycle_status", "operational_status", "created_at", "updated_at"],
+                       {"asset_id": S, "asset_type": {"enum": ["agent", "team", "skill", "tool", "workflow", "prompt", "template", "knowledge", "connector", "mcp", "model_config", "guardrail", "policy", "approval_workflow", "evaluation", "solution"]},
+                        "tenant_id": S, "workspace_id": S, "version": I, "risk_class": {"enum": ["minimal", "limited", "high", "prohibited"]},
+                        "lifecycle_status": {"enum": ["draft", "in_review", "approved", "published", "deprecated", "retired"]}, "operational_status": {"enum": ["active", "suspended"]},
+                        "autonomy_level": {"enum": ["L0", "L1", "L2", "L3"]}, "approved_model_ids": A, "tool_permissions": O, "policy_ids": A}),
+               [IndexModel([("asset_id", ASCENDING)], unique=True, name="asset_id"), IndexModel([("tenant_id", ASCENDING), ("asset_type", ASCENDING), ("name", ASCENDING)], name="tenant_type_name"),
+                IndexModel([("workspace_id", ASCENDING), ("asset_type", ASCENDING)], name="ws_type")]),
     "model_registry": (_schema(["model_id", "provider", "name", "status"], {"model_id": S, "status": {"enum": ["approved", "restricted", "blocked"]}}),
                        [IndexModel([("model_id", ASCENDING)], unique=True, name="model_id")]),
     "governance_policies": (_schema(["policy_id", "tenant_id", "name", "enabled", "conditions", "effect", "priority", "version"],
                                     {"policy_id": S, "tenant_id": S, "enabled": B, "conditions": O, "effect": {"enum": ["ALLOW", "DENY", "REQUIRE_APPROVAL", "MONITOR"]}, "priority": I, "version": I}),
                             [IndexModel([("policy_id", ASCENDING)], unique=True, name="policy_id"), IndexModel([("tenant_id", ASCENDING), ("priority", ASCENDING)], name="tenant_prio")]),
-    "approval_requests": (_schema(["approval_id", "tenant_id", "agent_id", "agent_version", "input_hash", "status", "requested_by", "created_at", "expires_at"],
-                                  {"approval_id": S, "tenant_id": S, "status": {"enum": ["pending", "approved", "denied", "expired", "used"]}, "agent_version": I}),
+    "approval_requests": (_schema(["approval_id", "tenant_id", "workspace_id", "agent_id", "agent_version", "action", "input_hash", "binding_hash", "status", "requested_by", "created_at", "expires_at"],
+                                  {"approval_id": S, "tenant_id": S, "status": {"enum": ["pending", "approved", "rejected", "expired", "used"]}, "agent_version": I}),
                           [IndexModel([("approval_id", ASCENDING)], unique=True, name="approval_id"), IndexModel([("tenant_id", ASCENDING), ("status", ASCENDING)], name="tenant_status"),
-                           IndexModel([("agent_id", ASCENDING), ("input_hash", ASCENDING), ("status", ASCENDING)], name="grant_lookup")]),
+                           IndexModel([("binding_hash", ASCENDING), ("status", ASCENDING)], name="binding_lookup")]),
     "execution_audit": (_schema(["event_id", "execution_id", "tenant_id", "user_id", "step", "decision", "outcome", "timestamp"],
                                 {"event_id": S, "execution_id": S, "tenant_id": S, "user_id": S, "decision": O, "outcome": S, "input_tokens": I, "output_tokens": I, "cost_nanousd": I}),
                         [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("tenant_id", ASCENDING), ("timestamp", DESCENDING)], name="tenant_time"),
@@ -274,8 +281,12 @@ class Audit:
     """Append-only: no update or delete helpers exist."""
 
     @staticmethod
-    async def log(scope, actor, action, detail=""):
-        await db.audit_log.insert_one({"event_id": new_id(), "time": now_iso(), "scope": scope, "actor": actor, "action": action, "detail": str(detail)[:254]})
+    async def log(scope, actor, action, detail="", subject=None):
+        await db.audit_log.insert_one({"event_id": new_id(), "time": now_iso(), "scope": scope, "actor": actor, "action": action, "detail": str(detail)[:254], "subject": subject})
+
+    @staticmethod
+    async def for_subject(scope, subject, limit=100):
+        return await db.audit_log.find({"scope": scope, "subject": subject}, {"_id": 0}).sort("time", -1).to_list(limit)
 
     @staticmethod
     async def recent(scope, limit=200):

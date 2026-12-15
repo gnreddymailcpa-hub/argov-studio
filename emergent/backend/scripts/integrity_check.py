@@ -27,6 +27,18 @@ async def main(name):
         for wid in await d[coll].distinct("workspace_id"):
             if wid not in wss:
                 problems.append(f"{coll} rows for missing workspace {wid}")
+    # R1: every committed agent row references a live asset of the same workspace, and no asset points at a missing workspace
+    async for w in d.workspaces.find({"saved": True}):
+        async for r in d.agents.find({"workspace_id": w["workspace_id"], "version": w["version"]}):
+            aid = r["config"].get("agentId")
+            if not aid or not await d.assets.count_documents({"asset_id": aid, "workspace_id": w["workspace_id"], "lifecycle_status": {"$ne": "retired"}}):
+                problems.append(f"agent row {r['_id']} in {w['workspace_id']} has no live asset")
+    for wid in await d.assets.distinct("workspace_id"):
+        if wid not in wss:
+            problems.append(f"assets for missing workspace {wid}")
+    async for r in d.agent_registry.find({}, {"agent_id": 1}):
+        if not await d.assets.count_documents({"asset_id": r["agent_id"]}):
+            problems.append(f"agent_registry {r['agent_id']} not migrated to assets")
     for coll, (validator, _) in COLLECTIONS.items():
         bad = await d[coll].count_documents({"$nor": [validator]})
         if bad:
