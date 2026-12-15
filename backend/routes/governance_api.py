@@ -5,7 +5,10 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
+import re
+
 from core import assets
+from core.governance import expire_approvals
 from core.authz import deny, fallback_orgs, resolve
 from core.db import Audit, db, new_id, now_iso
 from core.identity import Identity, same_origin
@@ -22,8 +25,22 @@ def _owner(t, request, mutating=False):
     return None
 
 
+def status_label(a, pending_publish):
+    if a["lifecycle_status"] == "retired":
+        return "Retired"
+    if a["operational_status"] == "suspended":
+        return "Suspended"
+    if a["asset_id"] in pending_publish:
+        return "Pending approval"
+    if a.get("republish_required"):
+        return "Republish required"
+    if a["lifecycle_status"] == "published":
+        return "Unpublished changes" if a["version"] > (a.get("published_version") or 0) else "Published"
+    return "Draft"
+
+
 @router.get("/agents")
-async def agents(request: Request, q: str = "", ident: Identity = Depends(limited)):
+async def agents(request: Request, q: str = "", risk: str = "", lifecycle: str = "", ident: Identity = Depends(limited)):
     t, err = await resolve(request, ident)
     if err:
         return err
@@ -31,10 +48,17 @@ async def agents(request: Request, q: str = "", ident: Identity = Depends(limite
         return deny("Viewers cannot see the AI inventory.")
     query = {"tenant_id": t.tenant_id, "asset_type": "agent"}
     if q.strip():
-        query["$or"] = [{"name": {"$regex": __import__("re").escape(q.strip()), "$options": "i"}}, {"asset_id": q.strip()}]
+        rx = re.escape(q.strip()[:120])
+        query["$or"] = [{"name": {"$regex": rx, "$options": "i"}}, {"business_owner": {"$regex": rx, "$options": "i"}}, {"asset_id": {"$regex": "^" + rx.lower()}}]
+    if risk in ("minimal", "limited", "high", "prohibited"):
+        query["risk_class"] = risk
+    if lifecycle in ("draft", "published", "retired"):
+        query["lifecycle_status"] = lifecycle
     rows = await db.assets.find(query, {"_id": 0, "config_hash": 0, "published_hash": 0}).sort("name", 1).to_list(2000)
+    await expire_approvals(t.tenant_id)
+    pending = set(await db.approval_requests.distinct("agent_id", {"tenant_id": t.tenant_id, "action": "Publish", "status": "pending"}))
     org_name = t.org["name"] if t.org else "Personal workspace"
-    return j({"agents": [{**r, "organization": org_name} for r in rows], "role": t.role})
+    return j({"agents": [{**r, "organization": org_name, "status": status_label(r, pending)} for r in rows], "role": t.role})
 
 
 @router.get("/agents/{asset_id}/history")
@@ -64,11 +88,16 @@ async def patch_agent(asset_id: str, body: AgentPatch, request: Request, ident: 
         if not await assets.set_suspended(asset_id, t.tenant_id, body.suspended, (body.reason or "").strip(), ident.email):
             return deny("Agent not found in this workspace.", 404)
     fields = body.model_dump(exclude_none=True, exclude={"suspended", "reason"})
+    if fields.get("risk_class") in ("high", "prohibited"):
+        # raising risk on a published agent withdraws the published version until it is republished through the gate
+        cur = await db.assets.find_one({"asset_id": asset_id, "tenant_id": t.tenant_id})
+        if cur and cur["lifecycle_status"] == "published" and cur["risk_class"] != fields["risk_class"]:
+            fields.update(lifecycle_status="draft", published_hash=None, published_version=None, republish_required=True)
     if fields:
         res = await db.assets.update_one({"asset_id": asset_id, "tenant_id": t.tenant_id, "lifecycle_status": {"$ne": "retired"}}, {"$set": {**fields, "updated_at": now_iso(), "updated_by": ident.email}})
         if not res.matched_count:
             return deny("Agent not found in this workspace.", 404)
-        await Audit.log(t.tenant_id, ident.email, "agent_governance_update", ", ".join(f"{k}={v}" for k, v in fields.items()), subject=asset_id)
+        await Audit.log(t.tenant_id, ident.email, "agent_governance_update", ", ".join(f"{k}={v}" for k, v in fields.items() if k not in ("published_hash", "published_version")), subject=asset_id)
     return j({"ok": True})
 
 
@@ -127,7 +156,7 @@ async def approvals(request: Request, ident: Identity = Depends(limited)):
     t, err = await resolve(request, ident, allow_fallback=True)
     if err:
         return err
-    await db.approval_requests.update_many({"tenant_id": t.tenant_id, "status": "pending", "expires_at": {"$lte": datetime.now(timezone.utc)}}, {"$set": {"status": "expired"}})
+    await expire_approvals(t.tenant_id)
     q = {"tenant_id": t.tenant_id} if t.role in ("Owner", "FallbackApprover") else {"tenant_id": t.tenant_id, "requested_by": ident.user_id}
     rows = await db.approval_requests.find(q, {"_id": 0}).sort("created_at", -1).to_list(300)
     return j({"approvals": [{**_public(r), "can_decide": r["status"] == "pending" and r["requested_by"] != ident.user_id and t.role in ("Owner", "FallbackApprover")} for r in rows],

@@ -53,7 +53,8 @@ COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
                      [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("scope", ASCENDING), ("time", DESCENDING)], name="scope_time")]),
     "platform_settings": (_schema(["key", "value"], {"key": S, "value": O}), [IndexModel([("key", ASCENDING)], unique=True, name="key")]),
     "audit_log": (_schema(["event_id", "time", "actor", "action", "scope"], {"event_id": S, "actor": S, "action": S, "scope": S}),
-                  [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("scope", ASCENDING), ("time", DESCENDING)], name="scope_time")]),
+                  [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("scope", ASCENDING), ("time", DESCENDING)], name="scope_time"),
+                   IndexModel([("scope", ASCENDING), ("subject", ASCENDING), ("time", DESCENDING)], name="scope_subject_time")]),
     "admin_mfa": (_schema(["user_id", "secret_enc", "enrolled"], {"user_id": S, "secret_enc": S, "enrolled": B, "recovery_hashes": A}),
                   [IndexModel([("user_id", ASCENDING)], unique=True, name="user_id")]),
     "admin_sessions": (_schema(["jti", "user_id", "clerk_sid", "revoked", "expires_at"], {"jti": S, "user_id": S, "clerk_sid": S, "revoked": B}),
@@ -81,7 +82,12 @@ COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
     "approval_requests": (_schema(["approval_id", "tenant_id", "workspace_id", "agent_id", "agent_version", "action", "input_hash", "binding_hash", "status", "requested_by", "created_at", "expires_at"],
                                   {"approval_id": S, "tenant_id": S, "status": {"enum": ["pending", "approved", "rejected", "expired", "used", "invalidated"]}, "agent_version": I}),
                           [IndexModel([("approval_id", ASCENDING)], unique=True, name="approval_id"), IndexModel([("tenant_id", ASCENDING), ("status", ASCENDING)], name="tenant_status"),
-                           IndexModel([("binding_hash", ASCENDING), ("status", ASCENDING)], name="binding_lookup")]),
+                           IndexModel([("binding_hash", ASCENDING), ("status", ASCENDING)], name="binding_lookup"),
+                           IndexModel([("status", ASCENDING), ("expires_at", ASCENDING)], name="expiry_sweep"),
+                           IndexModel([("tenant_id", ASCENDING), ("created_at", DESCENDING)], name="tenant_recent")]),
+    "tool_calls": (_schema(["call_id", "tenant_id", "user_id", "tool", "status", "created_at"],
+                           {"call_id": S, "tenant_id": S, "user_id": S, "tool": S, "status": {"enum": ["released", "awaiting_confirmation", "confirmed", "returned", "authorized"]}}),
+                   [IndexModel([("call_id", ASCENDING)], unique=True, name="call_id"), IndexModel([("tenant_id", ASCENDING), ("created_at", DESCENDING)], name="tenant_recent")]),
     "execution_audit": (_schema(["event_id", "execution_id", "tenant_id", "user_id", "step", "decision", "outcome", "timestamp"],
                                 {"event_id": S, "execution_id": S, "tenant_id": S, "user_id": S, "decision": O, "outcome": S, "input_tokens": I, "output_tokens": I, "cost_nanousd": I}),
                         [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("tenant_id", ASCENDING), ("timestamp", DESCENDING)], name="tenant_time"),
@@ -252,7 +258,7 @@ class Ledgers:
 
     @staticmethod
     async def history(scope, limit=200):
-        return await db.usage_events.find({"scope": scope}, {"_id": 0, "scope": 0}).sort("time", -1).to_list(limit)
+        return await db.usage_events.find({"scope": scope}, {"_id": 0, "scope": 0, "name": 0, "delta": 0, "budget_applied": 0, "pending_usage": 0, "pending_state": 0}).sort("time", -1).to_list(limit)
 
     @staticmethod
     async def budget_reserve(amount, cap):

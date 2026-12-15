@@ -70,11 +70,21 @@ function SignOut() {
   const { signOut } = useClerk();
   const { getToken } = useAuth();
   const navigate = useNavigate();
+  const [warn, setWarn] = useState(false);
   useEffect(() => {
-    // End the admin elevation server-side while the Clerk session is still valid, then sign out.
-    api("/admin-security/end", getToken, { method: "POST", body: "{}" }).catch(() => {})
-      .finally(() => signOut().then(() => navigate("/sign-in", { replace: true })));
+    // End the admin elevation server-side while the Clerk session is still valid (max 5 s), then sign out.
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000));
+    Promise.race([api("/admin-security/end", getToken, { method: "POST", body: "{}" }), timeout])
+      .then(() => signOut().then(() => navigate("/sign-in", { replace: true })))
+      .catch(() => { setWarn(true); signOut(); });
   }, [signOut, navigate, getToken]);
+  if (warn) return (
+    <div className="notice" data-testid="signout-warning">
+      <h2>You are signed out</h2>
+      <p>The server could not confirm that your administrator session ended. It cannot be used without your sign-in and expires on its own. Sign in again and sign out to make sure.</p>
+      <a href="/sign-in" data-testid="signout-continue-link">Continue to sign in</a>
+    </div>
+  );
   return <p className="notice" data-testid="signing-out-message">Signing out…</p>;
 }
 

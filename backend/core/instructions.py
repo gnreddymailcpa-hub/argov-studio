@@ -24,6 +24,8 @@ def agent_prompt(a: dict, memory) -> str:
 async def published_config(workspace_id, asset_id):
     """Returns (config, None) for the committed, approved published snapshot, or (None, reason)."""
     agent = await assets.get(asset_id, workspace_id) if asset_id else None
+    if agent and agent.get("republish_required"):
+        return None, "This agent's risk level changed. Publish it again (with any required approval) before users can run it."
     if not agent or agent["lifecycle_status"] != "published" or not agent.get("published_hash"):
         return None, "This agent has no published version. Publish it first, or use the test chat."
     ws = await db.workspaces.find_one({"workspace_id": workspace_id, "saved": True})
@@ -31,6 +33,7 @@ async def published_config(workspace_id, asset_id):
     snap = ((row or {}).get("config") or {}).get("published")
     if not isinstance(snap, dict) or assets.fingerprint(snap) != agent["published_hash"]:
         return None, "The published version no longer matches the approved snapshot. Publish it again."
-    return {"snapshot": snap, "memory": row["config"].get("memory"), "hash": agent["published_hash"],
-            "version": agent.get("published_version"), "instructions": agent_prompt(snap, row["config"].get("memory")) + RUN_SUFFIX,
+    # Configuration memory is part of the approved snapshot; draft memory edits reach users only after republishing.
+    return {"snapshot": snap, "memory": snap.get("memory"), "hash": agent["published_hash"],
+            "version": agent.get("published_version"), "instructions": agent_prompt(snap, snap.get("memory")) + RUN_SUFFIX,
             "tool_permissions": assets.tool_permissions(snap)}, None
