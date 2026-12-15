@@ -8,7 +8,9 @@ How it works:
    - Unconsumed approvals are invalidated.
    - The schema, indexes and R1 migration are applied, then the integrity check runs.
    - If anything fails, the target is untouched.
-3. Into the live database (`--target <DB_NAME>`), only workspace content is restored (workspaces, agents, knowledge,
+3. Into the live database (`--target <DB_NAME>`), a maintenance lock blocks every change for the duration, and only workspace
+   content is restored. Content can only reduce live state: deleted agents stay deleted, unpublished or changed publications are
+   not reinstated, tool permissions never widen. Restored content covers workspaces, agents, knowledge,
    teams and asset content). These are always kept from the live database, never rolled back: access (users,
    organizations, memberships, invites), security state (MFA, sessions, rate limits), financial records (ledgers,
    usage events, AI budget), governance (policies, approvals, audit, tool calls, models) and each agent's protected
@@ -29,9 +31,11 @@ load_dotenv(ROOT / ".env")
 from bson import json_util  # noqa: E402
 from motor.motor_asyncio import AsyncIOMotorClient  # noqa: E402
 
-PROTECTED = ["users", "organizations", "memberships", "invites", "admin_mfa", "admin_sessions", "rate_limits", "usage_ledgers", "usage_events",
-             "platform_settings", "audit_log", "execution_audit", "approval_requests", "governance_policies", "model_registry", "tool_calls"]
-ASSET_CONTROLS = ["operational_status", "suspension", "risk_class", "autonomy_level", "business_owner", "approved_model_ids", "policy_ids", "republish_required"]
+CONTENT = ["workspaces", "agents", "knowledge_docs", "teams"]  # the only data a live restore brings back
+
+
+def fp(o):
+    return hashlib.sha256(json.dumps(o, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def load(folder):
@@ -68,17 +72,28 @@ async def build_tmp(client, payloads, tmp, target, live, include_all):
             "requested_by": r.get("requested_by") or "legacy", "created_at": r.get("created_at") or now.isoformat(),
             "expires_at": r.get("expires_at") or now, "status": "invalidated", "invalidated_reason": "legacy approval migrated on restore"}})
     if live and not include_all:
-        for name in PROTECTED:
+        # everything except workspace content stays exactly as it is live (access, security, money, governance, registry)
+        for name in [n for n in await cur.list_collection_names() if n not in CONTENT and not n.startswith("system.") and n != "restore_journal"]:
             await t[name].delete_many({})
             docs = await cur[name].find({}).to_list(None)
             if docs:
                 await t[name].insert_many(docs)
-        restored = {a["asset_id"] for a in await t.assets.find({}, {"asset_id": 1}).to_list(None)}
-        async for a in cur.assets.find({}):
-            if a["asset_id"] in restored:
-                await t.assets.update_one({"asset_id": a["asset_id"]}, {"$set": {k: a.get(k) for k in ASSET_CONTROLS}})
-            else:  # created after the backup: kept for history, retired because its content is not in the backup
-                await t.assets.insert_one({**a, "lifecycle_status": "retired", "updated_by": "system:restore"})
+        # restored content may only reduce what is live: deleted agents stay deleted, an unpublished or changed publication
+        # is not reinstated, and tool permissions can never widen beyond the live registry
+        reg = {a["asset_id"]: a for a in await cur.assets.find({}).to_list(None)}
+        async for r in t.agents.find({}):
+            c, la = r["config"], reg.get(r["config"].get("agentId"))
+            if la and la["lifecycle_status"] == "retired":
+                await t.agents.delete_one({"_id": r["_id"]})
+                continue
+            if c.get("published") and not (la and la["lifecycle_status"] == "published" and fp(c["published"]) == la.get("published_hash")):
+                c.pop("published")
+            live_perms = (la or {}).get("tool_permissions", {})
+            perms = c.get("permissions") if isinstance(c.get("permissions"), dict) else {}
+            c["permissions"] = {k: ("Ask first" if live_perms.get(k) == "Ask first" else v) for k, v in perms.items() if k in live_perms or v not in ("Allow", "Ask first")}
+            await t.agents.update_one({"_id": r["_id"]}, {"$set": {"config": c}})
+    if live and not include_all:
+        return 0, 0  # live access, sessions and approvals are kept as they are; nothing old is reinstated
     revoked = (await t.admin_sessions.update_many({"revoked": False}, {"$set": {"revoked": True, "revoked_reason": "database restore"}})).modified_count
     invalid = (await t.approval_requests.update_many({"status": {"$in": ["pending", "approved"]}},
                                                      {"$set": {"status": "invalidated", "invalidated_reason": "database restore", "invalidated_at": now.isoformat()}})).modified_count
@@ -86,11 +101,11 @@ async def build_tmp(client, payloads, tmp, target, live, include_all):
     return revoked, invalid
 
 
-async def swap(client, tmp, target):
+async def swap(client, tmp, target, only=None):
     """Copies the validated collections into the target (same collections, so no new storage files), then empties
     target collections absent from the restored set. An interruption here is recoverable with --rollback."""
     t, dst = client[tmp], client[target]
-    names = [n for n in await t.list_collection_names() if not n.startswith("system.")]
+    names = [n for n in await t.list_collection_names() if not n.startswith("system.") and (only is None or n in only)]
     existing = set(await dst.list_collection_names())
     for n in names:
         if n not in existing:  # a fresh target gets the same validators and indexes as the validated copy
@@ -105,7 +120,7 @@ async def swap(client, tmp, target):
             await dst[n].insert_many(docs)
         if await dst[n].count_documents({}) != len(docs):
             raise SystemExit(f"Copy of {n} incomplete. Run with --rollback --target {target}.")
-    for n in await dst.list_collection_names():
+    for n in ([] if only is not None else await dst.list_collection_names()):
         if n not in names and n != "restore_journal" and not n.startswith("system."):
             await dst[n].delete_many({})  # collections absent from the restored set are emptied, never left stale
     await client.drop_database(tmp)
@@ -119,6 +134,13 @@ async def main(folder, target, force, include_all, rollback=False):
     if rollback:
         if not journal:
             raise SystemExit("No interrupted restore to roll back.")
+        if not journal.get("pre_backup"):  # the target was empty before the interrupted restore
+            for n in await tdb.list_collection_names():
+                if n != "restore_journal" and not n.startswith("system."):
+                    await tdb[n].delete_many({})
+            await tdb.restore_journal.update_one({"_id": journal["_id"]}, {"$set": {"state": "rolled_back"}})
+            print(json.dumps({"rolled_back": target, "to": "empty"}))
+            return
         folder, include_all = journal["pre_backup"], True
     elif journal:
         raise SystemExit(f"An interrupted restore was detected (started {journal['started_at']}). Run with --rollback --target {target} first.")
@@ -126,6 +148,16 @@ async def main(folder, target, force, include_all, rollback=False):
     present = [n for n in await tdb.list_collection_names() if not n.startswith("system.") and n != "restore_journal"]
     if [n for n in present if await tdb[n].estimated_document_count()] and not force and not rollback:
         raise SystemExit(f"Target {target} is not empty. Use --force to replace it.")
+    if live:
+        await tdb.platform_settings.update_one({"key": "maintenance"}, {"$set": {"value": {"active": True, "reason": "database restore", "since": datetime.now(timezone.utc).isoformat()}}}, upsert=True)
+    try:
+        await run_restore(client, tdb, tmp, target, folder, payloads, present, live, include_all, rollback, journal)
+    finally:
+        if live:
+            await tdb.platform_settings.update_one({"key": "maintenance"}, {"$set": {"value.active": False}})
+
+
+async def run_restore(client, tdb, tmp, target, folder, payloads, present, live, include_all, rollback, journal):
     revoked, invalid = await build_tmp(client, payloads, tmp, target, live, include_all)
     os.environ["DB_NAME"] = tmp
     from core import db as dbm
@@ -137,8 +169,9 @@ async def main(folder, target, force, include_all, rollback=False):
         await client.drop_database(tmp)
         raise SystemExit(f"Restored copy failed integrity checks; target untouched. {report}")
     pre = None
-    if live and not rollback:
-        code, out = run_script("backup.py", db_name=target)
+    nonempty = [n for n in present if await tdb[n].estimated_document_count()]
+    if nonempty and not rollback:
+        code, out = run_script("backup.py", "--out", os.environ.get("BACKUP_DIR", "/root/argov-secure-backups"), db_name=target)
         if code != 0:
             await client.drop_database(tmp)
             raise SystemExit(f"Pre-restore backup failed; target untouched. {out}")
@@ -146,7 +179,7 @@ async def main(folder, target, force, include_all, rollback=False):
     jid = None
     if not rollback:
         jid = (await tdb.restore_journal.insert_one({"state": "applying", "from": str(folder), "pre_backup": pre, "started_at": datetime.now(timezone.utc).isoformat()})).inserted_id
-    await swap(client, tmp, target)
+    await swap(client, tmp, target, CONTENT + ["assets"] if live and not include_all else None)
     detail = f"from {Path(folder).name}; sessions revoked {revoked}; approvals invalidated {invalid}" + ("; ACCESS AND HISTORY INCLUDED" if include_all and not rollback else "")
     await tdb.audit_log.insert_one({"event_id": dbm.new_id(), "time": dbm.now_iso(), "scope": "platform", "actor": "system:restore",
                                     "action": "database_rolled_back" if rollback else "database_restored", "detail": detail[:254], "subject": None})

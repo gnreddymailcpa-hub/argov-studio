@@ -50,7 +50,10 @@ COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
     "usage_ledgers": (_schema(["scope", "name", "version", "policy", "periods", "pending"], {"scope": S, "version": S, "policy": O, "periods": O, "pending": O}),
                       [IndexModel([("scope", ASCENDING)], unique=True, name="scope")]),
     "usage_events": (_schema(["event_id", "scope", "time", "state", "cost"], {"event_id": S, "scope": S, "state": S, "cost": I, "input": I, "output": I, "cached": I}),
-                     [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("scope", ASCENDING), ("time", DESCENDING)], name="scope_time")]),
+                     [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("scope", ASCENDING), ("time", DESCENDING)], name="scope_time"),
+                      IndexModel([("state", ASCENDING)], name="state"), IndexModel([("budget_applied", ASCENDING)], name="budget_applied")]),
+    "conversations": (_schema(["workspace_id", "agent_id", "user_id"], {"workspace_id": S, "agent_id": S, "user_id": S, "fields": O}),
+                      [IndexModel([("workspace_id", ASCENDING), ("agent_id", ASCENDING), ("user_id", ASCENDING)], unique=True, name="owner_key")]),
     "platform_settings": (_schema(["key", "value"], {"key": S, "value": O}), [IndexModel([("key", ASCENDING)], unique=True, name="key")]),
     "audit_log": (_schema(["event_id", "time", "actor", "action", "scope"], {"event_id": S, "actor": S, "action": S, "scope": S}),
                   [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("scope", ASCENDING), ("time", DESCENDING)], name="scope_time"),
@@ -258,7 +261,7 @@ class Ledgers:
 
     @staticmethod
     async def history(scope, limit=200):
-        return await db.usage_events.find({"scope": scope}, {"_id": 0, "scope": 0, "name": 0, "delta": 0, "budget_applied": 0, "pending_usage": 0, "pending_state": 0}).sort("time", -1).to_list(limit)
+        return await db.usage_events.find({"scope": scope}, {"_id": 0, "scope": 0, "name": 0, "delta": 0, "budget_applied": 0, "pending_usage": 0, "pending_state": 0, "rates": 0, "hold_cost": 0, "month": 0}).sort("time", -1).to_list(limit)
 
     @staticmethod
     async def budget_reserve(amount, cap):

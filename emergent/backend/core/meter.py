@@ -124,7 +124,7 @@ async def settle(ticket, usage, state):
     if state != "cancelled":
         await Ledgers.add_event({"event_id": ticket["id"], "scope": ticket["scope"], "name": ticket["name"], "time": h["time"], "agent": h["agent"], "kind": h["kind"],
                                  "byok": False, "input": 0, "cached": 0, "output": 0, "cost": h["cost"], "charge": h["charge"], "state": "Settling",
-                                 "pending_usage": usage, "pending_state": state, "budget_applied": False})
+                                 "pending_usage": usage, "pending_state": state, "rates": h["rates"], "hold_cost": h["cost"], "month": h["month"], "budget_applied": False})
     return await _apply(ticket, usage, state)
 
 
@@ -188,9 +188,17 @@ async def reconcile(stale_ms=600000):
         led = await Ledgers.get(e["scope"])
         if e["event_id"] in ((led or {}).get("pending") or {}):
             await _apply({"id": e["event_id"], "scope": e["scope"], "name": e.get("name") or led["name"]}, e.get("pending_usage"), e.get("pending_state") or "Unconfirmed")
-        else:  # ledger already moved; finalize conservatively at the reserved maximum
-            await db.usage_events.update_one({"event_id": e["event_id"], "state": "Settling"}, {"$set": {"state": "Unconfirmed", "delta": 0}})
-            await _apply_budget(e["event_id"], 0)
+        else:  # ledger already moved: finalize from the recorded provider usage (never discard real figures)
+            u, st = e.get("pending_usage") or {}, e.get("pending_state") or "Unconfirmed"
+            inp, out, cached = u.get("input"), u.get("output"), u.get("cached", 0)
+            ok = st == "Completed" and all(isinstance(n, int) and n >= 0 for n in [inp, out, cached]) and e.get("rates")
+            cost = price_of(e["rates"], inp, cached, out) if ok else (0 if st == "Failed" else e["cost"])
+            fields = {"state": "Completed" if ok else ("Failed" if st == "Failed" else "Unconfirmed"), "cost": cost,
+                      "input": inp if ok else 0, "output": out if ok else 0, "cached": cached if ok else 0, "delta": cost - e.get("hold_cost", e["cost"])}
+            if e.get("rates"):
+                fields["charge"] = round(cost * (1 + e["rates"]["markup"] / 100))
+            await db.usage_events.update_one({"event_id": e["event_id"], "state": "Settling"}, {"$set": fields})
+            await _apply_budget(e["event_id"], fields["delta"])
         done += 1
     async for e in db.usage_events.find({"budget_applied": False, "state": {"$ne": "Settling"}}):
         await _apply_budget(e["event_id"], e.get("delta", 0))
@@ -201,7 +209,48 @@ async def reconcile(stale_ms=600000):
             if now - h["time"] > stale_ms:
                 await settle({"id": hid, "scope": led["scope"], "name": led["name"]}, None, "Unconfirmed")
                 done += 1
+    await recompute_budget()
     return done
+
+
+async def recompute_budget():
+    """Platform reservation rebuilt from the records themselves (all recorded costs + open holds without an event), so an
+    interrupted adjustment can never permanently lose or double-count staging budget. Run at startup / by the operator."""
+    total = 0
+    async for e in db.usage_events.find({}, {"cost": 1}):
+        total += int(e.get("cost") or 0)
+    ids = set(await db.usage_events.distinct("event_id"))
+    async for led in db.usage_ledgers.find({"pending": {"$ne": {}}}, {"pending": 1}):
+        total += sum(int(h["cost"]) for hid, h in led["pending"].items() if hid not in ids)
+    await db.platform_settings.update_one({"key": "ai_budget"}, {"$set": {"value.reserved": total}}, upsert=True)
+    return total
+
+
+async def adjust_unconfirmed(event_id, input_tokens, output_tokens, cached, operator, not_charged=False):
+    """Operator reconciliation of an uncertain charge with the provider's actual usage (audited, once per event)."""
+    e = await db.usage_events.find_one({"event_id": event_id, "state": "Unconfirmed"})
+    if not e or not e.get("rates"):
+        return None
+    cost = 0 if not_charged else price_of(e["rates"], input_tokens, cached, output_tokens)
+    charge = round(cost * (1 + e["rates"]["markup"] / 100))
+    res = await db.usage_events.update_one({"event_id": event_id, "state": "Unconfirmed"}, {"$set": {
+        "state": "Failed" if not_charged else "Completed", "cost": cost, "charge": charge, "input": 0 if not_charged else input_tokens,
+        "output": 0 if not_charged else output_tokens, "cached": 0 if not_charged else cached, "reconciled_by": operator, "reconciled_at": int(time.time() * 1000)}})
+    if not res.modified_count:
+        return None
+    mkey = e.get("month") or month()
+
+    def upd(l):
+        p = l["periods"].setdefault(mkey, new_period())
+        p["managed"] += cost - e["cost"]; p["charge"] += charge - e["charge"]; p["missing"] = max(0, p["missing"] - 1)
+        p["input"] += 0 if not_charged else input_tokens; p["output"] += 0 if not_charged else output_tokens
+        if l["policy"]["credits"] is not None:
+            l["policy"]["credits"] -= charge - e["charge"]
+    await mutate(e["scope"], e.get("name") or e["scope"], upd)
+    await recompute_budget()
+    from core.db import Audit
+    await Audit.log("platform", operator, "usage_reconciled", f"{event_id}: {e['cost']} -> {cost} nano-USD")
+    return {"event_id": event_id, "cost": cost, "previous": e["cost"]}
 
 
 async def report(scope, name, owner: bool):

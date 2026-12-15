@@ -76,8 +76,15 @@ function SignOut() {
     const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000));
     Promise.race([api("/admin-security/end", getToken, { method: "POST", body: "{}" }), timeout])
       .then(() => signOut().then(() => navigate("/sign-in", { replace: true })))
-      .catch(() => { setWarn(true); signOut(); });
+      .catch(() => signOut().then(() => setWarn("signed-out"), () => setWarn("failed")));
   }, [signOut, navigate, getToken]);
+  if (warn === "failed") return (
+    <div className="notice" data-testid="signout-failed">
+      <h2>Sign-out could not be completed</h2>
+      <p>You may still be signed in on this device. Check your connection, then try again. On a shared device, close the browser when you are done.</p>
+      <button onClick={() => window.location.reload()} data-testid="signout-retry-button">Try again</button>
+    </div>
+  );
   if (warn) return (
     <div className="notice" data-testid="signout-warning">
       <h2>You are signed out</h2>

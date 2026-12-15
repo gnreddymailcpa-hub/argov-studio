@@ -47,6 +47,9 @@ FRAME_ANCESTORS = os.environ["STUDIO_FRAME_ANCESTORS"] if os.environ["APP_ENV"] 
 
 async def limited(request: Request, ident: Identity = Depends(current_identity)) -> Identity:
     mutating = request.method != "GET"
+    if mutating and await db.platform_settings.find_one({"key": "maintenance", "value.active": True}):
+        from fastapi import HTTPException
+        raise HTTPException(status_code=503, detail="Maintenance in progress (database restore). Your change was not saved; try again in a few minutes.")
     key = f"rl:{ident.user_id}:{int(mutating)}:{int(__import__('time').time() // 60)}"
     if await RateLimits.hit(key, 120) > (180 if mutating else 480):
         from fastapi import HTTPException
@@ -94,7 +97,7 @@ def org_info(org, member, members, invites):
     if org.get("caps"):
         info["caps"] = org["caps"]
     if member["role"] == "Owner":
-        info["members"] = [{"uid": m["user_id"], "email": m["email"], "role": m["role"]} for m in members]
+        info["members"] = [{"uid": m["user_id"], "email": m["email"], "role": m["role"], "self": m["user_id"] == member["user_id"]} for m in members]
         info["invites"] = [{"email": i["email"], "role": i["role"], "expiry": i["expiry"]} for i in invites]
     return info
 
@@ -182,8 +185,9 @@ async def org_action(org, member, members, invites, body, ident):
             await db.invites.delete_one({"org_id": oid, "email": address})
         elif action in ("remove", "role"):
             target = next((m for m in members if m["user_id"] == body.get("uid")), None)
-            if not target or target["role"] == "Owner":
-                return deny
+            owners = [m for m in members if m["role"] == "Owner"]
+            if not target or (target["role"] == "Owner" and len(owners) < 2):
+                return j({"error": "An organization must keep at least one Owner. Invite another Owner first."}, 400) if target else deny
             if action == "remove":
                 await db.memberships.delete_one({"org_id": oid, "user_id": target["user_id"]})
             elif role in ("Viewer", "Editor"):
@@ -209,6 +213,8 @@ async def workspace(request: Request, ident: Identity = Depends(limited)):
     wid = "person-" + ident.user_id
     if request.method == "GET":
         ws, data = await Workspaces.load(wid)
+        if data is not None:
+            await present(wid, ident.user_id, data)
         admin = (await mfa_elevated(request, ident))
         out = {"admin": admin, "account": ident.email, "version": (ws or {}).get("version", "") if data is not None else "", "data": data}
         if not admin:
@@ -225,10 +231,12 @@ async def workspace(request: Request, ident: Identity = Depends(limited)):
     if not isinstance(version, str) or not isinstance(data, dict) or not isinstance(data.get("agents"), list) or not all(isinstance(a, dict) for a in data["agents"]):
         return j({"error": "Invalid workspace."}, 400)
     await assets.assign_ids(wid, data["agents"])
+    convos = split_convos(data["agents"])
     notices, changes = await publish_gate(wid, data["agents"], ident, "Owner")
     new = await Workspaces.save(wid, version, data, "person", owner_id=ident.user_id)
     if new:
-        await commit_assets(wid, data["agents"], changes, ident)
+        notices += await commit_assets(wid, changes, ident)
+        await save_convos(wid, ident.user_id, convos)
     return j({"version": new, "ids": [a["agentId"] for a in data["agents"]], "notices": notices}) if new else j({"error": "Another tab saved changes. Download your edits before reloading."}, 409)
 
 
@@ -244,6 +252,7 @@ async def org_workspace(request, ident, oid):
     data = data if data is not None else {"agents": []}
     viewer = member["role"] == "Viewer"
     if request.method == "GET":
+        await present(wid, ident.user_id, data)
         shown = {"agents": [{"nameInput": a.get("nameInput"), "published": bool(a.get("published"))} for a in data["agents"]]} if viewer else data
         return j({"account": ident.email, "organization": org_info(org, member, members, invites), "version": ws["version"], "data": shown})
     if not same_origin(request) or not is_json(request) or viewer:
@@ -260,10 +269,12 @@ async def org_workspace(request, ident, oid):
     if member["role"] != "Owner" and (org.get("governance") or {}).get("ownerPublish") and snap(d) != snap(data):
         return j({"error": "Only an owner can change published snapshots."}, 403)
     await assets.assign_ids(wid, d["agents"])
+    convos = split_convos(d["agents"])
     notices, changes = await publish_gate(wid, d["agents"], ident, member["role"])
     new = await Workspaces.save(wid, ws["version"], d, "org", org_id=oid)
     if new:
-        await commit_assets(wid, d["agents"], changes, ident)
+        notices += await commit_assets(wid, changes, ident)
+        await save_convos(wid, ident.user_id, convos)
     return j({"version": new, "ids": [a["agentId"] for a in d["agents"]], "notices": notices}) if new else j({"error": "Workspace changed. Back up your edits and reload."}, 409)
 
 
@@ -282,7 +293,7 @@ async def publish_gate(wid, agents_in, ident, role):
         if h == (cur or {}).get("published_hash"):
             continue
         if h is None:
-            changes.append((a["agentId"], None))
+            changes.append((a["agentId"], None, None))
             continue
         decision = None
         if cur is None:
@@ -290,9 +301,9 @@ async def publish_gate(wid, agents_in, ident, role):
         else:
             ctx = {"tenant_id": wid, "workspace_id": wid, "user_id": ident.user_id, "email": ident.email, "role": role, "kind": "Publish",
                    "asset_id": a["agentId"], "model": ":".join(MODEL), "input_hash": h}
-            decision, agent = await gov.evaluate(ctx)
+            decision, agent = await gov.evaluate(ctx, consume=False)
             if decision.effect not in ("DENY", "REQUIRE_APPROVAL"):
-                changes.append((a["agentId"], h))
+                changes.append((a["agentId"], h, decision.grant_id))
                 continue
             await gov.audit(new_id(), ctx, agent, "publish", decision, "denied" if decision.effect == "DENY" else "pending_approval")
             msg = ("Publishing blocked: " + decision.reasons[-1]) if decision.effect == "DENY" else "Publishing needs approval. " + decision.reasons[-1] + "."
@@ -307,10 +318,55 @@ async def publish_gate(wid, agents_in, ident, role):
     return notices, changes
 
 
-async def commit_assets(wid, agents_in, changes, ident):
-    await assets.sync_agents(wid, wid, agents_in, ident.email)
-    for aid, h in changes:
+async def commit_assets(wid, changes, ident):
+    """Registry follows the *currently committed* workspace, so overlapping saves converge on the latest commit.
+    A publish approval is consumed only after its snapshot is committed and still current."""
+    ws = await db.workspaces.find_one({"workspace_id": wid, "saved": True})
+    cfgs = [r["config"] for r in await db.agents.find({"workspace_id": wid, "version": ws["version"]}).sort("position", 1).to_list(None)]
+    await assets.sync_agents(wid, wid, cfgs, ident.email)
+    committed = {c.get("agentId"): (assets.fingerprint(c["published"]) if c.get("published") else None) for c in cfgs}
+    notices = []
+    for aid, h, grant in changes:
+        if committed.get(aid) != h:
+            continue  # superseded by a newer commit
+        if grant and not await gov.consume_grant(grant):
+            notices.append({"agentId": aid, "name": "", "error": "Publishing approval was already used. Publish again to request a new approval.", "published": None})
+            continue
         await assets.set_published(aid, h, ident.email)
+    return notices
+
+
+CONVO_FIELDS = ("recall", "draftChat", "liveChat")
+
+
+def split_convos(agents):
+    """Conversation history is private to each user: it never enters the shared (versioned, published) agent config."""
+    out = {}
+    for a in agents:
+        c = {k: a.pop(k) for k in CONVO_FIELDS if k in a}
+        if a.get("agentId"):
+            out[a["agentId"]] = c
+    return out
+
+
+async def save_convos(wid, user_id, convos):
+    for aid, c in convos.items():
+        await db.conversations.update_one({"workspace_id": wid, "agent_id": aid, "user_id": user_id},
+                                          {"$set": {"fields": c, "updated_at": now_iso()}}, upsert=True)
+
+
+async def present(wid, user_id, data):
+    """Per-user view: only the requester's own conversations; a published snapshot is shown only while the registry
+    says it is the approved, live version (e.g. hidden after a risk withdrawal)."""
+    mine = {c["agent_id"]: c.get("fields") or {} for c in await db.conversations.find({"workspace_id": wid, "user_id": user_id}).to_list(None)}
+    live = {a["asset_id"]: a for a in await assets.active(wid)}
+    for a in data.get("agents", []):
+        for k in CONVO_FIELDS:
+            a.pop(k, None)
+        a.update(mine.get(a.get("agentId"), {}))
+        reg = live.get(a.get("agentId"))
+        if a.get("published") and reg and (reg["lifecycle_status"] != "published" or reg.get("published_hash") != assets.fingerprint(a["published"])):
+            a.pop("published")
 
 
 # ---------- AI run ----------
@@ -358,7 +414,7 @@ async def run_scope(request, ident):
     return (org, member, "org-" + oid, org["name"], oid), None
 
 
-async def check_tool_results(inp, confirmations, scope, ident, execution_id):
+async def check_tool_results(inp, confirmations, scope, ident, asset_id):
     """Every tool result sent back must answer a call this server released to this user; Ask-first calls need the
     user's confirmation (recorded once, attributable) before their result is accepted."""
     if not isinstance(inp, list):
@@ -369,8 +425,9 @@ async def check_tool_results(inp, confirmations, scope, ident, execution_id):
             continue
         cid = m.get("call_id")
         rec = await db.tool_calls.find_one({"call_id": cid, "tenant_id": scope, "user_id": ident.user_id}) if isinstance(cid, str) else None
-        if not rec:
-            return j({"error": "This tool result was not requested by Studio. Start the chat again."}, 403)
+        call = next((x for x in inp if x.get("type") == "function_call" and x.get("call_id") == cid), None)
+        if not rec or rec.get("agent_id") != asset_id or not call or gov._hash(call.get("arguments")) != rec.get("args_hash"):
+            return j({"error": "This tool result was not requested by Studio for this agent. Start the chat again."}, 403)
         if rec["status"] == "awaiting_confirmation":
             if cid not in confirmed:
                 return j({"error": f"The {rec['tool']} tool is set to Ask first and was not confirmed."}, 403)
@@ -447,7 +504,7 @@ async def run(request: Request, ident: Identity = Depends(limited)):
     asset_id = body.get("agentId") if isinstance(body.get("agentId"), str) else None
     execution_id = new_id()
     extra = {}
-    err = await check_tool_results(inp, body.get("confirmations"), scope, ident, execution_id)
+    err = await check_tool_results(inp, body.get("confirmations"), scope, ident, asset_id)
     if err:
         return err
     if mode == "published":
@@ -461,8 +518,11 @@ async def run(request: Request, ident: Identity = Depends(limited)):
             await gov.audit(execution_id, dctx, await assets.get(asset_id, scope) if asset_id else None, "decision", dec, "denied")
             return j({"error": why, "decision": {"effect": "DENY", "reasons": [why], "policy_ids": []}}, 409)
         instructions = pub["instructions"]
-        tools = [t for t in tools if t["name"] in pub["tool_permissions"]]
-        body = {**body, "instructions": instructions, "tools": tools}
+        # tool names, descriptions and schemas come from the server registry, never from the browser
+        tools = [instr.tool_def(n) for n in pub["tool_permissions"] if n in {t["name"] for t in tools}]
+        if pub["reference"]:  # reference content travels as delimited, untrusted data, never as system instructions
+            inp = [{"role": "user", "content": pub["reference"]}, *(inp if isinstance(inp, list) else [{"role": "user", "content": inp}])]
+        body = {**body, "instructions": instructions, "tools": tools, "input": inp}
         extra = {"tool_permissions": pub["tool_permissions"], "published_hash": pub["hash"], "published_version": pub["version"]}
     ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email, "role": member["role"], "kind": kind,
            "asset_id": asset_id, "tools_offered": [t["name"] for t in tools], "mode": mode, **extra,
@@ -477,7 +537,7 @@ async def run(request: Request, ident: Identity = Depends(limited)):
     try:
         ticket = await meter.reserve(scope, name, body, 30, cap)
     except Exception:
-        return j({"error": "Usage controls unavailable. No AI request sent."}, 503)
+        return j({"error": "Usage controls unavailable. No AI request sent.", "retryable": True}, 503)
     if ticket.get("error"):
         decision.add("DENY", ticket["error"])
         await gov.audit(execution_id, ctx, agent, "decision", decision, "denied")
@@ -488,7 +548,7 @@ async def run(request: Request, ident: Identity = Depends(limited)):
             await meter.settle(ticket, None, "cancelled")
             decision.add("DENY", "Organization monthly AI request limit reached.")
             await gov.audit(execution_id, ctx, agent, "decision", decision, "denied")
-            return j({"error": "Organization monthly AI request limit reached."}, 429)
+            return j({"error": "Organization monthly AI request limit reached.", "retryable": False}, 429)
     if decision.grant_id and not await gov.consume_grant(decision.grant_id):
         # the approval is consumed only after budget and quota accepted the run; a lost race refunds both
         await meter.settle(ticket, None, "cancelled")
@@ -508,8 +568,13 @@ async def run(request: Request, ident: Identity = Depends(limited)):
         resp = await chat.send_message_with_tools(UserMessage(text=msgs[-1]["content"]) if msgs[-1]["role"] == "user" else None)
     except Exception as e:
         msg = str(e)
-        definite = "budget" in msg.lower() or any(c in msg for c in ("400", "401", "403", "404", "422", "429"))
-        rec = await meter.settle(ticket, None, "Failed" if definite else "Unconfirmed") or {}
+        # definite "not charged" only from a structured provider status; message text is never trusted for this
+        status = getattr(e, "status_code", None) or getattr(getattr(e, "response", None), "status_code", None)
+        definite = isinstance(status, int) and status in (400, 401, 403, 404, 422, 429)
+        try:
+            rec = await meter.settle(ticket, None, "Failed" if definite else "Unconfirmed") or {}
+        except Exception:
+            rec = {}  # the hold stays and is reconciled at its reserved maximum
         await gov.audit(execution_id, ctx, agent, "model", decision, "failed", rec)
         return j({"error": "Staging AI balance or rate limit reached." if "budget" in msg.lower() or "429" in msg else
                   "AI request failed. It was not retried automatically; any possible charge is held at the maximum until reconciled.",
@@ -517,8 +582,14 @@ async def run(request: Request, ident: Identity = Depends(limited)):
     u = getattr(resp, "usage", None)
     cached = getattr(getattr(getattr(getattr(resp, "raw", None), "usage", None), "prompt_tokens_details", None), "cached_tokens", 0) or 0
     usage = {"input": getattr(u, "input_tokens", None), "output": getattr(u, "output_tokens", None), "cached": cached} if u else None
-    rec = await meter.settle(ticket, usage, "Completed") or {}
-    await gov.audit(execution_id, ctx, agent, "model", decision, "completed", rec)
+    try:
+        rec = await meter.settle(ticket, usage, "Completed") or {}
+    except Exception:
+        rec = {}  # usage storage failed after a paid answer: the answer is still returned; reconcile() records it
+    try:
+        await gov.audit(execution_id, ctx, agent, "model", decision, "completed", rec)
+    except Exception:
+        pass
     if resp.tool_calls:
         tc = resp.tool_calls[0]
         tctx = {**ctx, "tool": tc.name, "tool_args": tc.raw_arguments, "stage": "release"}
