@@ -1,18 +1,32 @@
-# PRD — Argov Studio (Argov Technologies)
+# PRD: Argov Studio (Argov Technologies)
 
 ## Original problem statement
-Complete the existing commercial multi-tenant AI Agent Builder SaaS (repo gnreddymailcpa-hub/argov-studio, v1.9.1) and deploy a staging environment. Preserve the branding, UI and business logic. Work on the `emergent-staging` branch and never touch `main`. Payments stay disabled until Argov approves. Work in incremental stages. Started with Stage 21 (assessment only).
+Complete the existing commercial multi-tenant AI Agent Builder SaaS (repo gnreddymailcpa-hub/argov-studio, v1.9.1) and deploy a staging environment. Preserve branding, UI and business logic. Work on `emergent-staging` and never touch `main`. Payments stay disabled. Work in incremental, approved stages.
 
-## User choices
-- Built-in persistent database (MongoDB) for staging, keeping portability to PostgreSQL
-- Connected GitHub (read access used, no writes yet)
-- Stage 21: analyse and import only, with no code changes and no deployment
+## Decisions
+- Emergent staging on FastAPI + MongoDB. The original Node source is preserved.
+- Clerk (Emergent-managed) sign-in, plus our own TOTP MFA for the Super Admin. SUPER_ADMIN_EMAIL=admin@argov.ai
+- AI: Emergent key, gpt-4.1-mini, server-side $5 staging cap. Staging access restricted by STAGING_ALLOWED_EMAILS.
+- Budget: 22A max 700 credits. Hosting up to 50 credits/month, publish only after approval of the test results.
 
-## Done (Dec 2026)
-- Stage 21: imported the repo (commit c02db03) into /app/argov-studio unchanged, ran 20 regression suites (all pass), wrote the full assessment in /app/memory/STAGE21_ASSESSMENT.md
+## Done
+- Stage 21 (Dec 2026): assessment in /app/memory/STAGE21_ASSESSMENT.md
+- Stage 22A (Dec 2026):
+  - Branch emergent-staging created (c02db03), then commit 66b93e3.
+  - Original UI served unchanged at /api/studio inside the React shell.
+  - Ported workspace, organizations, run, status and costs routes, with Node contract parity tests.
+  - 16 validated Mongo collections.
+  - Backup, restore, integrity check and SQLite import scripts.
+  - MFA with recovery codes and lockout. Audit log.
+  - Real AI run with token and cost metering. Tenant isolation. Restart persistence verified.
 
-## Backlog (see the assessment roadmap)
-- P0: Stage 22 FastAPI port with contract parity, branch creation, serving the existing UI
-- P0: Stage 23 authentication, RBAC, audit and rate limits. Stage 24 normalized data and SQLite import
-- P1: Stages 25 to 28 (multiple AI providers, server-side execution, RAG, versioning, API and webhooks, MCP server)
-- P2: Stages 29 to 31 (integrations, sandbox billing and marketplace, staging deploy and docs)
+## Backlog
+- P0: publish to staging (needs approval). Then verify persistence after redeploy.
+- P0: open review findings:
+  - Admin role revocation when SUPER_ADMIN_EMAIL changes
+  - Server-side revocation of MFA elevation
+  - Clerk session revocation check
+  - Cost accounting for failed provider calls
+  - Atomic restore
+  - Full SQLite importer (meter and branding)
+- P1 Stage 22B: port the remaining routes (billing sandbox, market, providers, admin, support, legal, security), admin role management UI, provider-independent model registry.

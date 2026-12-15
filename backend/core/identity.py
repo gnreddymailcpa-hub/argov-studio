@@ -51,6 +51,9 @@ async def current_identity(session: dict = Depends(require_user)) -> Identity:
     if not ident.email_verified:
         raise HTTPException(status_code=403, detail="Verify your email address before using Studio.")
     await sync_super_admin(ident)
+    allowed = {e.strip().lower() for e in (os.environ["STAGING_ALLOWED_EMAILS"] + "," + os.environ.get("SUPER_ADMIN_EMAIL", "")).split(",") if e.strip()}
+    if ident.email not in allowed:
+        raise HTTPException(status_code=403, detail="This staging environment is restricted to authorized testers.")
     return ident
 
 
