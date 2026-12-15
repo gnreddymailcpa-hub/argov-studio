@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from emergentintegrations.llm.chat import LlmChat
 
-from core import assets, governance as gov, meter
+from core import assets, governance as gov, instructions as instr, meter
 from core.authz import UUID, load_org
 from core.admin_mfa import mfa_elevated
 from core.db import Audit, Orgs, RateLimits, Workspaces, new_id
@@ -363,10 +363,27 @@ async def run(request: Request, ident: Identity = Depends(limited)):
         scope, name = "org-" + oid, org["name"]
     else:
         org, member, scope, name = None, {"role": "Owner"}, "person-" + ident.user_id, ident.email
-    ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email, "role": member["role"], "kind": body.get("kind") if isinstance(body.get("kind"), str) else "Chat",
-           "asset_id": body.get("agentId") if isinstance(body.get("agentId"), str) else None, "tools_offered": [t["name"] for t in tools],
-           "model": ":".join(MODEL), "input_hash": gov.input_hash(body), "estimated_cost_usd": await meter.estimate_usd(body)}
+    mode = "published" if body.get("mode") == "published" else "draft"
+    asset_id = body.get("agentId") if isinstance(body.get("agentId"), str) else None
     execution_id = new_id()
+    extra = {}
+    if mode == "published":
+        # The server, not the browser, decides published instructions and tools: built from the committed snapshot
+        # whose hash the publishing gate approved. Browser-sent instructions are ignored in this mode.
+        pub, why = await instr.published_config(scope, asset_id)
+        if why:
+            dctx = {"tenant_id": scope, "user_id": ident.user_id, "kind": "Chat", "model": ":".join(MODEL), "input_hash": gov.input_hash(body), "mode": mode}
+            dec = gov.Decision()
+            dec.add("DENY", why)
+            await gov.audit(execution_id, dctx, await assets.get(asset_id, scope) if asset_id else None, "decision", dec, "denied")
+            return j({"error": why, "decision": {"effect": "DENY", "reasons": [why], "policy_ids": []}}, 409)
+        instructions = pub["instructions"]
+        tools = [t for t in tools if t["name"] in pub["tool_permissions"]]
+        body = {**body, "instructions": instructions, "tools": tools}
+        extra = {"tool_permissions": pub["tool_permissions"], "published_hash": pub["hash"], "published_version": pub["version"]}
+    ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email, "role": member["role"], "kind": body.get("kind") if isinstance(body.get("kind"), str) else "Chat",
+           "asset_id": asset_id, "tools_offered": [t["name"] for t in tools], "mode": mode, **extra,
+           "model": ":".join(MODEL), "input_hash": gov.input_hash(body), "estimated_cost_usd": await meter.estimate_usd(body)}
     decision, agent = await gov.evaluate(ctx)
     if decision.effect in ("DENY", "REQUIRE_APPROVAL"):
         await gov.audit(execution_id, ctx, agent, "decision", decision, "denied" if decision.effect == "DENY" else "pending_approval")
