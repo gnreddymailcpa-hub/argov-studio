@@ -1,11 +1,15 @@
 # Argov AI Governance: Stage 22A foundations (design for approval)
 
-Status: **design only, not implemented.** No certification or legal compliance is claimed.
+Status: **Stage 22A foundations implemented and tested.** §1–§4 are live in the backend: `core/governance.py`, `routes/governance.py`, `/api/run`. §5–§6 are plans. No certification or legal compliance is claimed.
+
+Implemented API (owner-managed, backend-enforced, `?org=` for an organization, otherwise the personal workspace):
+`GET /api/governance/agents` · `PATCH /api/governance/agents/{id}` (risk, autonomy, lifecycle, owner, suspend) · `GET|POST /api/governance/policies` · `PATCH /api/governance/policies/{id}` · `GET /api/governance/approvals` · `POST /api/governance/approvals/{id}` (an owner, never the requester. Personal workspaces need an MFA-verified Super Admin) · `GET /api/governance/audit`.
+Defaults for new agents: risk `limited`, autonomy `L0`, lifecycle `draft` or `published`, approved model `openai:gpt-4.1-mini`. Agents saved before governance existed are registered automatically at startup.
 
 ## 1. Execution architecture: enforcement before every agent and tool step
 ```
 Browser (unchanged Studio UI)
-   │  POST /api/run {agentId, input, tools}
+   │  POST /api/run {agent name, input, tools}. The agent is resolved by name in the workspace (duplicate names = DENY); no UI change was needed
    ▼
 FastAPI ── Policy Enforcement Point (PEP), in routes/studio.py
    │   builds an ExecutionContext {org, user, role, agent_id, agent_version, model, tools, estimated_cost}

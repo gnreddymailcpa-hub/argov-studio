@@ -58,6 +58,25 @@ COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
                   [IndexModel([("user_id", ASCENDING)], unique=True, name="user_id")]),
     "rate_limits": (_schema(["key", "count", "expires_at"], {"key": S, "count": I}),
                     [IndexModel([("key", ASCENDING)], unique=True, name="key"), IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl")]),
+    # ---- governance foundations (Stage 22A) ----
+    "agent_registry": (_schema(["agent_id", "tenant_id", "workspace_id", "name", "agent_version", "risk_class", "lifecycle_status", "autonomy_level", "suspended", "created_at", "updated_at"],
+                               {"agent_id": S, "tenant_id": S, "workspace_id": S, "agent_version": I, "risk_class": {"enum": ["minimal", "limited", "high", "prohibited"]},
+                                "lifecycle_status": {"enum": ["draft", "in_review", "approved", "published", "suspended", "retired"]},
+                                "autonomy_level": {"enum": ["L0", "L1", "L2", "L3"]}, "suspended": B, "approved_model_ids": A, "tool_permission_ids": A, "policy_ids": A}),
+                       [IndexModel([("agent_id", ASCENDING)], unique=True, name="agent_id"), IndexModel([("workspace_id", ASCENDING), ("name", ASCENDING)], name="ws_name"), IndexModel([("tenant_id", ASCENDING)], name="tenant")]),
+    "model_registry": (_schema(["model_id", "provider", "name", "status"], {"model_id": S, "status": {"enum": ["approved", "restricted", "blocked"]}}),
+                       [IndexModel([("model_id", ASCENDING)], unique=True, name="model_id")]),
+    "governance_policies": (_schema(["policy_id", "tenant_id", "name", "enabled", "conditions", "effect", "priority", "version"],
+                                    {"policy_id": S, "tenant_id": S, "enabled": B, "conditions": O, "effect": {"enum": ["ALLOW", "DENY", "REQUIRE_APPROVAL", "MONITOR"]}, "priority": I, "version": I}),
+                            [IndexModel([("policy_id", ASCENDING)], unique=True, name="policy_id"), IndexModel([("tenant_id", ASCENDING), ("priority", ASCENDING)], name="tenant_prio")]),
+    "approval_requests": (_schema(["approval_id", "tenant_id", "agent_id", "agent_version", "input_hash", "status", "requested_by", "created_at", "expires_at"],
+                                  {"approval_id": S, "tenant_id": S, "status": {"enum": ["pending", "approved", "denied", "expired", "used"]}, "agent_version": I}),
+                          [IndexModel([("approval_id", ASCENDING)], unique=True, name="approval_id"), IndexModel([("tenant_id", ASCENDING), ("status", ASCENDING)], name="tenant_status"),
+                           IndexModel([("agent_id", ASCENDING), ("input_hash", ASCENDING), ("status", ASCENDING)], name="grant_lookup")]),
+    "execution_audit": (_schema(["event_id", "execution_id", "tenant_id", "user_id", "step", "decision", "outcome", "timestamp"],
+                                {"event_id": S, "execution_id": S, "tenant_id": S, "user_id": S, "decision": O, "outcome": S, "input_tokens": I, "output_tokens": I, "cost_nanousd": I}),
+                        [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("tenant_id", ASCENDING), ("timestamp", DESCENDING)], name="tenant_time"),
+                         IndexModel([("execution_id", ASCENDING)], name="execution")]),
 }
 WORKSPACE_CHILDREN = {"agents", "knowledge_docs", "teams", "custom_skills", "activity_events", "tool_logs"}
 WORKSPACE_LISTS = {"docs": "knowledge_docs", "teams": "teams", "custom": "custom_skills", "events": "activity_events", "logs": "tool_logs"}
@@ -87,6 +106,8 @@ async def ensure_schema():
         if name in WORKSPACE_CHILDREN and "ws_pos" in await db[name].index_information():
             await db[name].drop_index("ws_pos")  # replaced by the versioned index
         await db[name].create_indexes(indexes)
+    await db.model_registry.update_one({"model_id": "openai:gpt-4.1-mini"}, {"$setOnInsert": {"model_id": "openai:gpt-4.1-mini", "provider": "openai", "name": "gpt-4.1-mini",
+                                                                                                "status": "approved", "created_at": now_iso()}}, upsert=True)
 
 
 # ---------- repositories ----------

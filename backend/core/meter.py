@@ -136,6 +136,7 @@ async def settle(ticket, usage, state):
         await Ledgers.budget_adjust(record.pop("delta"))
     if record:
         await Ledgers.add_event(record)
+    return record
 
 
 async def report(scope, name, owner: bool):
