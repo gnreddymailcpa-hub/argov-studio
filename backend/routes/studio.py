@@ -168,7 +168,7 @@ async def org_action(org, member, members, invites, body, ident):
                 return j({"error": "Choose 0–1,000,000 calls and up to 100 seats, including pending invites."}, 400)
             await Orgs.update(oid, {"limit": lim, "seats": seats})
         elif action == "invite":
-            if role not in ("Viewer", "Editor") or not re.match(r"^\S+@\S+\.\S+$", address) or len(address) > 254 or any(m["email"] == address for m in members):
+            if role not in ("Viewer", "Editor", "Owner") or not re.match(r"^\S+@\S+\.\S+$", address) or len(address) > 254 or any(m["email"] == address for m in members):
                 return j({"error": "Enter a valid new member and role."}, 400)
             others = [i for i in invites if i["email"] != address]
             if len(members) + len(others) >= org["seats"]:

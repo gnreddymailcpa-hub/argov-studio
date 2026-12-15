@@ -167,7 +167,19 @@ async def backfill_inventory():
         rows = await db.agents.find({"workspace_id": wid, "version": ws["version"]}).sort("position", 1).to_list(None)
         if not rows:
             continue
-        known = {a["asset_id"] for a in await assets.active(wid)}
+        live = {a["asset_id"]: a for a in await assets.active(wid)}
+        known = set(live)
+        for r in rows:  # repair migrated assets: committed tool permissions and the approved published snapshot hash
+            a, cfg = live.get(r["config"].get("agentId")), r["config"]
+            if not a:
+                continue
+            fix = {}
+            if a.get("migrated_from") and a.get("tool_permissions") != assets.tool_permissions(cfg):
+                fix["tool_permissions"] = assets.tool_permissions(cfg)
+            if a["lifecycle_status"] == "published" and not a.get("published_hash") and isinstance(cfg.get("published"), dict):
+                fix.update(published_hash=assets.fingerprint(cfg["published"]), published_version=a.get("published_version") or a["version"])
+            if fix:
+                await db.assets.update_one({"asset_id": a["asset_id"]}, {"$set": fix})
         if all(r["config"].get("agentId") in known for r in rows):
             continue
         cfgs = [r["config"] for r in rows]

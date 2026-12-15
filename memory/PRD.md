@@ -55,3 +55,10 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
   - Atomic restore
   - Full SQLite importer (meter and branding)
 - P1 Stage 22B: port the remaining routes (billing sandbox, market, providers, admin, support, legal, security), admin role management UI, provider-independent model registry.
+- Milestone 3 (2b10d5a, 2026-12-15):
+  - Published runs use server-built instructions from the approved snapshot hash. The draft test mode is separate and monitored.
+  - Atomic single use for TOTP codes, recovery codes and approvals, tested under concurrency.
+  - Ledger: the hold is released on reserve failure, usage events are idempotent, and 12 simultaneous runs reconcile.
+  - Restore: stale governance data cleared, sessions revoked, approvals invalidated, membership and invite re-add guard, live MFA state kept.
+  - Owner invites. Repair of migrated published hashes and tool permissions.
+  - 14 pytest tests pass. The independent review (iteration_3) found 41 items; 4 fixed, the rest open (see staging/evidence/m3_independent_review.json).
