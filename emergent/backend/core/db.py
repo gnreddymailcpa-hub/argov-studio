@@ -79,7 +79,7 @@ COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
                                     {"policy_id": S, "tenant_id": S, "enabled": B, "conditions": O, "effect": {"enum": ["ALLOW", "DENY", "REQUIRE_APPROVAL", "MONITOR"]}, "priority": I, "version": I}),
                             [IndexModel([("policy_id", ASCENDING)], unique=True, name="policy_id"), IndexModel([("tenant_id", ASCENDING), ("priority", ASCENDING)], name="tenant_prio")]),
     "approval_requests": (_schema(["approval_id", "tenant_id", "workspace_id", "agent_id", "agent_version", "action", "input_hash", "binding_hash", "status", "requested_by", "created_at", "expires_at"],
-                                  {"approval_id": S, "tenant_id": S, "status": {"enum": ["pending", "approved", "rejected", "expired", "used"]}, "agent_version": I}),
+                                  {"approval_id": S, "tenant_id": S, "status": {"enum": ["pending", "approved", "rejected", "expired", "used", "invalidated"]}, "agent_version": I}),
                           [IndexModel([("approval_id", ASCENDING)], unique=True, name="approval_id"), IndexModel([("tenant_id", ASCENDING), ("status", ASCENDING)], name="tenant_status"),
                            IndexModel([("binding_hash", ASCENDING), ("status", ASCENDING)], name="binding_lookup")]),
     "execution_audit": (_schema(["event_id", "execution_id", "tenant_id", "user_id", "step", "decision", "outcome", "timestamp"],
@@ -243,7 +243,8 @@ class Ledgers:
 
     @staticmethod
     async def add_event(event):
-        await db.usage_events.insert_one({**event})
+        """Idempotent per reservation id, so a retried settlement can never record (or charge) twice."""
+        await db.usage_events.update_one({"event_id": event["event_id"]}, {"$setOnInsert": {**event}}, upsert=True)
 
     @staticmethod
     async def update_event(event_id, fields):
@@ -301,6 +302,18 @@ class MfaStore:
     @staticmethod
     async def put(user_id, fields):
         await db.admin_mfa.update_one({"user_id": user_id}, {"$set": {"user_id": user_id, **fields}}, upsert=True)
+
+    @staticmethod
+    async def advance_step(user_id, step) -> bool:
+        """Atomic TOTP single use: only one request can move last_step forward to this step."""
+        res = await db.admin_mfa.update_one({"user_id": user_id, "$or": [{"last_step": {"$lt": step}}, {"last_step": {"$exists": False}}]}, {"$set": {"last_step": step}})
+        return res.modified_count == 1
+
+    @staticmethod
+    async def consume_recovery(user_id, code_hash) -> bool:
+        """Atomic recovery-code single use: the pull succeeds for exactly one request."""
+        res = await db.admin_mfa.update_one({"user_id": user_id, "recovery_hashes": code_hash}, {"$pull": {"recovery_hashes": code_hash}})
+        return res.modified_count == 1
 
     @staticmethod
     async def delete(user_id):

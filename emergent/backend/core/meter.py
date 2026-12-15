@@ -1,4 +1,6 @@
 """Port of meter.mjs: reservation holds, settlement, totals and the /api/costs report (nanodollar accounting)."""
+import asyncio
+import random
 import time
 from datetime import datetime, timezone
 
@@ -43,7 +45,9 @@ def totals(ledger, m=None):
 
 
 async def mutate(scope, name, update):
-    for _ in range(8):
+    for attempt in range(40):
+        if attempt:
+            await asyncio.sleep(random.uniform(0.005, 0.03) * min(attempt, 8))
         cur = await Ledgers.get(scope)
         if cur is None:
             await Ledgers.create(ledger_for(scope, name))
@@ -99,7 +103,11 @@ async def reserve(scope, name, body, per_minute, staging_cap):
         l["window"]["count"] += 1
         l["pending"][hid] = hold
 
-    blocked = await mutate(scope, name, upd)
+    try:
+        blocked = await mutate(scope, name, upd)
+    except Exception:
+        await Ledgers.budget_adjust(-cost)  # release the platform hold; nothing was sent to the model
+        raise
     if blocked:
         await Ledgers.budget_adjust(-cost)
     return blocked or {"scope": scope, "name": name, "id": hid}
@@ -138,7 +146,16 @@ async def settle(ticket, usage, state):
         record.update({"event_id": ticket["id"], "scope": ticket["scope"], "time": h["time"], "agent": h["agent"], "kind": h["kind"], "byok": False,
                        "input": inp, "cached": cached, "output": out, "cost": cost, "charge": charge, "state": st})
 
-    await mutate(ticket["scope"], ticket["name"], upd)
+    try:
+        await mutate(ticket["scope"], ticket["name"], upd)
+    except Exception:
+        # Ledger unreachable after the model answered: keep the hold (it stays visible as "Unresolved usage") and record
+        # the observed usage once, so it can be reconciled; the platform reservation is not released early.
+        if usage:
+            await Ledgers.add_event({"event_id": ticket["id"], "scope": ticket["scope"], "time": int(time.time() * 1000), "agent": "", "kind": "",
+                                     "byok": False, "input": int(usage.get("input") or 0), "cached": int(usage.get("cached") or 0),
+                                     "output": int(usage.get("output") or 0), "cost": 0, "charge": 0, "state": "Unreconciled"})
+        return {}
     if "delta" in record:
         await Ledgers.budget_adjust(record.pop("delta"))
     if record:
