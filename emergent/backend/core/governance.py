@@ -21,6 +21,7 @@ class Decision:
     reasons: list = field(default_factory=list)
     policy_ids: list = field(default_factory=list)
     approval_id: str | None = None
+    grant_id: str | None = None  # approved grant found but not yet consumed (consume=False)
 
     def add(self, effect, reason, policy_id=None):
         if RANK[effect] > RANK[self.effect]:
@@ -49,7 +50,7 @@ def _matches(cond: dict, ctx: dict) -> bool:
     return True
 
 
-async def evaluate(ctx: dict) -> tuple[Decision, dict | None]:
+async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | None]:
     """ctx: tenant_id, workspace_id, user_id, role, kind (Chat|Workflow|Team|Builder|Publish), asset_id, model, tool, tool_args,
     tools_offered, input_hash, estimated_cost_usd. Authorization uses the immutable asset id only."""
     d = Decision()
@@ -86,8 +87,12 @@ async def evaluate(ctx: dict) -> tuple[Decision, dict | None]:
             if ctx["tool"] not in assets.LOCAL_TOOLS:
                 d.add("DENY", "External tool actions are disabled in staging until secure server-side execution is available.")
                 return d, agent
-            if ctx["tool"] not in ctx.get("tool_permissions", agent.get("tool_permissions", {})):
+            perms = ctx.get("tool_permissions", agent.get("tool_permissions", {}))
+            if ctx["tool"] not in perms:
                 d.add("DENY", f"The {ctx['tool']} tool is not permitted for this agent. Enable it in the agent's saved tool settings.")
+                return d, agent
+            if perms[ctx["tool"]] == "Ask first" and ctx.get("stage") != "release" and not ctx.get("confirmed"):
+                d.add("DENY", f"The {ctx['tool']} tool is set to Ask first. Confirm it when Studio asks, then continue.")
                 return d, agent
         if ctx["kind"] == "Publish" and agent["risk_class"] == "high":
             d.add("REQUIRE_APPROVAL", "High-risk agents need approval before publishing.")
@@ -101,30 +106,46 @@ async def evaluate(ctx: dict) -> tuple[Decision, dict | None]:
         d.add(p["effect"], f"Policy: {p['name']}", p["policy_id"])
     ctx["policy_fingerprint"] = _hash(sorted((p["policy_id"], p["version"]) for p in matched))
     if d.effect == "REQUIRE_APPROVAL":
-        await _approval_gate(d, ctx, agent)
+        await _approval_gate(d, ctx, agent, consume)
     return d, agent
 
 
 def binding(ctx, agent) -> dict:
     """Everything an approval is bound to; any change produces a different binding and invalidates the grant."""
     return {"tenant_id": ctx["tenant_id"], "workspace_id": ctx["workspace_id"], "requested_by": ctx["user_id"], "agent_id": (agent or {}).get("asset_id", "builder"),
-            "agent_version": ctx["published_version"] if ctx.get("mode") == "published" else (agent or {}).get("version", 0),
+            "agent_version": ctx.get("published_version") if ctx.get("mode") == "published" else (agent or {}).get("version", 0),
             "mode": ctx.get("mode", "draft"), "published_hash": ctx.get("published_hash"), "action": ctx["kind"] if not ctx.get("tool") else "Tool", "tool": ctx.get("tool"),
             "tool_args_hash": _hash(ctx.get("tool_args")) if ctx.get("tool") else None, "input_hash": ctx["input_hash"], "policy_fingerprint": ctx.get("policy_fingerprint")}
 
 
-async def _approval_gate(d: Decision, ctx, agent):
+async def expire_approvals(tenant_id=None):
+    """Pending and approved-but-unused requests past their expiry become Expired (never consumable)."""
+    q = {"status": {"$in": ["pending", "approved"]}, "expires_at": {"$lte": datetime.now(timezone.utc)}, **({"tenant_id": tenant_id} if tenant_id else {})}
+    await db.approval_requests.update_many(q, {"$set": {"status": "expired"}})
+
+
+async def consume_grant(grant_id) -> bool:
+    res = await db.approval_requests.find_one_and_update({"approval_id": grant_id, "status": "approved", "expires_at": {"$gt": datetime.now(timezone.utc)}},
+                                                         {"$set": {"status": "used", "used_at": now_iso()}})
+    return res is not None
+
+
+async def _approval_gate(d: Decision, ctx, agent, consume=True):
     """Only an approved, unexpired, single-use grant with an identical binding lets execution continue."""
     b = binding(ctx, agent)
     bh = _hash(b)
     now = datetime.now(timezone.utc)
-    await db.approval_requests.update_many({"status": "pending", "expires_at": {"$lte": now}}, {"$set": {"status": "expired"}})
-    grant = await db.approval_requests.find_one_and_update({"binding_hash": bh, "status": "approved", "expires_at": {"$gt": now}},
-                                                           {"$set": {"status": "used", "used_at": now_iso()}}, return_document=ReturnDocument.AFTER)
+    await expire_approvals(ctx["tenant_id"])
+    if consume:
+        grant = await db.approval_requests.find_one_and_update({"binding_hash": bh, "status": "approved", "expires_at": {"$gt": now}},
+                                                               {"$set": {"status": "used", "used_at": now_iso()}}, return_document=ReturnDocument.AFTER)
+    else:
+        grant = await db.approval_requests.find_one({"binding_hash": bh, "status": "approved", "expires_at": {"$gt": now}})
     if grant:
         d.effect = "MONITOR"
         d.reasons.append("Approved by " + grant.get("decided_by", "approver"))
         d.approval_id = grant["approval_id"]
+        d.grant_id = None if consume else grant["approval_id"]
         return
     pending = await db.approval_requests.find_one({"binding_hash": bh, "status": "pending"})
     if pending:
@@ -148,7 +169,8 @@ async def audit(execution_id, ctx, agent, step, decision: Decision, outcome, usa
     u = usage or {}
     await db.execution_audit.insert_one({
         "event_id": new_id(), "execution_id": execution_id, "tenant_id": ctx["tenant_id"], "user_id": ctx["user_id"], "step": step,
-        "agent_id": (agent or {}).get("asset_id"), "agent_version": (agent or {}).get("version"), "agent_name": (agent or {}).get("name"), "kind": ctx["kind"], "mode": ctx.get("mode", "draft"),
+        "agent_id": (agent or {}).get("asset_id"),
+        "agent_version": ctx.get("published_version") if ctx.get("mode") == "published" else (agent or {}).get("version"), "agent_name": (agent or {}).get("name"), "kind": ctx["kind"], "mode": ctx.get("mode", "draft"),
         "published_version": ctx.get("published_version"),
         "model": ctx["model"], "tool_name": ctx.get("tool"), "decision": decision.as_dict(), "outcome": outcome, "input_hash": ctx["input_hash"],
         "input_tokens": int(u.get("input", 0)), "output_tokens": int(u.get("output", 0)), "cached_tokens": int(u.get("cached", 0)), "cost_nanousd": int(u.get("cost", 0)),
@@ -160,34 +182,27 @@ def input_hash(body) -> str:
 
 
 async def backfill_inventory():
-    """Startup, idempotent: R1 migration from agent_registry, then registers any saved agent still lacking an asset."""
+    """Startup, idempotent: R1 migration, then for every committed workspace re-syncs the registry (ids, permissions,
+    versions) and publication state, so a crash between workspace commit and registry update is always repaired."""
     await assets.migrate_from_agent_registry()
     for ws in await db.workspaces.find({"saved": True}, {"_id": 0}).to_list(None):
         wid = ws["workspace_id"]
         rows = await db.agents.find({"workspace_id": wid, "version": ws["version"]}).sort("position", 1).to_list(None)
-        if not rows:
-            continue
-        live = {a["asset_id"]: a for a in await assets.active(wid)}
-        known = set(live)
-        for r in rows:  # repair migrated assets: committed tool permissions and the approved published snapshot hash
-            a, cfg = live.get(r["config"].get("agentId")), r["config"]
-            if not a:
-                continue
-            fix = {}
-            if a.get("migrated_from") and a.get("tool_permissions") != assets.tool_permissions(cfg):
-                fix["tool_permissions"] = assets.tool_permissions(cfg)
-            if a["lifecycle_status"] == "published" and not a.get("published_hash") and isinstance(cfg.get("published"), dict):
-                fix.update(published_hash=assets.fingerprint(cfg["published"]), published_version=a.get("published_version") or a["version"])
-            if fix:
-                await db.assets.update_one({"asset_id": a["asset_id"]}, {"$set": fix})
-        if all(r["config"].get("agentId") in known for r in rows):
-            continue
         cfgs = [r["config"] for r in rows]
+        before = [c.get("agentId") for c in cfgs]
         await assets.assign_ids(wid, cfgs)
-        for r, c in zip(rows, cfgs):
-            await db.agents.update_one({"_id": r["_id"]}, {"$set": {"config.agentId": c["agentId"]}})
+        for r, c, old in zip(rows, cfgs, before):
+            if c["agentId"] != old:
+                await db.agents.update_one({"_id": r["_id"]}, {"$set": {"config.agentId": c["agentId"]}})
         owner = await db.users.find_one({"user_id": ws.get("owner_id")}) if ws.get("owner_id") else None
         if not owner and ws.get("org_id"):
             m = await db.memberships.find_one({"org_id": ws["org_id"], "role": "Owner"})
             owner = {"email": m["email"]} if m else None
-        await assets.sync_agents(wid, wid, cfgs, (owner or {}).get("email", "system:backfill"))
+        actor = (owner or {}).get("email", "system:backfill")
+        await assets.sync_agents(wid, wid, cfgs, actor)
+        live = {a["asset_id"]: a for a in await assets.active(wid)}
+        for c in cfgs:  # committed snapshots already passed the publishing gate (it runs before the commit)
+            a, snap = live.get(c["agentId"]), c.get("published")
+            h = assets.fingerprint(snap) if isinstance(snap, dict) and snap else None
+            if a and h != a.get("published_hash") and not (h and a.get("republish_required")):
+                await assets.set_published(a["asset_id"], h, "system:reconcile")

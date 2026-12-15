@@ -88,7 +88,7 @@ async def enroll(request: Request, ident: Identity = Depends(current_identity)):
 
 async def _verify(ident: Identity, code: str, allow_recovery: bool) -> bool:
     key = "mfa-fail:" + ident.user_id
-    if await RateLimits.count(key) >= MAX_FAILS:
+    if await RateLimits.hit(key, LOCK_SECONDS) > MAX_FAILS:  # atomic: concurrent guesses each take a slot first
         await Audit.log("platform", ident.email, "mfa_locked")
         raise HTTPException(status_code=429, detail="Too many failed codes. Try again in 15 minutes.")
     rec = await MfaStore.get(ident.user_id)
@@ -102,7 +102,6 @@ async def _verify(ident: Identity, code: str, allow_recovery: bool) -> bool:
         await Audit.log("platform", ident.email, "mfa_recovery_code_used")
         ok = True
     if not ok:
-        await RateLimits.hit(key, LOCK_SECONDS)
         await Audit.log("platform", ident.email, "mfa_failed")
         return False
     await RateLimits.clear(key)

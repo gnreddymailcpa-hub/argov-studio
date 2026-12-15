@@ -45,6 +45,8 @@ async def startup():
     await ensure_schema()
     from core.governance import backfill_inventory
     await backfill_inventory()
+    from core.meter import reconcile
+    await reconcile()
 
 
 @app.on_event("shutdown")

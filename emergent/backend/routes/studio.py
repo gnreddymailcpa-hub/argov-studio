@@ -13,7 +13,7 @@ from emergentintegrations.llm.chat import LlmChat
 from core import assets, governance as gov, instructions as instr, meter
 from core.authz import UUID, load_org
 from core.admin_mfa import mfa_elevated
-from core.db import Audit, Orgs, RateLimits, Workspaces, new_id
+from core.db import Audit, Orgs, RateLimits, Workspaces, db, new_id, now_iso
 from core.identity import Identity, current_identity, same_origin
 
 router = APIRouter(prefix="/api")
@@ -42,7 +42,7 @@ def _build_html():
 
 HTML, SCRIPT_HASH = _build_html()
 # Preview wrapper origins are allowed only outside the live (production) Clerk instance.
-FRAME_ANCESTORS = "'self'" if os.environ.get("CLERK_PUBLISHABLE_KEY", "").startswith("pk_live_") else os.environ["STUDIO_FRAME_ANCESTORS"]
+FRAME_ANCESTORS = os.environ["STUDIO_FRAME_ANCESTORS"] if os.environ["APP_ENV"] == "staging" else "'self'"
 
 
 async def limited(request: Request, ident: Identity = Depends(current_identity)) -> Identity:
@@ -225,13 +225,11 @@ async def workspace(request: Request, ident: Identity = Depends(limited)):
     if not isinstance(version, str) or not isinstance(data, dict) or not isinstance(data.get("agents"), list) or not all(isinstance(a, dict) for a in data["agents"]):
         return j({"error": "Invalid workspace."}, 400)
     await assets.assign_ids(wid, data["agents"])
-    blocked, changes = await publish_gate(wid, data["agents"], ident, "Owner")
-    if blocked:
-        return blocked
+    notices, changes = await publish_gate(wid, data["agents"], ident, "Owner")
     new = await Workspaces.save(wid, version, data, "person", owner_id=ident.user_id)
     if new:
         await commit_assets(wid, data["agents"], changes, ident)
-    return j({"version": new, "ids": [a["agentId"] for a in data["agents"]]}) if new else j({"error": "Another tab saved changes. Download your edits before reloading."}, 409)
+    return j({"version": new, "ids": [a["agentId"] for a in data["agents"]], "notices": notices}) if new else j({"error": "Another tab saved changes. Download your edits before reloading."}, 409)
 
 
 async def org_workspace(request, ident, oid):
@@ -262,20 +260,21 @@ async def org_workspace(request, ident, oid):
     if member["role"] != "Owner" and (org.get("governance") or {}).get("ownerPublish") and snap(d) != snap(data):
         return j({"error": "Only an owner can change published snapshots."}, 403)
     await assets.assign_ids(wid, d["agents"])
-    blocked, changes = await publish_gate(wid, d["agents"], ident, member["role"])
-    if blocked:
-        return blocked
+    notices, changes = await publish_gate(wid, d["agents"], ident, member["role"])
     new = await Workspaces.save(wid, ws["version"], d, "org", org_id=oid)
     if new:
         await commit_assets(wid, d["agents"], changes, ident)
-    return j({"version": new, "ids": [a["agentId"] for a in d["agents"]]}) if new else j({"error": "Workspace changed. Back up your edits and reload."}, 409)
+    return j({"version": new, "ids": [a["agentId"] for a in d["agents"]], "notices": notices}) if new else j({"error": "Workspace changed. Back up your edits and reload."}, 409)
 
 
 # ---------- single authoritative publishing status ----------
 async def publish_gate(wid, agents_in, ident, role):
-    """The registry's lifecycle_status is authoritative. A new or changed published snapshot passes the governance gate first."""
-    changes = []
+    """The registry's lifecycle_status is authoritative. A new or changed published snapshot passes the governance gate first.
+    A blocked publication never blocks the rest of the save: that agent keeps its last approved snapshot (or none)."""
+    changes, notices = [], []
     current = {a["asset_id"]: a for a in await assets.active(wid)}
+    ws = await db.workspaces.find_one({"workspace_id": wid, "saved": True})
+    prev = {r["config"].get("agentId"): r["config"].get("published") for r in await db.agents.find({"workspace_id": wid, "version": ws["version"]}).to_list(None)} if ws else {}
     for a in agents_in:
         snap = a.get("published")
         h = assets.fingerprint(snap) if snap else None
@@ -285,17 +284,27 @@ async def publish_gate(wid, agents_in, ident, role):
         if h is None:
             changes.append((a["agentId"], None))
             continue
+        decision = None
         if cur is None:
-            return j({"error": "Save the agent once before publishing it.", "decision": {"effect": "DENY"}}, 409), []
-        ctx = {"tenant_id": wid, "workspace_id": wid, "user_id": ident.user_id, "email": ident.email, "role": role, "kind": "Publish",
-               "asset_id": a["agentId"], "model": ":".join(MODEL), "input_hash": h}
-        decision, agent = await gov.evaluate(ctx)
-        if decision.effect in ("DENY", "REQUIRE_APPROVAL"):
+            msg = "Save the agent once before publishing it."
+        else:
+            ctx = {"tenant_id": wid, "workspace_id": wid, "user_id": ident.user_id, "email": ident.email, "role": role, "kind": "Publish",
+                   "asset_id": a["agentId"], "model": ":".join(MODEL), "input_hash": h}
+            decision, agent = await gov.evaluate(ctx)
+            if decision.effect not in ("DENY", "REQUIRE_APPROVAL"):
+                changes.append((a["agentId"], h))
+                continue
             await gov.audit(new_id(), ctx, agent, "publish", decision, "denied" if decision.effect == "DENY" else "pending_approval")
             msg = ("Publishing blocked: " + decision.reasons[-1]) if decision.effect == "DENY" else "Publishing needs approval. " + decision.reasons[-1] + "."
-            return j({"error": msg, "decision": decision.as_dict()}, 403), []
-        changes.append((a["agentId"], h))
-    return None, changes
+        old = prev.get(a["agentId"])
+        if old is None or assets.fingerprint(old) != (cur or {}).get("published_hash"):
+            a.pop("published", None)
+            old = None
+        else:
+            a["published"] = old
+        notices.append({"agentId": a["agentId"], "name": a.get("nameInput", ""), "error": msg + " Your other changes are saved as a draft.",
+                        "published": old, **({"decision": decision.as_dict()} if decision else {})})
+    return notices, changes
 
 
 async def commit_assets(wid, agents_in, changes, ident):
@@ -335,6 +344,72 @@ def to_chat(instructions, inp):
     return msgs
 
 
+RUN_KINDS = ("Chat", "Workflow", "Team", "Builder")
+BUILDER_PROMPT = "Convert the goal into 3 to 6 concise workflow instructions. Output only a JSON array of strings."
+
+
+async def run_scope(request, ident):
+    oid = request.query_params.get("org")
+    if oid is None:
+        return (None, {"role": "Owner"}, "person-" + ident.user_id, ident.email, None), None
+    org, member, err = await load_org(oid, ident)
+    if err or not member or member["role"] == "Viewer":
+        return None, err or j({"error": "Organization access denied."}, 403)
+    return (org, member, "org-" + oid, org["name"], oid), None
+
+
+async def check_tool_results(inp, confirmations, scope, ident, execution_id):
+    """Every tool result sent back must answer a call this server released to this user; Ask-first calls need the
+    user's confirmation (recorded once, attributable) before their result is accepted."""
+    if not isinstance(inp, list):
+        return None
+    confirmed = set(confirmations) if isinstance(confirmations, list) else set()
+    for m in inp:
+        if m.get("type") != "function_call_output":
+            continue
+        cid = m.get("call_id")
+        rec = await db.tool_calls.find_one({"call_id": cid, "tenant_id": scope, "user_id": ident.user_id}) if isinstance(cid, str) else None
+        if not rec:
+            return j({"error": "This tool result was not requested by Studio. Start the chat again."}, 403)
+        if rec["status"] == "awaiting_confirmation":
+            if cid not in confirmed:
+                return j({"error": f"The {rec['tool']} tool is set to Ask first and was not confirmed."}, 403)
+            if (await db.tool_calls.update_one({"call_id": cid, "status": "awaiting_confirmation"}, {"$set": {"status": "confirmed", "confirmed_at": now_iso()}})).modified_count:
+                await Audit.log(scope, ident.email, "tool_confirmed", rec["tool"], subject=rec.get("agent_id"))
+        elif rec["status"] == "released":
+            await db.tool_calls.update_one({"call_id": cid, "status": "released"}, {"$set": {"status": "returned"}})
+    return None
+
+
+@router.post("/tool-authorize")
+async def tool_authorize(request: Request, ident: Identity = Depends(limited)):
+    """Workflow and Tools Library runs of local tools: same server checks as chat (suspension, permissions, Ask first, policies)."""
+    if not is_json(request) or not same_origin(request):
+        return j({"error": "Invalid request"}, 403)
+    body, err = await body_json(request, 20000)
+    if err:
+        return err
+    body = body if isinstance(body, dict) else {}
+    tool, value = body.get("tool"), body.get("value")
+    if not isinstance(tool, str) or not isinstance(value, str):
+        return j({"error": "Invalid tool request."}, 400)
+    scope_info, err = await run_scope(request, ident)
+    if err:
+        return err
+    org, member, scope, name, oid = scope_info
+    ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email, "role": member["role"], "kind": "Workflow" if body.get("source") == "workflow" else "Tool",
+           "asset_id": body.get("agentId") if isinstance(body.get("agentId"), str) else None, "model": ":".join(MODEL), "tool": tool, "tool_args": value,
+           "confirmed": body.get("confirmed") is True, "input_hash": gov._hash(value), "mode": "draft"}
+    decision, agent = await gov.evaluate(ctx)
+    eid = new_id()
+    if decision.effect in ("DENY", "REQUIRE_APPROVAL"):
+        await gov.audit(eid, ctx, agent, "tool", decision, "denied" if decision.effect == "DENY" else "pending_approval")
+        msg = ("Tool blocked by governance: " + decision.reasons[-1]) if decision.effect == "DENY" else f"Approval required before the {tool} tool can run. " + decision.reasons[-1] + "."
+        return j({"error": msg, "decision": decision.as_dict()}, 403)
+    await gov.audit(eid, ctx, agent, "tool", decision, "released")
+    return j({"ok": True})
+
+
 @router.post("/run")
 async def run(request: Request, ident: Identity = Depends(limited)):
     if not is_json(request) or not same_origin(request):
@@ -355,18 +430,26 @@ async def run(request: Request, ident: Identity = Depends(limited)):
         return j({"error": "Customer API keys are disabled in this staging build. Runs use the managed staging key."}, 403)
     if not os.environ.get("EMERGENT_LLM_KEY"):
         return j({"error": "Connect your API key."}, 401)
-    oid = request.query_params.get("org")
-    if oid is not None:
-        org, member, err = await load_org(oid, ident)
-        if err or not member or member["role"] == "Viewer":
-            return err or j({"error": "Organization access denied."}, 403)
-        scope, name = "org-" + oid, org["name"]
-    else:
-        org, member, scope, name = None, {"role": "Owner"}, "person-" + ident.user_id, ident.email
-    mode = "published" if body.get("mode") == "published" else "draft"
+    kind = body.get("kind", "Chat")
+    if kind not in RUN_KINDS:
+        return j({"error": "Invalid agent request."}, 400)
+    if kind == "Builder":
+        # AI drafting has no agent identity: fixed server-side instructions, plain text input, no tools.
+        if body.get("agentId") or tools or not isinstance(inp, str) or len(inp) > 4000:
+            return j({"error": "AI drafting accepts only the goal text, without an agent or tools."}, 400)
+        instructions = BUILDER_PROMPT
+        body = {**body, "instructions": instructions}
+    scope_info, err = await run_scope(request, ident)
+    if err:
+        return err
+    org, member, scope, name, oid = scope_info
+    mode = "published" if body.get("mode") == "published" and kind == "Chat" else "draft"
     asset_id = body.get("agentId") if isinstance(body.get("agentId"), str) else None
     execution_id = new_id()
     extra = {}
+    err = await check_tool_results(inp, body.get("confirmations"), scope, ident, execution_id)
+    if err:
+        return err
     if mode == "published":
         # The server, not the browser, decides published instructions and tools: built from the committed snapshot
         # whose hash the publishing gate approved. Browser-sent instructions are ignored in this mode.
@@ -381,13 +464,14 @@ async def run(request: Request, ident: Identity = Depends(limited)):
         tools = [t for t in tools if t["name"] in pub["tool_permissions"]]
         body = {**body, "instructions": instructions, "tools": tools}
         extra = {"tool_permissions": pub["tool_permissions"], "published_hash": pub["hash"], "published_version": pub["version"]}
-    ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email, "role": member["role"], "kind": body.get("kind") if isinstance(body.get("kind"), str) else "Chat",
+    ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email, "role": member["role"], "kind": kind,
            "asset_id": asset_id, "tools_offered": [t["name"] for t in tools], "mode": mode, **extra,
            "model": ":".join(MODEL), "input_hash": gov.input_hash(body), "estimated_cost_usd": await meter.estimate_usd(body)}
-    decision, agent = await gov.evaluate(ctx)
+    decision, agent = await gov.evaluate(ctx, consume=False)
     if decision.effect in ("DENY", "REQUIRE_APPROVAL"):
         await gov.audit(execution_id, ctx, agent, "decision", decision, "denied" if decision.effect == "DENY" else "pending_approval")
-        msg = ("Blocked by governance: " + decision.reasons[-1]) if decision.effect == "DENY" else "Approval required before this agent can run. An owner must approve the waiting request, then run it again."
+        msg = ("Blocked by governance: " + decision.reasons[-1]) if decision.effect == "DENY" else \
+            "Approval required before this agent can run. " + decision.reasons[-1] + ", then run it again (approvals: Governance screen)."
         return j({"error": msg, "decision": decision.as_dict()}, 403)
     cap = round(float(os.environ["STAGING_AI_BUDGET_USD"]) * 1e9)
     try:
@@ -399,13 +483,20 @@ async def run(request: Request, ident: Identity = Depends(limited)):
         await gov.audit(execution_id, ctx, agent, "decision", decision, "denied")
         return j({"error": ticket["error"]}, ticket["status"])
     if org:
-        from core.db import db
         res = await db.organizations.update_one({"org_id": oid, "used": {"$lt": org["limit"]}}, {"$inc": {"used": 1}})
         if res.modified_count == 0:
             await meter.settle(ticket, None, "cancelled")
             decision.add("DENY", "Organization monthly AI request limit reached.")
             await gov.audit(execution_id, ctx, agent, "decision", decision, "denied")
             return j({"error": "Organization monthly AI request limit reached."}, 429)
+    if decision.grant_id and not await gov.consume_grant(decision.grant_id):
+        # the approval is consumed only after budget and quota accepted the run; a lost race refunds both
+        await meter.settle(ticket, None, "cancelled")
+        if org:
+            await db.organizations.update_one({"org_id": oid}, {"$inc": {"used": -1}})
+        decision.add("DENY", "This approval was already used by another run.")
+        await gov.audit(execution_id, ctx, agent, "decision", decision, "denied")
+        return j({"error": "This approval was already used. Run the agent again to request a new approval.", "decision": decision.as_dict()}, 409)
     msgs = to_chat(instructions, inp)
     chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=ticket["id"], system_message=instructions or "", initial_messages=msgs[:-1] if msgs[-1]["role"] == "user" else msgs)
     chat = chat.with_model(*MODEL).with_params(max_tokens=1800)
@@ -416,16 +507,21 @@ async def run(request: Request, ident: Identity = Depends(limited)):
     try:
         resp = await chat.send_message_with_tools(UserMessage(text=msgs[-1]["content"]) if msgs[-1]["role"] == "user" else None)
     except Exception as e:
-        await meter.settle(ticket, None, "Failed")
-        await gov.audit(execution_id, ctx, agent, "model", decision, "failed")
         msg = str(e)
-        return j({"error": "Staging AI balance or rate limit reached." if "budget" in msg.lower() or "429" in msg else "AI request failed."}, 502)
-    cached = getattr(getattr(getattr(resp.raw, "usage", None), "prompt_tokens_details", None), "cached_tokens", 0) or 0
-    rec = await meter.settle(ticket, {"input": resp.usage.input_tokens, "output": resp.usage.output_tokens, "cached": cached}, "Completed") or {}
+        definite = "budget" in msg.lower() or any(c in msg for c in ("400", "401", "403", "404", "422", "429"))
+        rec = await meter.settle(ticket, None, "Failed" if definite else "Unconfirmed") or {}
+        await gov.audit(execution_id, ctx, agent, "model", decision, "failed", rec)
+        return j({"error": "Staging AI balance or rate limit reached." if "budget" in msg.lower() or "429" in msg else
+                  "AI request failed. It was not retried automatically; any possible charge is held at the maximum until reconciled.",
+                  "retryable": definite}, 502)
+    u = getattr(resp, "usage", None)
+    cached = getattr(getattr(getattr(getattr(resp, "raw", None), "usage", None), "prompt_tokens_details", None), "cached_tokens", 0) or 0
+    usage = {"input": getattr(u, "input_tokens", None), "output": getattr(u, "output_tokens", None), "cached": cached} if u else None
+    rec = await meter.settle(ticket, usage, "Completed") or {}
     await gov.audit(execution_id, ctx, agent, "model", decision, "completed", rec)
     if resp.tool_calls:
         tc = resp.tool_calls[0]
-        tctx = {**ctx, "tool": tc.name, "tool_args": tc.raw_arguments}
+        tctx = {**ctx, "tool": tc.name, "tool_args": tc.raw_arguments, "stage": "release"}
         tdec, _ = await gov.evaluate(tctx)
         if tc.name not in {t["name"] for t in fn}:
             tdec.add("DENY", "Model requested a tool that was not offered.")
@@ -433,8 +529,12 @@ async def run(request: Request, ident: Identity = Depends(limited)):
             await gov.audit(execution_id, tctx, agent, "tool", tdec, "denied" if tdec.effect == "DENY" else "pending_approval")
             msg = ("Tool blocked by governance: " + tdec.reasons[-1]) if tdec.effect == "DENY" else f"Approval required before the {tc.name} tool can run."
             return j({"error": msg, "decision": tdec.as_dict()}, 403)
-        await gov.audit(execution_id, tctx, agent, "tool", tdec, "released")
-        return j({"call": {"type": "function_call", "call_id": tc.id, "name": tc.name, "arguments": tc.raw_arguments}})
+        ask = ctx.get("tool_permissions", (agent or {}).get("tool_permissions", {})).get(tc.name) == "Ask first"
+        await db.tool_calls.insert_one({"call_id": tc.id, "tenant_id": scope, "user_id": ident.user_id, "agent_id": (agent or {}).get("asset_id"), "tool": tc.name,
+                                        "args_hash": gov._hash(tc.raw_arguments), "execution_id": execution_id,
+                                        "status": "awaiting_confirmation" if ask else "released", "created_at": now_iso()})
+        await gov.audit(execution_id, tctx, agent, "tool", tdec, "awaiting_confirmation" if ask else "released")
+        return j({"call": {"type": "function_call", "call_id": tc.id, "name": tc.name, "arguments": tc.raw_arguments}, "confirm": ask})
     return j({"text": resp.content}) if resp.content else j({"error": "No text returned."}, 502)
 
 

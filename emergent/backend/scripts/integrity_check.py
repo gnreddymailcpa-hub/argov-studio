@@ -47,7 +47,7 @@ async def main(name):
         row = await d.agents.find_one({"workspace_id": a["workspace_id"], "version": (w or {}).get("version"), "config.agentId": a["asset_id"]})
         if not row or not a.get("published_hash") or fp(row["config"].get("published")) != a["published_hash"]:
             problems.append(f"published asset {a['asset_id']} does not match its committed snapshot")
-    for aid in await d.approval_requests.distinct("agent_id"):
+    for aid in await d.approval_requests.distinct("agent_id", {"status": {"$ne": "invalidated"}}):
         if aid != "builder" and aid not in asset_ids:
             problems.append(f"approvals reference missing asset {aid}")
     for aid in await d.execution_audit.distinct("agent_id"):

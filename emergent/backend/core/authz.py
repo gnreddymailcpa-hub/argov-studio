@@ -27,6 +27,8 @@ class Tenant:
 
 
 def fallback_orgs() -> set[str]:
+    if os.environ["APP_ENV"] != "staging":
+        return set()
     return {x.strip() for x in os.environ.get("STAGING_FALLBACK_APPROVAL_ORGS", "").split(",") if x.strip()}
 
 

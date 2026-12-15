@@ -3,7 +3,11 @@ Asset IDs are immutable. Display names are never used for authorization."""
 import hashlib
 import json
 
+import re
+
 from core.db import Audit, db, new_id, now_iso
+
+UUID = re.compile(r"^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$")
 
 ASSET_TYPES = {"agent", "team", "skill", "tool", "workflow", "prompt", "template", "knowledge", "connector", "mcp",
                "model_config", "guardrail", "policy", "approval_workflow", "evaluation", "solution"}
@@ -44,10 +48,13 @@ async def assign_ids(workspace_id, agents):
         by_name.setdefault(a["name"], []).append(a["asset_id"])
     seen = set()
     for a in agents:
-        aid = a.get("agentId") if isinstance(a.get("agentId"), str) and a["agentId"] in ids and a["agentId"] not in seen else None
-        if not aid and not a.get("agentId"):
+        cid = a.get("agentId") if isinstance(a.get("agentId"), str) else None
+        aid = cid if cid in ids and cid not in seen else None
+        if not aid and not cid:
             same = [x for x in by_name.get(str(a.get("nameInput", ""))[:120], []) if x not in seen]
             aid = same[0] if same else None
+        elif not aid and UUID.match(cid) and cid not in seen and not await db.assets.count_documents({"asset_id": cid}):
+            aid = cid  # id proposed by Studio for a new agent (e.g. already used in a team role); accepted once, globally unique
         a["agentId"] = aid or new_id()
         seen.add(a["agentId"])
 
@@ -69,6 +76,8 @@ async def sync_agents(workspace_id, tenant_id, agents, actor):
                 "autonomy_level": "L0", "approved_model_ids": [DEFAULT_MODEL], "policy_ids": [], "budget_ref": tenant_id, "published_version": None,
                 "published_hash": None, "created_at": now_iso(), **common}}, upsert=True)
             continue
+        if cur.get("config_hash") == h and all(cur.get(k) == common[k] for k in ("name", "tool_permissions")):
+            continue  # idempotent: nothing changed
         upd = {"$set": common}
         if cur.get("config_hash") != h:
             upd["$set"]["config_hash"] = h
@@ -82,7 +91,7 @@ async def sync_agents(workspace_id, tenant_id, agents, actor):
 
 async def set_published(asset_id, published_hash, actor):
     a = await get(asset_id)
-    fields = {"lifecycle_status": "published", "published_version": a["version"], "published_hash": published_hash} if published_hash else \
+    fields = {"lifecycle_status": "published", "published_version": a["version"], "published_hash": published_hash, "republish_required": None} if published_hash else \
         {"lifecycle_status": "draft", "published_version": None, "published_hash": None}
     await db.assets.update_one({"asset_id": asset_id}, {"$set": {**fields, "updated_at": now_iso(), "updated_by": actor}})
     await Audit.log(a["tenant_id"], actor, "agent_published" if published_hash else "agent_unpublished", f"v{a['version']}", subject=asset_id)
