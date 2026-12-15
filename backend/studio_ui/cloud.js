@@ -71,8 +71,8 @@ async function flush(){
  if(r.ok&&!j.version)throw Error('Missing cloud save confirmation.')
  if(!r.ok){cloud.conflict=r.status===409;throw Error(j.error)}
  cloud.version=j.version;cloud.saving=false
+ if(blocked.length){cloud.notice=blocked.map(n=>(n.name||x0(n.agentId)||'Agent')+': '+n.error).join(' ');cloud.blockedIds=new Set(blocked.map(n=>n.agentId));if(typeof render==='function')render()}
  if(cloud.pending)return flush()
- if(blocked.length)cloud.notice=blocked.map(n=>(n.name||x0(n.agentId)||'Agent')+': '+n.error).join(' ')
  syncText(cloud.notice?cloud.notice+' · Cloud saved':'Cloud saved · '+cloud.account)
  }catch(e){
  cloud.saving=false;cloud.pending=true

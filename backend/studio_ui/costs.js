@@ -4,7 +4,7 @@ function openCosts(scope=''){costTarget=scope;go('p17')}
 async function costsPage(){
  const wrap=el(page,'div'),bar=el(wrap,'div','','row'),notice=el(wrap,'p')
  notice.setAttribute('role','status')
- const admin=cloud.admin===true
+ const admin=false // workspace usage management (cost-admin) is not ported to staging; everyone sees their own workspace usage
  if(!admin)costTarget=''
  const endpoint='/api/cost-admin'
  async function request(url,data){

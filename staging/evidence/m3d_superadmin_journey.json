@@ -1,0 +1,24 @@
+{
+ "enroll": 200,
+ "confirm": [
+  200,
+  10
+ ],
+ "status_after_confirm": {
+  "enrolled": true,
+  "elevated": true
+ },
+ "end": 200,
+ "elevated_after_end": false,
+ "recovery_code_first_use": 200,
+ "recovery_code_reuse": 400,
+ "wrong_codes": [
+  400,
+  400,
+  400,
+  400,
+  429,
+  429
+ ],
+ "after_signout_url": "https://argov-staging--40sc7m6l.preview.emergentagent.com/"
+}
