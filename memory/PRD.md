@@ -67,3 +67,4 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
   - Milestone 3C independent verification is not started; it waits for the user's usage review.
   - Approved budget: 210 extra credits (150 remediation + 60 verification).
   - Environment note: the preview mongod open-files soft limit is 1024. It was raised with prlimit, which does not persist.
+- Milestone 3C (2026-12-15): verdict FAIL (iteration_4 found 23 issues: 14 high, 9 medium). Report: staging/M3C_REPORT.md. NEW-01: the emergent-dec-15 branch contains backups/. No fixes made yet; waiting for user approval.
