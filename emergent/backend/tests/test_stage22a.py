@@ -65,6 +65,9 @@ def test_contract_parity_with_node(client):
         n = node[s["step"]]
         ignore = ALLOWED.get(s["step"], set())
         strip = lambda d: {k: v for k, v in d.items() if k not in ignore} if isinstance(d, dict) else d
+        for step_shape in (s["shape"],):
+            for a in (step_shape.get("data") or {}).get("agents", []) if isinstance(step_shape.get("data"), dict) else []:
+                a.pop("agentId", None)  # additive governance field
         if s["step"] == "costs":
             s["shape"].pop("usage", None); n["shape"].pop("usage", None)
         if s["status"] != n["status"] or strip(s["shape"]) != strip(n["shape"]):
@@ -110,7 +113,7 @@ def test_staging_allowlist_and_budget(client):
     USERS["X"] = ("user_x", "stranger@example.com")
     assert call_as(client)("GET", "/api/workspace", "X", None)[0] == 403
     MC(os.environ["MONGO_URL"])["argov_pytest_22a"].platform_settings.update_one({"key": "ai_budget"}, {"$set": {"value.reserved": 5 * 10**9}}, upsert=True)
-    st, body = call_as(client)("POST", "/api/run", "A", {"input": "hi"})
+    st, body = call_as(client)("POST", "/api/run", "A", {"input": "hi", "kind": "Builder", "agent": "Draft"})
     assert st == 402 and "budget" in body["error"]
 
 
@@ -124,6 +127,66 @@ def test_failed_save_keeps_previous_agents(client):
     assert after["data"]["agents"] == before and after["version"] == ws["version"]
     st, ok = call("PUT", "/api/workspace", "A", {"version": ws["version"], "data": {"agents": before + [{"nameInput": "Second"}]}})
     assert st == 200 and len(call("GET", "/api/workspace", "A", None)[1]["data"]["agents"]) == len(before) + 1
+
+
+def test_governance_inventory_and_enforcement(client):
+    mc = MongoClient(os.environ["MONGO_URL"])["argov_pytest_22a"]
+    mc.platform_settings.update_one({"key": "ai_budget"}, {"$set": {"value.reserved": 0}})
+    call = call_as(client)
+    _, org = call("POST", "/api/organizations", "A", {"action": "create", "name": "Gov Org"})
+    oid, q = org["id"], f"?org={org['id']}"
+    _, ws = call("GET", f"/api/workspace{q}", "A", None)
+    agent = {"nameInput": "Gov agent", "goal": "Reply OK.", "steps": ["Reply"], "notes": ""}
+    _, v = call("PUT", f"/api/workspace{q}", "A", {"version": ws["version"], "data": {"agents": [agent]}})
+    st, inv = call("GET", f"/api/governance/agents{q}", "A", None)
+    reg = inv["agents"][0]
+    assert reg["agent_version"] == 1 and reg["risk_class"] == "limited" and reg["lifecycle_status"] == "draft" and reg["tenant_id"] == "org-" + oid
+    _, ws = call("GET", f"/api/workspace{q}", "A", None)
+    saved = ws["data"]["agents"][0]
+    assert saved["agentId"] == reg["agent_id"]
+    _, v = call("PUT", f"/api/workspace{q}", "A", {"version": ws["version"], "data": {"agents": [{**saved, "goal": "Reply OK twice."}]}})
+    assert call("GET", f"/api/governance/agents{q}", "A", None)[1]["agents"][0]["agent_version"] == 2
+    run = {"agent": "Gov agent", "kind": "Chat", "input": "Say OK", "instructions": "Reply OK."}
+    # unregistered agent -> DENY before any model call
+    st, out = call("POST", f"/api/run{q}", "A", {**run, "agent": "Ghost"})
+    assert st == 403 and out["decision"]["effect"] == "DENY"
+    # suspension -> DENY
+    client.patch(f"/api/governance/agents/{reg['agent_id']}{q}", headers={"x-test-user": "user_a", "origin": BASE}, json={"suspended": True, "reason": "test"})
+    st, out = call("POST", f"/api/run{q}", "A", run)
+    assert st == 403 and "suspended" in out["error"]
+    client.patch(f"/api/governance/agents/{reg['agent_id']}{q}", headers={"x-test-user": "user_a", "origin": BASE}, json={"suspended": False})
+    # unapproved model -> DENY
+    mc.agent_registry.update_one({"agent_id": reg["agent_id"]}, {"$set": {"approved_model_ids": []}})
+    assert call("POST", f"/api/run{q}", "A", run)[1]["decision"]["effect"] == "DENY"
+    mc.agent_registry.update_one({"agent_id": reg["agent_id"]}, {"$set": {"approved_model_ids": ["openai:gpt-4.1-mini"]}})
+    # policy REQUIRE_APPROVAL: Editor B requests, cannot self-approve, Owner A approves, grant is single use
+    _, inv2 = call("POST", f"/api/organizations{q}", "A", {"action": "invite", "email": USERS["B"][1], "role": "Editor"})
+    call("POST", f"/api/organizations{q}", "B", {"action": "join", "code": inv2["code"]})
+    assert call("POST", f"/api/governance/policies{q}", "B", {"name": "x", "effect": "DENY"})[0] == 403
+    st, pol = call("POST", f"/api/governance/policies{q}", "A", {"name": "Limited risk needs approval", "effect": "REQUIRE_APPROVAL", "conditions": {"risk_class": "limited"}})
+    assert st == 200
+    st, out = call("POST", f"/api/run{q}", "B", run)
+    assert st == 403 and out["decision"]["effect"] == "REQUIRE_APPROVAL"
+    aid = out["decision"]["approval_id"]
+    assert call("POST", f"/api/run{q}", "B", run)[1]["decision"]["approval_id"] == aid  # still pending, no execution, no duplicate
+    assert call("POST", f"/api/governance/approvals/{aid}{q}", "B", {"decision": "approve"})[0] == 403
+    assert call("POST", f"/api/governance/approvals/{aid}{q}", "A", {"decision": "approve"})[1]["status"] == "approved"
+    st, out = call("POST", f"/api/run{q}", "B", run)
+    assert st == 200 and out.get("text"), out  # real model call after approval
+    st, out = call("POST", f"/api/run{q}", "B", run)
+    assert st == 403 and out["decision"]["approval_id"] != aid  # grant was single use
+    # execution audit: decisions, tokens and cost, no prompt text
+    ev = call("GET", f"/api/governance/audit{q}", "A", None)[1]["events"]
+    outcomes = {e["outcome"] for e in ev}
+    assert {"denied", "pending_approval", "completed"} <= outcomes
+    done = next(e for e in ev if e["outcome"] == "completed")
+    assert done["agent_id"] == reg["agent_id"] and done["agent_version"] == 2 and done["input_tokens"] > 0 and done["cost_nanousd"] > 0 and done["model"] == "openai:gpt-4.1-mini"
+    assert "Say OK" not in json.dumps(ev)
+    assert call("GET", f"/api/governance/audit{q}", "B", None)[0] == 403
+    # removing the agent retires it (never deleted) and blocks runs
+    _, ws = call("GET", f"/api/workspace{q}", "A", None)
+    call("PUT", f"/api/workspace{q}", "A", {"version": ws["version"], "data": {"agents": []}})
+    assert call("GET", f"/api/governance/agents{q}", "A", None)[1]["agents"][0]["lifecycle_status"] == "retired"
 
 
 def test_first_user_is_not_admin(client):

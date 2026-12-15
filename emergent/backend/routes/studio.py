@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from emergentintegrations.llm.chat import LlmChat
 
-from core import meter
+from core import governance as gov, meter
 from core.admin_mfa import mfa_elevated
 from core.db import Audit, Orgs, RateLimits, Workspaces, new_id
 from core.identity import Identity, current_identity, same_origin
@@ -238,7 +238,10 @@ async def workspace(request: Request, ident: Identity = Depends(limited)):
         return j({"error": "Invalid workspace collections."}, 400)
     if not isinstance(version, str) or not isinstance(data, dict) or not isinstance(data.get("agents"), list) or not all(isinstance(a, dict) for a in data["agents"]):
         return j({"error": "Invalid workspace."}, 400)
+    await gov.assign_ids(wid, data["agents"])
     new = await Workspaces.save(wid, version, data, "person", owner_id=ident.user_id)
+    if new:
+        await gov.sync_inventory(wid, wid, data["agents"], ident.email)
     return j({"version": new}) if new else j({"error": "Another tab saved changes. Download your edits before reloading."}, 409)
 
 
@@ -269,7 +272,10 @@ async def org_workspace(request, ident, oid):
     snap = lambda x: json.dumps([a.get("published") for a in x.get("agents", [])], sort_keys=True)
     if member["role"] != "Owner" and (org.get("governance") or {}).get("ownerPublish") and snap(d) != snap(data):
         return j({"error": "Only an owner can change published snapshots."}, 403)
+    await gov.assign_ids(wid, d["agents"])
     new = await Workspaces.save(wid, ws["version"], d, "org", org_id=oid)
+    if new:
+        await gov.sync_inventory(wid, wid, d["agents"], ident.email)
     return j({"version": new}) if new else j({"error": "Workspace changed. Back up your edits and reload."}, 409)
 
 
@@ -331,19 +337,32 @@ async def run(request: Request, ident: Identity = Depends(limited)):
             return err or j({"error": "Organization access denied."}, 403)
         scope, name = "org-" + oid, org["name"]
     else:
-        org, scope, name = None, "person-" + ident.user_id, ident.email
+        org, member, scope, name = None, {"role": "Owner"}, "person-" + ident.user_id, ident.email
+    ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email, "role": member["role"], "kind": body.get("kind") if isinstance(body.get("kind"), str) else "Chat",
+           "agent_name": body.get("agent") if isinstance(body.get("agent"), str) else "", "agent_id": body.get("agentId") if isinstance(body.get("agentId"), str) else None,
+           "model": ":".join(MODEL), "input_hash": gov.input_hash(body)}
+    execution_id = new_id()
+    decision, agent = await gov.evaluate(ctx)
+    if decision.effect in ("DENY", "REQUIRE_APPROVAL"):
+        await gov.audit(execution_id, ctx, agent, "decision", decision, "denied" if decision.effect == "DENY" else "pending_approval")
+        msg = ("Blocked by governance: " + decision.reasons[-1]) if decision.effect == "DENY" else "Approval required before this agent can run. An owner must approve the waiting request, then run it again."
+        return j({"error": msg, "decision": decision.as_dict()}, 403)
     cap = round(float(os.environ["STAGING_AI_BUDGET_USD"]) * 1e9)
     try:
         ticket = await meter.reserve(scope, name, body, 30, cap)
     except Exception:
         return j({"error": "Usage controls unavailable. No AI request sent."}, 503)
     if ticket.get("error"):
+        decision.add("DENY", ticket["error"])
+        await gov.audit(execution_id, ctx, agent, "decision", decision, "denied")
         return j({"error": ticket["error"]}, ticket["status"])
     if org:
         from core.db import db
         res = await db.organizations.update_one({"org_id": oid, "used": {"$lt": org["limit"]}}, {"$inc": {"used": 1}})
         if res.modified_count == 0:
             await meter.settle(ticket, None, "cancelled")
+            decision.add("DENY", "Organization monthly AI request limit reached.")
+            await gov.audit(execution_id, ctx, agent, "decision", decision, "denied")
             return j({"error": "Organization monthly AI request limit reached."}, 429)
     msgs = to_chat(instructions, inp)
     chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=ticket["id"], system_message=instructions or "", initial_messages=msgs[:-1] if msgs[-1]["role"] == "user" else msgs)
@@ -356,12 +375,23 @@ async def run(request: Request, ident: Identity = Depends(limited)):
         resp = await chat.send_message_with_tools(UserMessage(text=msgs[-1]["content"]) if msgs[-1]["role"] == "user" else None)
     except Exception as e:
         await meter.settle(ticket, None, "Failed")
+        await gov.audit(execution_id, ctx, agent, "model", decision, "failed")
         msg = str(e)
         return j({"error": "Staging AI balance or rate limit reached." if "budget" in msg.lower() or "429" in msg else "AI request failed."}, 502)
     cached = getattr(getattr(getattr(resp.raw, "usage", None), "prompt_tokens_details", None), "cached_tokens", 0) or 0
-    await meter.settle(ticket, {"input": resp.usage.input_tokens, "output": resp.usage.output_tokens, "cached": cached}, "Completed")
+    rec = await meter.settle(ticket, {"input": resp.usage.input_tokens, "output": resp.usage.output_tokens, "cached": cached}, "Completed") or {}
+    await gov.audit(execution_id, ctx, agent, "model", decision, "completed", rec)
     if resp.tool_calls:
         tc = resp.tool_calls[0]
+        tctx = {**ctx, "tool": tc.name}
+        tdec, _ = await gov.evaluate(tctx)
+        if tc.name not in {t["name"] for t in fn}:
+            tdec.add("DENY", "Model requested a tool that was not offered.")
+        if tdec.effect in ("DENY", "REQUIRE_APPROVAL"):
+            await gov.audit(execution_id, tctx, agent, "tool", tdec, "denied" if tdec.effect == "DENY" else "pending_approval")
+            msg = ("Tool blocked by governance: " + tdec.reasons[-1]) if tdec.effect == "DENY" else f"Approval required before the {tc.name} tool can run."
+            return j({"error": msg, "decision": tdec.as_dict()}, 403)
+        await gov.audit(execution_id, tctx, agent, "tool", tdec, "released")
         return j({"call": {"type": "function_call", "call_id": tc.id, "name": tc.name, "arguments": tc.raw_arguments}})
     return j({"text": resp.content}) if resp.content else j({"error": "No text returned."}, 502)
 

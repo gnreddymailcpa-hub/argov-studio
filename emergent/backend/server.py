@@ -15,6 +15,7 @@ from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 from clerk_auth import clerk_router  # noqa: E402
 from core.db import client, ensure_schema  # noqa: E402
 from core.admin_mfa import router as mfa_router  # noqa: E402
+from routes.governance import router as governance_router  # noqa: E402
 from routes.studio import router as studio_router  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -34,6 +35,7 @@ async def healthz():
 
 app.include_router(clerk_router)
 app.include_router(mfa_router)
+app.include_router(governance_router)
 app.include_router(studio_router)
 app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=[], allow_methods=["GET", "POST", "PUT"], allow_headers=["*"])
 
@@ -41,6 +43,8 @@ app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=[], all
 @app.on_event("startup")
 async def startup():
     await ensure_schema()
+    from core.governance import backfill_inventory
+    await backfill_inventory()
 
 
 @app.on_event("shutdown")
