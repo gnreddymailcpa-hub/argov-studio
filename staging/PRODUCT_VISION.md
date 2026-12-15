@@ -56,3 +56,37 @@ Role-based visibility:
 | UX-3 | Responsive and accessibility pass (tablet and mobile sidebar, focus order, ARIA labels) | Layout only |
 | G1–G8 | Governance Center modules (see GOVERNANCE_ARCHITECTURE.md) | New Govern pages |
 | 22B+ | Connect and Operate gaps (server-side tools, RAG, APIs and webhooks, scheduling, alerts) | New pages in their pillar |
+
+## Foundational principles (permanent)
+**Simplicity · Reusability · Responsibility and Accountability · Security · Scalability · Portability.** Details: `ENGINEERING_PRINCIPLES.md` and `SAAS_ARCHITECTURE.md`.
+
+- **Reuse made simple.** Every reusable asset (agents, teams, skills, tools, workflows, prompts, knowledge bases, connectors, MCP integrations, model configurations, guardrails, policies, approval workflows, evaluation templates, industry solutions) offers three actions: **USE · DUPLICATE · CUSTOMIZE**. Reuse never copies credentials, private data or privileged permissions. Permissions and governance are re-checked on every reuse and deployment. Breaking changes never auto-propagate.
+- **Asset Library** (shared service) with five views: My Assets · Shared with Me · Organization Library · Argov Certified · Marketplace (the existing Marketplace becomes this view).
+- **Accountability.** Every consequential agent and asset has a creator, business owner, technical owner, approver, purpose, capabilities, data scope, autonomy, spend limit and review dates, plus suspension, transfer and retirement. Publication is blocked until these and the required approvals are in place.
+- **Responsible AI** by design: human oversight, transparency and explainability, fairness, privacy, safety, reliability, traceability, financial responsibility and incident management. These are alignment goals, not certification claims.
+- Advanced architecture stays invisible to ordinary users unless needed.
+
+## Gap assessment (Stage 22A implementation vs these principles)
+| Requirement | Today | Gap |
+|---|---|---|
+| Immutable ID, tenant and workspace ownership | Agents (agent_registry) | All other asset types |
+| Business owner, lifecycle, suspension, risk, autonomy | Agents | Technical owner, approver, purpose, capabilities, data scope, review dates, transfer |
+| Version history and rollback | Version counter only | Immutable snapshots, rollback, deprecation |
+| Dependency tracking and impact analysis | None | asset_dependencies |
+| Access permissions and sharing | Org roles only | Per-asset grants, cross-org sharing with sanitization |
+| Usage tracking | execution_audit per agent | Per-asset usage views |
+| Import and export | Original 1.9.1 workspace export (browser) | Signed asset bundles with no secrets |
+| Licensing, certified assets | Marketplace simulated | License field, certification workflow |
+| Publishing gate | Governance policies can require approval | Mandatory ownership and approval gate for consequential assets |
+| Emergency suspension | Agent suspension enforced server-side | Asset-wide and tenant-wide kill switch |
+
+## Reuse and accountability roadmap (each stage approved separately)
+| Stage | Scope |
+|---|---|
+| R0 (now) | Principles, architecture and gap documents (this commit) |
+| R1 | Generic `assets` registry, with agents migrated from agent_registry. Recommended to combine with the pending governance corrections |
+| R2 | Immutable versions, rollback, deprecation, dependency graph and impact analysis |
+| R3 | Asset Library UI (5 views) with Use, Duplicate and Customize in the existing design system. Templates and skills become assets |
+| R4 | Accountability: owner roles, review schedule, publishing gate, transfer, retirement, emergency suspension console |
+| R5 | Cross-org sharing with sanitization, Argov Certified workflow, marketplace licensing and revenue share |
+| R6 | Responsible AI: explanations in run history, evaluation templates, fairness checks, incident management (aligned with G5 and G7) |
