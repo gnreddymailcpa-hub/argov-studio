@@ -64,6 +64,7 @@ async function flush(){
  try{
  let r=await fetch(scopedPath('/api/workspace'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({version:cloud.version,data:snapshot()})})
  let j=await r.json()
+ if(r.ok&&Array.isArray(j.ids))j.ids.forEach((id,i)=>{if(agents[i])agents[i].agentId=id})
  if(r.ok&&!j.version)throw Error('Missing cloud save confirmation.')
  if(!r.ok){cloud.conflict=r.status===409;throw Error(j.error)}
  cloud.version=j.version;cloud.saving=false

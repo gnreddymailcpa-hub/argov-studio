@@ -70,3 +70,28 @@ All database access lives in `core/db.py`, so a port swaps only that layer. Coll
 - **Compare-and-swap:** `UPDATE … WHERE version = $1`.
 - **pgvector:** a `chunks(embedding vector)` table is reserved for the RAG stage.
 - **Data move:** `backup.py` output, then a loader script (Stage 22B), then `integrity_check`-style SQL checks.
+
+## Milestone 2: governance corrections, centralized authorization, R1 and the publishing status
+- **Central authorization (`core/authz.py`):** tenant resolution, membership, roles, the staging fallback approver and approver eligibility. `routes/studio.py` and `routes/governance_api.py` both use it.
+- **R1 asset registry (`core/assets.py`, collection `assets`):**
+  - 16 asset types are defined. Only `agent` is enabled.
+  - Agent IDs are immutable and are returned to the browser on save (`ids`). Studio sends `agentId` on every run (small invisible change in cloud.js, tools.js, flows.js and teams.js).
+  - Display names are never used for authorization.
+- **Migration from `agent_registry` to `assets`:**
+  - Idempotent and keeps the same IDs. The source is left untouched.
+  - Runs at startup and through `scripts/migrate_r1.py`.
+  - Integrity checks are extended to agent rows, assets and the migration.
+  - Backup, restore and integrity check have been verified on the migrated data.
+- **Execution checks (`core/governance.py`):**
+  - Missing or unknown agent ID: DENY, including Team roles without an agent.
+  - Builder (AI drafting): no tools allowed. Still checked for role, model, policy and budget.
+  - Tools: only the agent's saved local tool permissions (`calculate`, `statistics`, `count_words`, `format_json`, `search_notes`) are released. Every external tool action is DENY.
+  - Estimated cost is passed to cost policies.
+- **Approvals:**
+  - Each approval is bound to tenant, workspace, requesting user, agent ID and version, action, tool, a hash of the tool arguments, the input hash and the policy-version fingerprint, plus an expiry. Grants are single use and atomic.
+  - Approving or rejecting needs an Owner who is not the requester. Rejecting needs a reason.
+  - Personal workspaces, and single-owner orgs that are not on `STAGING_FALLBACK_APPROVAL_ORGS`, are blocked with an explanation of what to do.
+  - On authorized synthetic orgs only, an MFA-verified Super Admin can act as the independent fallback approver.
+- **Publishing status:** the asset's `lifecycle_status` is the only source of truth. A new or changed published snapshot goes through the publishing check first (high risk needs approval). It is recorded with `published_version`.
+- **UI:** a `/governance` page in the shell (brand styles) with the agent inventory (search, ID, version, owner, organization, risk, lifecycle, operational status), Suspend and Resume with a reason and the responsible admin, per-agent audit history, an Approvals list (pending, approved, rejected, expired, with requester, agent and version, action, risk, time and reason), and the Super Admin fallback queue. The Studio sidebar is unchanged.
+- **Frame embedding:** preview wrapper origins are allowed only when the instance is not live (`pk_test`). The live instance gets `frame-ancestors 'self'`.

@@ -15,7 +15,7 @@ from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 from clerk_auth import clerk_router  # noqa: E402
 from core.db import client, ensure_schema  # noqa: E402
 from core.admin_mfa import router as mfa_router  # noqa: E402
-from routes.governance import router as governance_router  # noqa: E402
+from routes.governance_api import router as governance_router  # noqa: E402
 from routes.studio import router as studio_router  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")

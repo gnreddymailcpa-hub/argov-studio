@@ -30,6 +30,21 @@ Complete the existing commercial multi-tenant AI Agent Builder SaaS (repo gnredd
 ## Product vision
 Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See PRODUCT_VISION.md. No UI regrouping until approved (UX-1).
 
+- Milestone 1 (e4affc3):
+  - Super Admin role withdrawal.
+  - Revocable server-side MFA sessions.
+  - TOTP replay protection.
+- Preview frame fix (ff66e40).
+- Milestone 2 (9c55d19):
+  - Centralized authorization (core/authz.py).
+  - R1 assets registry with agents and immutable IDs end to end.
+  - Bound, single-use approvals with no self-approval, plus the staging fallback approver.
+  - Server-side tool permissions, with external tools denied.
+  - Builder and Team runs are no longer exempt from checks.
+  - Publishing gate with the registry as the single lifecycle source.
+  - /governance UI (inventory, suspend/resume, approvals).
+  - migrate_r1.py and extended integrity checks.
+
 ## Backlog
 - P0: publish to staging (needs approval). Then verify persistence after redeploy.
 - P0: open review findings:

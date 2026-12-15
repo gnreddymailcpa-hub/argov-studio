@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from "react
 import { SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
 import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
 import AdminSecurity from "@/pages/AdminSecurity";
+import Governance from "@/pages/Governance";
 
 export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -26,6 +27,7 @@ function StagingBanner() {
   return (
     <div className="staging-banner" data-testid="staging-environment-banner">
       <b>STAGING</b><span>Synthetic test data only · Payments disabled · Stage 22A proof of concept</span>
+      {isSignedIn && <Link to="/governance" data-testid="banner-governance-link">Governance</Link>}
       {me?.super_admin && <Link to="/admin-security" data-testid="banner-admin-security-link">Admin security{me.elevated ? " · verified" : ""}</Link>}
       {isSignedIn && <a href="/signout-with-chatgpt" data-testid="banner-sign-out-link">Sign out</a>}
     </div>
@@ -96,6 +98,7 @@ function App() {
           <Route path="/sign-in/*" element={<AuthPage><SignIn routing="path" path="/sign-in" /></AuthPage>} />
           <Route path="/sign-up/*" element={<AuthPage><SignUp routing="path" path="/sign-up" /></AuthPage>} />
           <Route path="/admin-security" element={<AdminSecurity />} />
+          <Route path="/governance" element={<Governance />} />
           <Route path="/signout-with-chatgpt" element={<SignOut />} />
           <Route path="/welcome" element={<Unavailable name="The website and onboarding" />} />
           <Route path="/support" element={<Unavailable name="The support desk" />} />
