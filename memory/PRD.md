@@ -62,3 +62,8 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
   - Restore: stale governance data cleared, sessions revoked, approvals invalidated, membership and invite re-add guard, live MFA state kept.
   - Owner invites. Repair of migrated published hashes and tool permissions.
   - 14 pytest tests pass. The independent review (iteration_3) found 41 items; 4 fixed, the rest open (see staging/evidence/m3_independent_review.json).
+- Milestone 3B (dba1752, 2026-12-15): code fixes for all 36 outstanding findings from review iteration_3; 18 pytest tests pass.
+  - Traceability matrix: staging/M3B_RECONCILIATION.md.
+  - Milestone 3C independent verification is not started; it waits for the user's usage review.
+  - Approved budget: 210 extra credits (150 remediation + 60 verification).
+  - Environment note: the preview mongod open-files soft limit is 1024. It was raised with prlimit, which does not persist.

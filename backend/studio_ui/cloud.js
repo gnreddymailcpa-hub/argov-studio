@@ -62,14 +62,17 @@ async function flush(){
  if(!cloud.pending||cloud.saving||cloud.conflict)return
  cloud.saving=true;cloud.pending=false
  try{
- let r=await fetch(scopedPath('/api/workspace'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({version:cloud.version,data:snapshot()})})
+ let sent=agents.slice(),r=await fetch(scopedPath('/api/workspace'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({version:cloud.version,data:snapshot()})})
  let j=await r.json()
- if(r.ok&&Array.isArray(j.ids))j.ids.forEach((id,i)=>{if(agents[i])agents[i].agentId=id})
+ if(r.ok&&Array.isArray(j.ids))j.ids.forEach((id,i)=>{let x=sent[i];if(x&&agents.includes(x))x.agentId=id})
+ let blocked=r.ok&&Array.isArray(j.notices)?j.notices:[]
+ for(let n of blocked){let x=agents.find(y=>y.agentId===n.agentId);if(x){if(n.published)x.published=n.published;else delete x.published}}
+ if(blocked.length){persist('studio1',agents);if(typeof render==='function')render()}
  if(r.ok&&!j.version)throw Error('Missing cloud save confirmation.')
  if(!r.ok){cloud.conflict=r.status===409;throw Error(j.error)}
  cloud.version=j.version;cloud.saving=false
  if(cloud.pending)return flush()
- syncText('Cloud saved · '+cloud.account)
+ syncText(blocked.length?blocked.map(n=>(n.name||'Agent')+': '+n.error).join(' '):'Cloud saved · '+cloud.account)
  }catch(e){
  cloud.saving=false;cloud.pending=true
  syncText('Unsaved · '+e.message+' ')
@@ -101,7 +104,7 @@ function accountPage(p){
  agents.forEach((y,i)=>sel.add(new Option(y.nameInput,i,false,target===i)))
  sel.onchange=()=>{target=+sel.value;render()}
  el(c,'h2','Remembered context')
- el(c,'p','These notes apply immediately to draft and published chats. Notes and recalled messages go to OpenAI with the next request. Avoid secrets.')
+ el(c,'p','These notes apply to draft test chats right away. Your changes are saved as a draft. Publish to make them available to users of the published agent. Notes and recalled messages go to OpenAI with the next request. Avoid secrets.')
  let area=el(c,'textarea');area.rows=6;area.maxLength=4000;area.placeholder='Preferences, background or recurring instructions';area.value=x.memory||''
  area.oninput=()=>{x.memory=area.value;persist('studio1',agents)}
  let l=el(c,'label','Remember up to 12 recent messages per chat '),check=el(l,'input');check.type='checkbox';check.style.width='auto';check.checked=!!x.recall

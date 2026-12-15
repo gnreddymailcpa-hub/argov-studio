@@ -1,0 +1,102 @@
+{
+ "created": "20261215T110435Z",
+ "database": "argov_pytest_22a",
+ "collections": {
+  "users": {
+   "count": 5,
+   "sha256": "8cebc69695e81a331beacf2d9b6d4872d452a543de44e1dcaaab2724adb6e27f"
+  },
+  "organizations": {
+   "count": 6,
+   "sha256": "8def5b0e89134cbc95fd2734af0b56c35a770f2e711b2dc335125cc786626cea"
+  },
+  "memberships": {
+   "count": 9,
+   "sha256": "1506f7ab8b02cd9da6af558552fa0e8af98345d632f9715a01860e85a78588b6"
+  },
+  "invites": {
+   "count": 0,
+   "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "workspaces": {
+   "count": 7,
+   "sha256": "a0261d4f30d8058ad0c353546c45cf3d4d966ba11f1ddf224b8fb5f2dd6eae40"
+  },
+  "agents": {
+   "count": 10,
+   "sha256": "6c3c72b59ffa02696a6d3ef5c3b98e21e1c55062bf2cb3d7b661a93c1a84c6c6"
+  },
+  "knowledge_docs": {
+   "count": 0,
+   "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "teams": {
+   "count": 0,
+   "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "custom_skills": {
+   "count": 0,
+   "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "activity_events": {
+   "count": 0,
+   "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "tool_logs": {
+   "count": 0,
+   "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "usage_ledgers": {
+   "count": 3,
+   "sha256": "bbbd632a2a844ce426e6222a7d0e4bb83cfea111f03ebf0b5e68dc731c7b401d"
+  },
+  "usage_events": {
+   "count": 21,
+   "sha256": "531e8d7ff8c53b5f8cc2324c23ff087b4b3b19c19cae678557ffa80f95ff0291"
+  },
+  "platform_settings": {
+   "count": 1,
+   "sha256": "d4b2617bc5c3faca1fb47c2e17e529ad02582cdfdc40e5beaa6bc913d94162fd"
+  },
+  "audit_log": {
+   "count": 74,
+   "sha256": "fbce4c08284068a018fa9f7de0353ffed2b70ab1819067bd6164f26a09cfabb9"
+  },
+  "admin_mfa": {
+   "count": 0,
+   "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "admin_sessions": {
+   "count": 9,
+   "sha256": "150a44d1bc2eb488c22346c92248a2fa13cb0bf8e7bd0fec824ac232ded7f592"
+  },
+  "agent_registry": {
+   "count": 0,
+   "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "assets": {
+   "count": 10,
+   "sha256": "b3f6b83fd257475ed22fa6c2ed23b6ea90b0f5acdd9ffe89ba58e86a9e61400d"
+  },
+  "model_registry": {
+   "count": 1,
+   "sha256": "8f55f6d0f2fb2b0b29e539a2ea73cf8171bd086f53e189edab32413329d57ddc"
+  },
+  "governance_policies": {
+   "count": 4,
+   "sha256": "92bd579b6e67f4e4b7a9eb4c1d92bbd88e8b61689a12997774592ef1f28e0a76"
+  },
+  "approval_requests": {
+   "count": 7,
+   "sha256": "e3f264affe2a7e3aacaef7a7c5098d580bb2cbdec8de397ff76690e83064b0f6"
+  },
+  "tool_calls": {
+   "count": 0,
+   "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "execution_audit": {
+   "count": 45,
+   "sha256": "4cfec19fccc038d7c195a9744cda02382c450f4946d3e59195a57a5ba02f5e11"
+  }
+ }
+}
