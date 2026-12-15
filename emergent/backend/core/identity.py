@@ -64,6 +64,13 @@ async def sync_super_admin(ident: Identity):
         await Users.set_role(ident.user_id, "super_admin")
         await Audit.log("platform", ident.email, "super_admin_granted", "verified SUPER_ADMIN_EMAIL")
         ident.platform_role = "super_admin"
+    elif ident.platform_role == "super_admin" and (ident.email not in configured or not ident.email_verified):
+        # Removed from SUPER_ADMIN_EMAIL (or email no longer verified): withdraw immediately, end elevated sessions.
+        from core.db import AdminSessions
+        await Users.set_role(ident.user_id, "user")
+        await AdminSessions.revoke_user(ident.user_id, "super admin role withdrawn")
+        await Audit.log("platform", ident.email, "super_admin_revoked", "no longer in SUPER_ADMIN_EMAIL")
+        ident.platform_role = "user"
 
 
 def same_origin(request: Request) -> bool:

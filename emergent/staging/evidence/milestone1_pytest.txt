@@ -1,0 +1,10 @@
+tests/test_stage22a.py::test_contract_parity_with_node PASSED            [ 11%]
+tests/test_stage22a.py::test_tenant_isolation PASSED                     [ 22%]
+tests/test_stage22a.py::test_origin_and_validation PASSED                [ 33%]
+tests/test_stage22a.py::test_staging_allowlist_and_budget PASSED         [ 44%]
+tests/test_stage22a.py::test_failed_save_keeps_previous_agents PASSED    [ 55%]
+tests/test_stage22a.py::test_governance_inventory_and_enforcement PASSED [ 66%]
+tests/test_stage22a.py::test_first_user_is_not_admin PASSED              [ 77%]
+tests/test_stage22a.py::test_super_admin_mfa_flow PASSED                 [ 88%]
+tests/test_stage22a.py::test_admin_session_revocation_and_role_withdrawal PASSED [100%]
+============================== 9 passed in 3.45s ===============================

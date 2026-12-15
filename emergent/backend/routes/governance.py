@@ -131,7 +131,7 @@ async def decide(approval_id: str, body: dict, request: Request, ident: Identity
     if not same_origin(request) or body.get("decision") not in ("approve", "deny"):
         return j({"error": "Send decision: approve or deny."}, 400)
     personal = tid.startswith("person-")
-    if (personal and not mfa_elevated(request, ident)) or (not personal and role != "Owner"):
+    if (personal and not (await mfa_elevated(request, ident))) or (not personal and role != "Owner"):
         return j({"error": "Only an organization owner (or a verified Super Admin for personal workspaces) can decide approvals."}, 403)
     req = await db.approval_requests.find_one({"approval_id": approval_id, "tenant_id": tid})
     if not req:

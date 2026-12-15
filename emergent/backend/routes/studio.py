@@ -76,7 +76,7 @@ async def studio(ident: Identity = Depends(current_identity)):
 @router.get("/me")
 async def me(request: Request, ident: Identity = Depends(current_identity)):
     return j({"email": ident.email, "verified": ident.email_verified, "super_admin": ident.platform_role == "super_admin",
-              "elevated": mfa_elevated(request, ident), "environment": os.environ["APP_ENV"]})
+              "elevated": (await mfa_elevated(request, ident)), "environment": os.environ["APP_ENV"]})
 
 
 @router.get("/status")
@@ -223,7 +223,7 @@ async def workspace(request: Request, ident: Identity = Depends(limited)):
     wid = "person-" + ident.user_id
     if request.method == "GET":
         ws, data = await Workspaces.load(wid)
-        admin = mfa_elevated(request, ident)
+        admin = (await mfa_elevated(request, ident))
         out = {"admin": admin, "account": ident.email, "version": (ws or {}).get("version", "") if data is not None else "", "data": data}
         if not admin:
             out["release"] = None
@@ -400,11 +400,11 @@ async def run(request: Request, ident: Identity = Depends(limited)):
 async def costs(request: Request, ident: Identity = Depends(limited)):
     oid = request.query_params.get("org")
     if oid is None:
-        return j(await meter.report("person-" + ident.user_id, ident.email, mfa_elevated(request, ident)))
+        return j(await meter.report("person-" + ident.user_id, ident.email, (await mfa_elevated(request, ident))))
     org, member, err = await load_org(oid, ident)
     if err or not member or member["role"] == "Viewer":
         return j({"error": "Access denied."}, 403)
-    return j(await meter.report("org-" + oid, org["name"], mfa_elevated(request, ident)))
+    return j(await meter.report("org-" + oid, org["name"], (await mfa_elevated(request, ident))))
 
 
 @router.api_route("/{path:path}", methods=["GET", "POST", "PUT"])
