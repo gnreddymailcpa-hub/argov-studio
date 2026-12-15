@@ -20,6 +20,16 @@ Complete the existing commercial multi-tenant AI Agent Builder SaaS (repo gnredd
   - MFA with recovery codes and lockout. Audit log.
   - Real AI run with token and cost metering. Tenant isolation. Restart persistence verified.
 
+- Governance foundations (Dec 2026, commit 3f9c3ad):
+  - agent_registry, model_registry, governance_policies, approval_requests and execution_audit collections.
+  - Decision engine (ALLOW, DENY, REQUIRE_APPROVAL, MONITOR) runs before model and tool execution.
+  - Approvals are single-use grants that only an owner who isn't the requester can approve.
+  - Governance API.
+  - PRODUCT_VISION.md (BUILD, CONNECT, OPERATE, GOVERN) in the branch.
+
+## Product vision
+Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See PRODUCT_VISION.md. No UI regrouping until approved (UX-1).
+
 ## Backlog
 - P0: publish to staging (needs approval). Then verify persistence after redeploy.
 - P0: open review findings:
