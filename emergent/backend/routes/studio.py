@@ -359,6 +359,15 @@ async def present(wid, user_id, data):
     """Per-user view: only the requester's own conversations; a published snapshot is shown only while the registry
     says it is the approved, live version (e.g. hidden after a risk withdrawal)."""
     mine = {c["agent_id"]: c.get("fields") or {} for c in await db.conversations.find({"workspace_id": wid, "user_id": user_id}).to_list(None)}
+    # history saved before the privacy upgrade lived inside the shared agent: personal history moves to its owner;
+    # shared organization history is preserved privately (visible to no member) instead of being discarded
+    legacy = {a["agentId"]: {k: a[k] for k in CONVO_FIELDS if k in a} for a in data.get("agents", []) if a.get("agentId") and any(k in a for k in CONVO_FIELDS)}
+    if legacy:
+        holder = user_id if wid.startswith("person-") else "legacy-shared"
+        for aid, f in legacy.items():
+            await db.conversations.update_one({"workspace_id": wid, "agent_id": aid, "user_id": holder}, {"$setOnInsert": {"fields": f, "updated_at": now_iso()}}, upsert=True)
+            if holder == user_id and aid not in mine:
+                mine[aid] = f
     live = {a["asset_id"]: a for a in await assets.active(wid)}
     for a in data.get("agents", []):
         for k in CONVO_FIELDS:

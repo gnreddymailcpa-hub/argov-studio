@@ -1,0 +1,54 @@
+{
+ "org": "01786fd9-bc32-4a8b-bfde-0f24cafb3e34",
+ "agent": "888180c5-9fc4-4b19-aed2-b89e1193366c",
+ "owner_create_org": 200,
+ "owner_invites": [
+  200,
+  200
+ ],
+ "owner_save": 200,
+ "owner_publish": [
+  200,
+  []
+ ],
+ "owner_published_run_real_ai": [
+  200,
+  "The returns window is 30 days."
+ ],
+ "owner_inventory_partial_id": [
+  200,
+  [
+   "Published"
+  ]
+ ],
+ "owner_suspend_without_reason": 400,
+ "owner_suspend_then_run": [
+  200,
+  403,
+  "Blocked by governance: This agent is suspended or retired. An owner ca"
+ ],
+ "owner_resume": 200,
+ "owner_costs": [
+  200,
+  "{'name': 'M3D Acceptance 43785', 'month': '2026-12', 'policy': {'budget': None, 'credits': None, 'threshold': "
+ ],
+ "editor_join": 200,
+ "editor_save_private_chat": 200,
+ "editor_suspend_denied": 403,
+ "viewer_join": 200,
+ "viewer_sees_bob_chat": false,
+ "viewer_save_denied": 403,
+ "viewer_run_denied": 403,
+ "owner_sees_bob_chat": false,
+ "superadmin_status": [
+  200,
+  {
+   "super_admin": true,
+   "enrolled": false,
+   "elevated": false,
+   "environment": null
+  }
+ ],
+ "superadmin_customer_org_access": 403,
+ "no_session_401": 200
+}
