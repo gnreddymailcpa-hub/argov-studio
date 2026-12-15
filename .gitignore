@@ -16,3 +16,5 @@ node_modules/
 .DS_Store
 .openai/
 __pycache__/
+emergent/**/node_modules/
+emergent/**/.env

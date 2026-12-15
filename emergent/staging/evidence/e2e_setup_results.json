@@ -1,0 +1,66 @@
+[
+ {
+  "check": "no token -> 401",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "signed in, verified email",
+  "pass": true,
+  "detail": "alice+clerk_test@example.com"
+ },
+ {
+  "check": "regular user is not super admin",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "organization created",
+  "pass": true,
+  "detail": {
+   "id": "4e79b984-03fd-472f-ac2f-e5ab42601ee1"
+  }
+ },
+ {
+  "check": "agent saved to org workspace",
+  "pass": true,
+  "detail": {
+   "version": "31b7a445-3176-4bd5-a9bc-7da7546d306e"
+  }
+ },
+ {
+  "check": "logout + login: agent retrieved",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "real AI response",
+  "pass": true,
+  "detail": "3.5s \u00b7 {'text': 'Yes, you can return an unused item purchased 12 days ago within our 30-day return window.'}"
+ },
+ {
+  "check": "tokens and cost recorded",
+  "pass": true,
+  "detail": "calls=1 input=76 output=21 cost_nanousd=64000"
+ },
+ {
+  "check": "other user: org workspace denied",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "other user: run denied",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "other user: costs denied",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "other user: org not listed",
+  "pass": true,
+  "detail": ""
+ }
+]

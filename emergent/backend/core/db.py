@@ -1,0 +1,292 @@
+"""Database access layer: collection definitions, JSON-schema validation, indexes and repositories.
+All MongoDB calls live here so a future PostgreSQL port only replaces this module."""
+import os
+import uuid
+from datetime import datetime, timezone
+
+from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo import ASCENDING, DESCENDING, IndexModel, ReturnDocument
+from pymongo.errors import CollectionInvalid
+
+client = AsyncIOMotorClient(os.environ["MONGO_URL"])
+db = client[os.environ["DB_NAME"]]
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def new_id() -> str:
+    return str(uuid.uuid4())
+
+
+def _schema(required: list[str], props: dict) -> dict:
+    return {"$jsonSchema": {"bsonType": "object", "required": required, "properties": props}}
+
+
+S, I, B, O, A = {"bsonType": "string"}, {"bsonType": ["int", "long"]}, {"bsonType": "bool"}, {"bsonType": "object"}, {"bsonType": "array"}
+ROLE = {"enum": ["Owner", "Editor", "Viewer"]}
+ITEM = (["workspace_id", "position", "payload"], {"workspace_id": S, "position": I, "payload": O})
+
+# name -> (validator, indexes)
+COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
+    "users": (_schema(["user_id", "email", "env", "created_at"], {"user_id": S, "email": S, "email_verified": B, "env": {"enum": ["preview", "live"]}, "platform_role": {"enum": ["user", "super_admin"]}}),
+              [IndexModel([("user_id", ASCENDING)], unique=True, name="user_id"), IndexModel([("email", ASCENDING)], name="email")]),
+    "organizations": (_schema(["org_id", "name", "plan", "limit", "seats", "month", "used"], {"org_id": S, "name": {"bsonType": "string", "minLength": 1, "maxLength": 80}, "limit": I, "seats": I, "used": I, "suspended": B}),
+                      [IndexModel([("org_id", ASCENDING)], unique=True, name="org_id")]),
+    "memberships": (_schema(["org_id", "user_id", "email", "role"], {"org_id": S, "user_id": S, "email": S, "role": ROLE, "suspended": B}),
+                    [IndexModel([("org_id", ASCENDING), ("user_id", ASCENDING)], unique=True, name="org_user"), IndexModel([("user_id", ASCENDING)], name="user")]),
+    "invites": (_schema(["org_id", "email", "role", "code_hash", "expires_at"], {"org_id": S, "email": S, "role": ROLE}),
+                [IndexModel([("org_id", ASCENDING), ("email", ASCENDING)], unique=True, name="org_email"), IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl")]),
+    "workspaces": (_schema(["workspace_id", "scope_type", "version"], {"workspace_id": S, "scope_type": {"enum": ["person", "org"]}, "version": S, "prefs": O}),
+                   [IndexModel([("workspace_id", ASCENDING)], unique=True, name="workspace_id")]),
+    "agents": (_schema(["workspace_id", "position", "name", "goal", "config"], {"workspace_id": S, "position": I, "name": S, "goal": S, "published": B, "config": O}),
+               [IndexModel([("workspace_id", ASCENDING), ("version", ASCENDING), ("position", ASCENDING)], unique=True, name="ws_ver_pos"), IndexModel([("org_id", ASCENDING)], name="org")]),
+    "knowledge_docs": (_schema(*ITEM), [IndexModel([("workspace_id", ASCENDING), ("version", ASCENDING), ("position", ASCENDING)], unique=True, name="ws_ver_pos")]),
+    "teams": (_schema(*ITEM), [IndexModel([("workspace_id", ASCENDING), ("version", ASCENDING), ("position", ASCENDING)], unique=True, name="ws_ver_pos")]),
+    "custom_skills": (_schema(*ITEM), [IndexModel([("workspace_id", ASCENDING), ("version", ASCENDING), ("position", ASCENDING)], unique=True, name="ws_ver_pos")]),
+    "activity_events": (_schema(*ITEM), [IndexModel([("workspace_id", ASCENDING), ("version", ASCENDING), ("position", ASCENDING)], unique=True, name="ws_ver_pos")]),
+    "tool_logs": (_schema(*ITEM), [IndexModel([("workspace_id", ASCENDING), ("version", ASCENDING), ("position", ASCENDING)], unique=True, name="ws_ver_pos")]),
+    "usage_ledgers": (_schema(["scope", "name", "version", "policy", "periods", "pending"], {"scope": S, "version": S, "policy": O, "periods": O, "pending": O}),
+                      [IndexModel([("scope", ASCENDING)], unique=True, name="scope")]),
+    "usage_events": (_schema(["event_id", "scope", "time", "state", "cost"], {"event_id": S, "scope": S, "state": S, "cost": I, "input": I, "output": I, "cached": I}),
+                     [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("scope", ASCENDING), ("time", DESCENDING)], name="scope_time")]),
+    "platform_settings": (_schema(["key", "value"], {"key": S, "value": O}), [IndexModel([("key", ASCENDING)], unique=True, name="key")]),
+    "audit_log": (_schema(["event_id", "time", "actor", "action", "scope"], {"event_id": S, "actor": S, "action": S, "scope": S}),
+                  [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("scope", ASCENDING), ("time", DESCENDING)], name="scope_time")]),
+    "admin_mfa": (_schema(["user_id", "secret_enc", "enrolled"], {"user_id": S, "secret_enc": S, "enrolled": B, "recovery_hashes": A}),
+                  [IndexModel([("user_id", ASCENDING)], unique=True, name="user_id")]),
+    "rate_limits": (_schema(["key", "count", "expires_at"], {"key": S, "count": I}),
+                    [IndexModel([("key", ASCENDING)], unique=True, name="key"), IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl")]),
+}
+WORKSPACE_CHILDREN = {"agents", "knowledge_docs", "teams", "custom_skills", "activity_events", "tool_logs"}
+WORKSPACE_LISTS = {"docs": "knowledge_docs", "teams": "teams", "custom": "custom_skills", "events": "activity_events", "logs": "tool_logs"}
+
+
+async def _backfill_child_versions():
+    # One-time: rows written before versioned saves get their workspace's current version.
+    for coll in WORKSPACE_CHILDREN:
+        for wid in await db[coll].distinct("workspace_id", {"version": {"$exists": False}}):
+            ws = await db.workspaces.find_one({"workspace_id": wid})
+            if ws:
+                await db[coll].update_many({"workspace_id": wid, "version": {"$exists": False}}, {"$set": {"version": ws["version"]}})
+
+
+async def ensure_schema():
+    existing = set(await db.list_collection_names())
+    if "agents" in existing:
+        await _backfill_child_versions()
+    for name, (validator, indexes) in COLLECTIONS.items():
+        if name in existing:
+            await db.command({"collMod": name, "validator": validator, "validationLevel": "strict"})
+        else:
+            try:
+                await db.create_collection(name, validator=validator)
+            except CollectionInvalid:
+                pass
+        if name in WORKSPACE_CHILDREN and "ws_pos" in await db[name].index_information():
+            await db[name].drop_index("ws_pos")  # replaced by the versioned index
+        await db[name].create_indexes(indexes)
+
+
+# ---------- repositories ----------
+class Users:
+    @staticmethod
+    async def get(user_id):
+        return await db.users.find_one({"user_id": user_id}, {"_id": 0})
+
+    @staticmethod
+    async def upsert(user_id, email, verified, env):
+        return await db.users.find_one_and_update(
+            {"user_id": user_id},
+            {"$set": {"email": email, "email_verified": verified, "env": env, "updated_at": now_iso()},
+             "$setOnInsert": {"user_id": user_id, "platform_role": "user", "created_at": now_iso()}},
+            upsert=True, projection={"_id": 0}, return_document=ReturnDocument.AFTER)
+
+    @staticmethod
+    async def set_role(user_id, role):
+        await db.users.update_one({"user_id": user_id}, {"$set": {"platform_role": role}})
+
+
+class Orgs:
+    @staticmethod
+    async def create(org: dict, owner: dict):
+        await db.organizations.insert_one({**org})
+        await db.memberships.insert_one({"org_id": org["org_id"], "user_id": owner["user_id"], "email": owner["email"], "role": "Owner", "created_at": now_iso()})
+        await db.workspaces.insert_one({"workspace_id": "org-" + org["org_id"], "scope_type": "org", "org_id": org["org_id"], "version": new_id(), "prefs": {}})
+
+    @staticmethod
+    async def get(org_id):
+        return await db.organizations.find_one({"org_id": org_id}, {"_id": 0})
+
+    @staticmethod
+    async def update(org_id, fields):
+        await db.organizations.update_one({"org_id": org_id}, {"$set": fields})
+
+    @staticmethod
+    async def membership(org_id, user_id):
+        return await db.memberships.find_one({"org_id": org_id, "user_id": user_id}, {"_id": 0})
+
+    @staticmethod
+    async def members(org_id):
+        return await db.memberships.find({"org_id": org_id}, {"_id": 0}).sort("created_at", 1).to_list(200)
+
+    @staticmethod
+    async def for_user(user_id):
+        ms = await db.memberships.find({"user_id": user_id}, {"_id": 0, "org_id": 1}).to_list(500)
+        ids = [m["org_id"] for m in ms]
+        orgs = await db.organizations.find({"org_id": {"$in": ids}}, {"_id": 0, "org_id": 1, "name": 1}).sort("org_id", 1).to_list(500)
+        return orgs
+
+
+class Workspaces:
+    """Splits the UI's workspace document into normalized collections and reassembles it."""
+
+    @staticmethod
+    async def meta(workspace_id):
+        return await db.workspaces.find_one({"workspace_id": workspace_id}, {"_id": 0})
+
+    @staticmethod
+    async def load(workspace_id):
+        ws = await Workspaces.meta(workspace_id)
+        if not ws or not ws.get("saved"):
+            return ws, None
+        live = {"workspace_id": workspace_id, "version": ws["version"]}
+        agents = await db.agents.find(live, {"_id": 0}).sort("position", 1).to_list(5000)
+        data = {"agents": [a["config"] for a in agents]}
+        for key, coll in WORKSPACE_LISTS.items():
+            rows = await db[coll].find(live, {"_id": 0}).sort("position", 1).to_list(5000)
+            if rows or key in ws.get("keys", []):
+                data[key] = [r["payload"] for r in rows]
+        if ws.get("prefs") is not None and "prefs" in ws.get("keys", []):
+            data["prefs"] = ws["prefs"]
+        return ws, data
+
+    @staticmethod
+    async def save(workspace_id, expected_version, data, scope_type, org_id=None, owner_id=None):
+        """Stage rows under a new version, then compare-and-swap the workspace version.
+        Readers only see rows of the committed version, so a failed or losing save never mixes data."""
+        version = new_id()
+        await db.agents.insert_many([{"workspace_id": workspace_id, "version": version, "org_id": org_id, "owner_id": owner_id, "position": i,
+                                      "name": str(a.get("nameInput", "")), "goal": str(a.get("goal", "")), "published": bool(a.get("published")),
+                                      "config": a, "updated_at": now_iso()} for i, a in enumerate(data["agents"])]) if data["agents"] else None
+        for key, coll in WORKSPACE_LISTS.items():
+            items = [x for x in (data.get(key) or []) if isinstance(x, dict)]
+            if items:
+                await db[coll].insert_many([{"workspace_id": workspace_id, "version": version, "position": i, "payload": x} for i, x in enumerate(items)])
+        meta = {"version": version, "saved": True, "prefs": data.get("prefs") or {}, "keys": list(data.keys()), "updated_at": now_iso()}
+        committed = False
+        if expected_version:
+            committed = bool(await db.workspaces.find_one_and_update({"workspace_id": workspace_id, "version": expected_version}, {"$set": meta}))
+        else:
+            committed = bool(await db.workspaces.find_one_and_update({"workspace_id": workspace_id, "saved": {"$ne": True}}, {"$set": meta}))
+            if not committed and not await Workspaces.meta(workspace_id):
+                try:
+                    await db.workspaces.insert_one({"workspace_id": workspace_id, "scope_type": scope_type, "org_id": org_id, "owner_id": owner_id, **meta})
+                    committed = True
+                except Exception:
+                    committed = False
+        # Clean up superseded rows (committed) or this save's staged rows (rejected); narrowly filtered by workspace.
+        stale = {"workspace_id": workspace_id, "version": expected_version or "__none__"} if committed else {"workspace_id": workspace_id, "version": version}
+        for coll in WORKSPACE_CHILDREN:
+            await db[coll].delete_many(stale)
+        return version if committed else None
+
+
+class Ledgers:
+    @staticmethod
+    async def get(scope):
+        return await db.usage_ledgers.find_one({"scope": scope}, {"_id": 0})
+
+    @staticmethod
+    async def create(doc):
+        try:
+            await db.usage_ledgers.insert_one({**doc})
+            return True
+        except Exception:
+            return False
+
+    @staticmethod
+    async def cas(scope, version, doc):
+        res = await db.usage_ledgers.find_one_and_replace({"scope": scope, "version": version}, doc)
+        return res is not None
+
+    @staticmethod
+    async def add_event(event):
+        await db.usage_events.insert_one({**event})
+
+    @staticmethod
+    async def update_event(event_id, fields):
+        await db.usage_events.update_one({"event_id": event_id}, {"$set": fields})
+
+    @staticmethod
+    async def history(scope, limit=200):
+        return await db.usage_events.find({"scope": scope}, {"_id": 0, "scope": 0}).sort("time", -1).to_list(limit)
+
+    @staticmethod
+    async def budget_reserve(amount, cap):
+        """Atomically adds to the platform-wide committed+outstanding AI spend if it stays within cap."""
+        await db.platform_settings.update_one({"key": "ai_budget"}, {"$setOnInsert": {"key": "ai_budget", "value": {"reserved": await Ledgers.platform_spend()}}}, upsert=True)
+        res = await db.platform_settings.find_one_and_update({"key": "ai_budget", "value.reserved": {"$lte": cap - amount}}, {"$inc": {"value.reserved": amount}})
+        return res is not None
+
+    @staticmethod
+    async def budget_adjust(delta):
+        await db.platform_settings.update_one({"key": "ai_budget"}, {"$inc": {"value.reserved": delta}})
+
+    @staticmethod
+    async def platform_spend():
+        rows = await db.usage_events.aggregate([{"$group": {"_id": None, "cost": {"$sum": "$cost"}}}]).to_list(1)
+        return rows[0]["cost"] if rows else 0
+
+
+class Settings:
+    @staticmethod
+    async def get(key, default):
+        doc = await db.platform_settings.find_one({"key": key}, {"_id": 0})
+        return doc["value"] if doc else default
+
+
+class Audit:
+    """Append-only: no update or delete helpers exist."""
+
+    @staticmethod
+    async def log(scope, actor, action, detail=""):
+        await db.audit_log.insert_one({"event_id": new_id(), "time": now_iso(), "scope": scope, "actor": actor, "action": action, "detail": str(detail)[:254]})
+
+    @staticmethod
+    async def recent(scope, limit=200):
+        return await db.audit_log.find({"scope": scope}, {"_id": 0}).sort("time", -1).to_list(limit)
+
+
+class MfaStore:
+    @staticmethod
+    async def get(user_id):
+        return await db.admin_mfa.find_one({"user_id": user_id}, {"_id": 0})
+
+    @staticmethod
+    async def put(user_id, fields):
+        await db.admin_mfa.update_one({"user_id": user_id}, {"$set": {"user_id": user_id, **fields}}, upsert=True)
+
+    @staticmethod
+    async def delete(user_id):
+        await db.admin_mfa.delete_one({"user_id": user_id})
+
+
+class RateLimits:
+    @staticmethod
+    async def hit(key, window_seconds):
+        from datetime import timedelta
+        doc = await db.rate_limits.find_one_and_update(
+            {"key": key}, {"$inc": {"count": 1}, "$setOnInsert": {"expires_at": datetime.now(timezone.utc) + timedelta(seconds=window_seconds)}},
+            upsert=True, return_document=ReturnDocument.AFTER)
+        return doc["count"]
+
+    @staticmethod
+    async def count(key):
+        doc = await db.rate_limits.find_one({"key": key})
+        return doc["count"] if doc else 0
+
+    @staticmethod
+    async def clear(key):
+        await db.rate_limits.delete_one({"key": key})

@@ -1,0 +1,48 @@
+import logging
+import sys
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / ".env")
+sys.path.insert(0, str(ROOT_DIR))
+
+from fastapi import FastAPI, HTTPException, Request  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
+from starlette.middleware.cors import CORSMiddleware  # noqa: E402
+
+from clerk_auth import clerk_router  # noqa: E402
+from core.db import client, ensure_schema  # noqa: E402
+from core.admin_mfa import router as mfa_router  # noqa: E402
+from routes.studio import router as studio_router  # noqa: E402
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+app = FastAPI(title="Argov Studio API (staging)")
+
+
+@app.exception_handler(HTTPException)
+async def http_error(request: Request, exc: HTTPException):
+    # Same error envelope as the original Worker: {"error": "..."}
+    return JSONResponse({"error": exc.detail}, status_code=exc.status_code, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/healthz")
+async def healthz():
+    return {"ok": True}
+
+
+app.include_router(clerk_router)
+app.include_router(mfa_router)
+app.include_router(studio_router)
+app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=[], allow_methods=["GET", "POST", "PUT"], allow_headers=["*"])
+
+
+@app.on_event("startup")
+async def startup():
+    await ensure_schema()
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    client.close()
