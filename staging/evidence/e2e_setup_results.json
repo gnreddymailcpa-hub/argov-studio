@@ -18,14 +18,17 @@
   "check": "organization created",
   "pass": true,
   "detail": {
-   "id": "dc00fd71-6856-499a-b283-11c39903330d"
+   "id": "dda7af33-3061-4c8c-b247-202429228134"
   }
  },
  {
   "check": "agent saved to org workspace",
   "pass": true,
   "detail": {
-   "version": "78a7c54f-08aa-483d-8da9-ae6995c78d65"
+   "version": "969f5496-33bd-4487-8c6c-4f7b7fbc72d5",
+   "ids": [
+    "b262335c-59f3-4c84-a285-1663f6cdb4d3"
+   ]
   }
  },
  {
@@ -36,7 +39,7 @@
  {
   "check": "real AI response",
   "pass": true,
-  "detail": "2.4s \u00b7 {'text': 'Yes, you can return an unused item purchased 12 days ago within our 30-day return policy.'}"
+  "detail": "2.2s \u00b7 {'text': 'Yes, you can return an unused item purchased 12 days ago within the 30-day return period.'}"
  },
  {
   "check": "tokens and cost recorded",

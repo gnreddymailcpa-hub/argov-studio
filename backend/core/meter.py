@@ -58,6 +58,13 @@ async def mutate(scope, name, update):
     raise RuntimeError("Concurrent usage updates")
 
 
+async def estimate_usd(body):
+    rates = await Settings.get("pricing", PRICE_DEFAULTS)
+    import json as _j
+    size = len(_j.dumps({"input": body.get("input"), "instructions": body.get("instructions"), "tools": body.get("tools")}).encode())
+    return price_of(rates, size + 2048, 0, 1800) / 1e9
+
+
 async def reserve(scope, name, body, per_minute, staging_cap):
     rates = await Settings.get("pricing", PRICE_DEFAULTS)
     import json as _j

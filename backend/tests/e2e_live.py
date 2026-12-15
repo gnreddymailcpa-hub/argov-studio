@@ -82,7 +82,7 @@ def setup():
     check("logout + login: agent retrieved", st == 200 and ws2["data"]["agents"][0]["nameInput"] == AGENT["nameInput"])
     instructions = "\n".join([AGENT["nameInput"], AGENT["goal"], "Tone: " + AGENT["tone"], *[f"{i+1}. {s}" for i, s in enumerate(AGENT["steps"])], "Reference notes:", AGENT["notes"]])
     t0 = time.time()
-    st, out = call(tok2, "POST", f"/api/run?org={oid}", {"agent": AGENT["nameInput"], "kind": "Chat", "input": [{"role": "user", "content": "Can I return an unused item purchased 12 days ago?"}], "instructions": instructions, "tools": []})
+    st, out = call(tok2, "POST", f"/api/run?org={oid}", {"agent": AGENT["nameInput"], "agentId": saved["ids"][0], "kind": "Chat", "input": [{"role": "user", "content": "Can I return an unused item purchased 12 days ago?"}], "instructions": instructions, "tools": []})
     check("real AI response", st == 200 and bool(out.get("text")), f"{round(time.time()-t0,1)}s · {str(out)[:200]}")
     st, cost = call(tok2, "GET", f"/api/costs?org={oid}")
     u = cost.get("usage", {})

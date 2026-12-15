@@ -6,6 +6,7 @@ body { font: 14px/1.5 Inter, system-ui, sans-serif; color: var(--ink); backgroun
 .staging-banner b { letter-spacing: 1.6px; }
 .staging-banner a { color: #5332c9; font-weight: 600; }
 .staging-banner a:first-of-type { margin-left: auto; }
+.admin-sec.gov { max-width: 980px; }
 .studio-frame { position: fixed; top: 30px; left: 0; width: 100%; height: calc(100% - 30px); border: 0; }
 .auth-shell { display: flex; min-height: 100vh; padding-top: 30px; box-sizing: border-box; }
 .auth-brand { width: 38%; background: linear-gradient(118deg, #161938, #392378 53%, #6038e8 84%, #2563eb); color: #fff; padding: 48px; }
@@ -29,3 +30,14 @@ body { font: 14px/1.5 Inter, system-ui, sans-serif; color: var(--ink); backgroun
 .admin-sec .qr { width: 200px; height: 200px; background: #fff; }
 .admin-sec .error { color: #b42318; }
 @media (max-width: 760px) { .auth-brand { display: none; } .staging-banner span { display: none; } }
+.admin-sec select { width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font: inherit; background: #fff; }
+.gov-row { border-top: 1px solid var(--border); padding: 14px 0; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+.gov-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 380px; }
+.gov-main small { color: var(--muted); word-break: break-all; }
+.gov-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 0 1 380px; }
+.gov-actions input { margin: 0; flex: 1 1 180px; }
+.gov-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.gov-history { width: 100%; color: var(--muted); font-size: 12px; margin: 0; padding-left: 18px; }
+.badge { align-self: flex-start; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: #eeeaff; color: #5332c9; }
+.badge.suspended, .badge.rejected, .badge.expired { background: #fde8e7; color: #b42318; }
+.badge.pending { background: #fff2d8; color: #783908; }
