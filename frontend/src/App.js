@@ -46,10 +46,18 @@ function AuthPage({ children }) {
 }
 
 function StudioFrame() {
-  const { isLoaded, isSignedIn } = useAuth();
-  if (!isLoaded) return null;
+  const { isLoaded, isSignedIn, getToken } = useAuth();
+  const [denied, setDenied] = useState("");
+  const nested = window.self !== window.top;
+  useEffect(() => {
+    // Studio navigates its own frame to "/?org=…#p15" when switching workspaces: lift it to the top window.
+    if (nested) window.top.location.replace(window.location.href);
+  }, [nested]);
+  useEffect(() => { if (isSignedIn && !nested) api("/me", getToken).catch((e) => setDenied(e.message)); }, [isSignedIn, nested, getToken]);
+  if (nested || !isLoaded) return null;
   if (!isSignedIn) return <Navigate to="/sign-in" replace />;
-  return <iframe title="Argov Studio" className="studio-frame" src={`${API}/studio`} data-testid="studio-frame" />;
+  if (denied) return <div className="notice" data-testid="staging-access-denied"><h2>Access restricted</h2><p>{denied}</p><a href="/signout-with-chatgpt">Sign out</a></div>;
+  return <iframe title="Argov Studio" className="studio-frame" src={`${API}/studio${window.location.search}${window.location.hash}`} data-testid="studio-frame" />;
 }
 
 function SignOut() {

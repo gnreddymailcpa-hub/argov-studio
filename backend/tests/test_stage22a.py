@@ -8,6 +8,7 @@ from pathlib import Path
 
 os.environ["DB_NAME"] = "argov_pytest_22a"
 os.environ["SUPER_ADMIN_EMAIL"] = "superadmin@staging.argov.test"
+os.environ["STAGING_ALLOWED_EMAILS"] = "owner@staging.argov.test,b@staging.argov.test,first@staging.argov.test"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dotenv import load_dotenv  # noqa: E402
@@ -101,6 +102,28 @@ def test_origin_and_validation(client):
     assert call("POST", "/api/run", "A", {"input": ""})[0] == 400
     assert call("POST", "/api/run", "A", {"input": "hi", "key": "sk-user"})[0] == 403
     assert call("GET", "/api/billing", "A", None)[0] == 501
+
+
+def test_staging_allowlist_and_budget(client):
+    from pymongo import MongoClient as MC
+    MC(os.environ["MONGO_URL"])["argov_pytest_22a"].users.insert_one({"user_id": "user_x", "email": "stranger@example.com", "email_verified": True, "env": "preview", "platform_role": "user", "created_at": "x"})
+    USERS["X"] = ("user_x", "stranger@example.com")
+    assert call_as(client)("GET", "/api/workspace", "X", None)[0] == 403
+    MC(os.environ["MONGO_URL"])["argov_pytest_22a"].platform_settings.update_one({"key": "ai_budget"}, {"$set": {"value.reserved": 5 * 10**9}}, upsert=True)
+    st, body = call_as(client)("POST", "/api/run", "A", {"input": "hi"})
+    assert st == 402 and "budget" in body["error"]
+
+
+def test_failed_save_keeps_previous_agents(client):
+    call = call_as(client)
+    st, ws = call("GET", "/api/workspace", "A", None)
+    before = ws["data"]["agents"]
+    # a stale writer stages rows but loses the compare-and-swap: committed data must be unchanged
+    assert call("PUT", "/api/workspace", "A", {"version": "stale-version", "data": {"agents": [{"nameInput": "X"}]}})[0] == 409
+    after = call("GET", "/api/workspace", "A", None)[1]
+    assert after["data"]["agents"] == before and after["version"] == ws["version"]
+    st, ok = call("PUT", "/api/workspace", "A", {"version": ws["version"], "data": {"agents": before + [{"nameInput": "Second"}]}})
+    assert st == 200 and len(call("GET", "/api/workspace", "A", None)[1]["data"]["agents"]) == len(before) + 1
 
 
 def test_first_user_is_not_admin(client):

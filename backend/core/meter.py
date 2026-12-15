@@ -64,7 +64,7 @@ async def reserve(scope, name, body, per_minute, staging_cap):
     size = len(_j.dumps({"input": body.get("input"), "instructions": body.get("instructions"), "tools": body.get("tools")}).encode())
     ceiling = min(1047576, size + 2048 + (len(body["input"]) * 128 if isinstance(body.get("input"), list) else 0) + len(body.get("tools") or []) * 512)
     cost = price_of(rates, ceiling, 0, 1800)
-    if staging_cap is not None and await Ledgers.platform_spend() + cost > staging_cap:
+    if not await Ledgers.budget_reserve(cost, staging_cap):
         return {"error": "Staging AI budget reached. No AI request sent.", "status": 402}
     hid = new_id()
     agent = body.get("agent") if isinstance(body.get("agent"), str) else "Agent"
@@ -93,6 +93,8 @@ async def reserve(scope, name, body, per_minute, staging_cap):
         l["pending"][hid] = hold
 
     blocked = await mutate(scope, name, upd)
+    if blocked:
+        await Ledgers.budget_adjust(-cost)
     return blocked or {"scope": scope, "name": name, "id": hid}
 
 
@@ -105,6 +107,7 @@ async def settle(ticket, usage, state):
             return True
         if state == "cancelled":
             del l["pending"][ticket["id"]]
+            record["delta"] = -h["cost"]
             return
         p = l["periods"].setdefault(h["month"], new_period())
         inp, out, cached = (usage or {}).get("input"), (usage or {}).get("output"), (usage or {}).get("cached", 0)
@@ -124,10 +127,13 @@ async def settle(ticket, usage, state):
             l["policy"]["credits"] -= charge
         if st != "Unconfirmed":
             del l["pending"][ticket["id"]]
+        record["delta"] = cost - h["cost"]
         record.update({"event_id": ticket["id"], "scope": ticket["scope"], "time": h["time"], "agent": h["agent"], "kind": h["kind"], "byok": False,
                        "input": inp, "cached": cached, "output": out, "cost": cost, "charge": charge, "state": st})
 
     await mutate(ticket["scope"], ticket["name"], upd)
+    if "delta" in record:
+        await Ledgers.budget_adjust(record.pop("delta"))
     if record:
         await Ledgers.add_event(record)
 
