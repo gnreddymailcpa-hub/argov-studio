@@ -130,6 +130,12 @@ async def consume_grant(grant_id) -> bool:
     return res is not None
 
 
+async def release_grant(grant_id):
+    """Returns a grant consumed by a save that did not commit; an expired grant stays used."""
+    await db.approval_requests.update_one({"approval_id": grant_id, "status": "used", "expires_at": {"$gt": datetime.now(timezone.utc)}},
+                                          {"$set": {"status": "approved"}, "$unset": {"used_at": ""}})
+
+
 async def _approval_gate(d: Decision, ctx, agent, consume=True):
     """Only an approved, unexpired, single-use grant with an identical binding lets execution continue."""
     b = binding(ctx, agent)
@@ -204,5 +210,8 @@ async def backfill_inventory():
         for c in cfgs:  # committed snapshots already passed the publishing gate (it runs before the commit)
             a, snap = live.get(c["agentId"]), c.get("published")
             h = assets.fingerprint(snap) if isinstance(snap, dict) and snap else None
-            if a and h != a.get("published_hash") and not (h and a.get("republish_required")):
+            # never publish an unauthorized snapshot: the hash must have passed the gate (or a migrated record already live)
+            authorized = h is None or ((a or {}).get("publish_intent") or {}).get("hash") == h or \
+                bool(a and a.get("migrated_from") and a["lifecycle_status"] == "published" and not a.get("published_hash"))
+            if a and h != a.get("published_hash") and authorized and not (h and a.get("republish_required")):
                 await assets.set_published(a["asset_id"], h, "system:reconcile")

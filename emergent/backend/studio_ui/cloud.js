@@ -21,7 +21,7 @@ async function boot(){
  if(!r.ok)throw Error(j.error)
  cloud.release=j.release;cloud.admin=j.admin===true;$('adminLink').hidden=!cloud.admin
  cloud.org=j.organization;cloud.account=j.account;cloud.version=j.version
- if(j.data)restore(j.data)
+ if(j.data){restore(j.data);cloud.lastShared=sharedKey()}
  else if(!cloud.admin)restore({agents:[fresh(templates[0])]})
  else if(teams.length||read('studio1',null)||docs.length||custom.length||events.length||logs.length){
  if(!confirm('Import your existing browser workspace into '+j.account+'? Cancel starts a fresh cloud workspace. Your browser copy stays unchanged.'))restore({agents:[fresh(templates[0])],prefs:{tone:'Warm and concise',review:true}})
@@ -62,7 +62,8 @@ async function flush(){
  if(!cloud.pending||cloud.saving||cloud.conflict)return
  cloud.saving=true;cloud.pending=false
  try{
- let sent=agents.slice(),r=await fetch(scopedPath('/api/workspace'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({version:cloud.version,data:snapshot()})})
+ if(cloud.lastShared===sharedKey()&&agents.every(x=>x.agentId))return await saveConversations()
+ let sent=agents.slice(),sentKey=sharedKey(),r=await fetch(scopedPath('/api/workspace'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({version:cloud.version,data:snapshot()})})
  let j=await r.json()
  if(r.ok&&Array.isArray(j.ids))j.ids.forEach((id,i)=>{let x=sent[i];if(x&&agents.includes(x))x.agentId=id})
  let blocked=r.ok&&Array.isArray(j.notices)?j.notices:[],x0=id=>agents.find(y=>y.agentId===id)?.nameInput
@@ -70,7 +71,7 @@ async function flush(){
  if(blocked.length){persist('studio1',agents);if(typeof render==='function')render()}
  if(r.ok&&!j.version)throw Error('Missing cloud save confirmation.')
  if(!r.ok){cloud.conflict=r.status===409;throw Error(j.error)}
- cloud.version=j.version;cloud.saving=false
+ cloud.version=j.version;cloud.saving=false;cloud.lastShared=sentKey
  if(blocked.length){cloud.notice=blocked.map(n=>(n.name||x0(n.agentId)||'Agent')+': '+n.error).join(' ');cloud.blockedIds=new Set(blocked.map(n=>n.agentId));if(typeof render==='function')render()}
  if(cloud.pending)return flush()
  syncText(cloud.notice?cloud.notice+' · Cloud saved':'Cloud saved · '+cloud.account)
@@ -80,6 +81,18 @@ async function flush(){
  if(!cloud.conflict)action($('sync'),'Retry',flush)
  action($('sync'),'Download backup',encryptedBackup)
  }
+}
+const CONVO=['recall','draftChat','liveChat']
+// organization activity and tool logs are not shared edits: they never force a version-checked save on their own
+function sharedKey(){return JSON.stringify({...snapshot(),...(orgId?{events:undefined,logs:undefined}:{}),agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>!CONVO.includes(k))))})}
+async function saveConversations(){
+ // chat history is private per user and saved without the shared workspace version, so colleagues never conflict
+ let r=await fetch(scopedPath('/api/conversations'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>k==='agentId'||CONVO.includes(k))))})})
+ let j=await r.json().catch(()=>({}))
+ if(!r.ok)throw Error(j.error||'Conversation not saved · HTTP '+r.status)
+ cloud.saving=false
+ if(cloud.pending)return flush()
+ syncText(cloud.notice?cloud.notice+' · Cloud saved':'Cloud saved · '+cloud.account)
 }
 function remember(){
  let x=agents[idx]

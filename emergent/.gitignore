@@ -1,2 +1,13 @@
 backups/
 *.json.gz
+
+# Database dumps, exports and secret material must never be committed
+backups/
+*.json.gz
+data/
+secrets/
+*.bson
+*.dump
+*.archive
+*.sql.gz
+*.p12

@@ -19,7 +19,7 @@ How it works:
 4. Live restores first take an automatic pre-restore backup and write a journal. The validated collections are then
    copied in. If a restore is interrupted, run again with --rollback to return to the pre-restore backup.
 
-Usage: python scripts/restore.py FOLDER [--target NAME] [--force] [--include-access-and-history] | --rollback --target NAME"""
+Usage: python scripts/restore.py FOLDER [--target NAME] [--force] [--include-access-and-history] [--drain-timeout S] | --rollback --target NAME"""
 import argparse, asyncio, gzip, hashlib, json, os, subprocess, sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -31,7 +31,8 @@ load_dotenv(ROOT / ".env")
 from bson import json_util  # noqa: E402
 from motor.motor_asyncio import AsyncIOMotorClient  # noqa: E402
 
-CONTENT = ["workspaces", "agents", "knowledge_docs", "teams"]  # the only data a live restore brings back
+from core.gate import RESTORE_CONTENT as CONTENT  # noqa: E402  every versioned workspace collection, restored together
+from core import gate  # noqa: E402
 
 
 def fp(o):
@@ -92,6 +93,8 @@ async def build_tmp(client, payloads, tmp, target, live, include_all):
             perms = c.get("permissions") if isinstance(c.get("permissions"), dict) else {}
             c["permissions"] = {k: ("Ask first" if live_perms.get(k) == "Ask first" else v) for k, v in perms.items() if k in live_perms or v not in ("Allow", "Ask first")}
             await t.agents.update_one({"_id": r["_id"]}, {"$set": {"config": c}})
+    if live:  # a full restore copies platform settings too: the copied maintenance flag must keep the lock on
+        await t.platform_settings.update_one({"key": "maintenance"}, {"$set": {"value": {"active": True, "reason": "database restore", "since": now.isoformat()}}}, upsert=True)
     if live and not include_all:
         return 0, 0  # live access, sessions and approvals are kept as they are; nothing old is reinstated
     revoked = (await t.admin_sessions.update_many({"revoked": False}, {"$set": {"revoked": True, "revoked_reason": "database restore"}})).modified_count
@@ -126,7 +129,7 @@ async def swap(client, tmp, target, only=None):
     await client.drop_database(tmp)
 
 
-async def main(folder, target, force, include_all, rollback=False):
+async def main(folder, target, force, include_all, rollback=False, drain_timeout=120):
     live = target == os.environ["DB_NAME"]
     client = AsyncIOMotorClient(os.environ["MONGO_URL"])
     tdb, tmp = client[target], target + "__restore_tmp"
@@ -148,13 +151,21 @@ async def main(folder, target, force, include_all, rollback=False):
     present = [n for n in await tdb.list_collection_names() if not n.startswith("system.") and n != "restore_journal"]
     if [n for n in present if await tdb[n].estimated_document_count()] and not force and not rollback:
         raise SystemExit(f"Target {target} is not empty. Use --force to replace it.")
-    if live:
-        await tdb.platform_settings.update_one({"key": "maintenance"}, {"$set": {"value": {"active": True, "reason": "database restore", "since": datetime.now(timezone.utc).isoformat()}}}, upsert=True)
+    if live:  # recovery gate: lock changes, then wait for requests already in progress to finish before any snapshot
+        if rollback:  # the interrupted restore still holds the lock; the rollback continues under it
+            await tdb.platform_settings.update_one({"key": "maintenance"}, {"$set": {"value": {"active": True, "reason": "database rollback", "since": datetime.now(timezone.utc).isoformat()}}}, upsert=True)
+        else:
+            await gate.lock(tdb, "database restore")
+        try:
+            await gate.drain(tdb, drain_timeout)
+        except gate.Locked:
+            await gate.unlock(tdb)
+            raise SystemExit("Requests are still running; restore not started and nothing changed. Try again shortly.")
     try:
         await run_restore(client, tdb, tmp, target, folder, payloads, present, live, include_all, rollback, journal)
     finally:
-        if live:
-            await tdb.platform_settings.update_one({"key": "maintenance"}, {"$set": {"value.active": False}})
+        if live and not await gate.unlock(tdb):  # stays locked while a restore journal is still applying
+            print(json.dumps({"maintenance": "still active", "action": f"python scripts/restore.py --rollback --target {target}"}))
 
 
 async def run_restore(client, tdb, tmp, target, folder, payloads, present, live, include_all, rollback, journal):
@@ -199,7 +210,8 @@ if __name__ == "__main__":
     p.add_argument("--force", action="store_true")
     p.add_argument("--include-access-and-history", action="store_true")
     p.add_argument("--rollback", action="store_true")
+    p.add_argument("--drain-timeout", type=int, default=120, help="seconds to wait for running requests")
     a = p.parse_args()
     if not a.rollback and not a.folder:
         p.error("folder is required unless --rollback")
-    asyncio.run(main(a.folder, a.target, a.force, a.include_access_and_history, a.rollback))
+    asyncio.run(main(a.folder, a.target, a.force, a.include_access_and_history, a.rollback, a.drain_timeout))

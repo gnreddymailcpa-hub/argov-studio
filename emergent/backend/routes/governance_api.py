@@ -44,9 +44,7 @@ async def agents(request: Request, q: str = "", risk: str = "", lifecycle: str =
     t, err = await resolve(request, ident)
     if err:
         return err
-    if t.role not in ("Owner", "Editor"):
-        return deny("Viewers cannot see the AI inventory.")
-    query = {"tenant_id": t.tenant_id, "asset_type": "agent"}
+    query = {"tenant_id": t.tenant_id, "asset_type": "agent"}  # every member may read the inventory; changes stay Owner-only
     if q.strip():
         rx = re.escape(q.strip()[:120])
         query["$or"] = [{"name": {"$regex": rx, "$options": "i"}}, {"business_owner": {"$regex": rx, "$options": "i"}}, {"asset_id": {"$regex": "^" + rx.lower()}}]

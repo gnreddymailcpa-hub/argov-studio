@@ -45,8 +45,18 @@ async def startup():
     await ensure_schema()
     from core.governance import backfill_inventory
     await backfill_inventory()
+    from core import gate
+    from core.db import db
     from core.meter import reconcile
-    await reconcile()
+    if await gate.journal_applying(db):
+        logging.warning("Interrupted database restore detected: maintenance stays on until scripts/restore.py --rollback completes.")
+        return
+    try:  # usage reconciliation and the budget rebuild run inside the recovery gate (no request can change spend meanwhile)
+        async with gate.exclusive(db, "startup usage reconciliation", timeout=30):
+            await reconcile(rebuild=True)
+    except gate.Locked as e:
+        logging.warning("Startup reconciliation skipped: %s", e)
+        await reconcile()
 
 
 @app.on_event("shutdown")

@@ -1,5 +1,6 @@
 """Operator usage reconciliation (audited).
   python scripts/reconcile_usage.py                       finish interrupted settlements, settle abandoned holds, rebuild the budget
+                                                          (briefly locks changes and drains running requests first)
   python scripts/reconcile_usage.py --list                list Unconfirmed (uncertain) charges awaiting review
   python scripts/reconcile_usage.py --event ID --input N --output M [--cached C] --operator EMAIL
                                                           record the provider's actual usage for one uncertain charge
@@ -24,7 +25,9 @@ async def main(a):
         out = await meter.adjust_unconfirmed(a.event, a.input, a.output, a.cached, a.operator, a.not_charged)
         print(json.dumps(out or {"error": "No Unconfirmed event with that id (already reconciled?)."}))
     else:
-        print(json.dumps({"reconciled": await meter.reconcile()}))
+        from core import gate
+        async with gate.exclusive(db, "operator usage reconciliation"):
+            print(json.dumps({"reconciled": await meter.reconcile(rebuild=True)}))
 
 
 if __name__ == "__main__":

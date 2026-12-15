@@ -10,7 +10,7 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 from bson import json_util  # noqa: E402
 from core.db import COLLECTIONS, db  # noqa: E402
 
-EXCLUDE = {"rate_limits"}
+EXCLUDE = {"rate_limits", "leases", "inflight"}
 
 
 async def main(out):
