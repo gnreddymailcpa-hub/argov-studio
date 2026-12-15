@@ -43,3 +43,21 @@
 
 ## Reporting rules
 None of the backup contents, emails or MFA material are shown in any report.
+
+## Cleanup executed (2026-12-15, approved option 2A)
+- **Pre-checks:**
+  - All protected backup copies in `/root/argov-secure-backups` passed checksum and count verification (29 folders, including later test pre-restore backups).
+  - Branch tip before the rewrite: `7f4e203a22543db1c038945cf9baaf527409e099`. It had not moved since the 3C check, so there were no concurrent changes.
+  - No pull-request references exist.
+  - 340 backup file paths were found in the branch history, and no other `*.json.gz` files.
+- **Rewrite:** `git filter-repo --path backups/ --invert-paths` on a single-branch clone, then pushed with `--force-with-lease=emergent-dec-15:7f4e203`.
+  - New tip: `cf6296db92ef2da01b085f1c5dfbdee6ff8dc1c7`, still 18 commits.
+  - `main` and `emergent-staging` were not touched. Neither ever contained backups.
+  - No other remote branch was created.
+- **Verification:**
+  - A fresh clone of `emergent-dec-15` has 0 `backups/` paths and 0 `*.json.gz` files anywhere in its history.
+  - All 192 application files are byte-identical to before (every blob hash matches).
+- **References that may still hold the old commits:**
+  - GitHub keeps unreachable objects until garbage collection, and they stay reachable by SHA URL. Ask GitHub Support to remove cached views (Settings, then Support, then "Remove sensitive data"), quoting the repository and the old SHA `7f4e203`.
+  - **The Emergent workspace's own local git history still contains 5 commits with `backups/`.** I can't rewrite it, because the platform owns that history. If "Save to GitHub" is used again with `emergent-dec-15` as the target, the platform may push those old commits again or be rejected as non-fast-forward. **Do not save to `emergent-dec-15` until Emergent support confirms how workspace history is handled.** Saving to a new branch would also carry the old commits.
+- **Future exclusions:** `/app/.gitignore` and `emergent/.gitignore` ignore `backups/` and `*.json.gz`. The default backup folder is outside the repository. Regression test `test_m3d_restore_and_repo` enforces this.
