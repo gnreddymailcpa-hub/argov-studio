@@ -97,6 +97,12 @@ async def set_published(asset_id, published_hash, actor):
     await Audit.log(a["tenant_id"], actor, "agent_published" if published_hash else "agent_unpublished", f"v{a['version']}", subject=asset_id)
 
 
+async def authorize_publish(asset_id, published_hash, grant_id, actor):
+    """Records the snapshot hash the publishing gate authorized (approval consumed), before the workspace commit.
+    Startup repair may only publish a committed snapshot whose hash was authorized here."""
+    await db.assets.update_one({"asset_id": asset_id}, {"$set": {"publish_intent": {"hash": published_hash, "grant_id": grant_id, "by": actor, "at": now_iso()}}})
+
+
 async def set_suspended(asset_id, tenant_id, suspended: bool, reason, actor):
     res = await db.assets.update_one({"asset_id": asset_id, "tenant_id": tenant_id, "lifecycle_status": {"$ne": "retired"}},
                                      {"$set": {"operational_status": "suspended" if suspended else "active",

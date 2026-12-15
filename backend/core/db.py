@@ -53,7 +53,11 @@ COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
                      [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("scope", ASCENDING), ("time", DESCENDING)], name="scope_time"),
                       IndexModel([("state", ASCENDING)], name="state"), IndexModel([("budget_applied", ASCENDING)], name="budget_applied")]),
     "conversations": (_schema(["workspace_id", "agent_id", "user_id"], {"workspace_id": S, "agent_id": S, "user_id": S, "fields": O}),
-                      [IndexModel([("workspace_id", ASCENDING), ("agent_id", ASCENDING), ("user_id", ASCENDING)], unique=True, name="owner_key")]),
+                      [IndexModel([("workspace_id", ASCENDING), ("agent_id", ASCENDING), ("user_id", ASCENDING)], unique=True, name="owner_key"),
+                       IndexModel([("workspace_id", ASCENDING), ("user_id", ASCENDING)], name="ws_user")]),
+    "leases": (_schema(["key"], {"key": S}), [IndexModel([("key", ASCENDING)], unique=True, name="key")]),
+    "inflight": (_schema(["rid", "expires_at"], {"rid": S}), [IndexModel([("rid", ASCENDING)], unique=True, name="rid"),
+                                                             IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl")]),
     "platform_settings": (_schema(["key", "value"], {"key": S, "value": O}), [IndexModel([("key", ASCENDING)], unique=True, name="key")]),
     "audit_log": (_schema(["event_id", "time", "actor", "action", "scope"], {"event_id": S, "actor": S, "action": S, "scope": S}),
                   [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("scope", ASCENDING), ("time", DESCENDING)], name="scope_time"),
@@ -261,7 +265,7 @@ class Ledgers:
 
     @staticmethod
     async def history(scope, limit=200):
-        return await db.usage_events.find({"scope": scope}, {"_id": 0, "scope": 0, "name": 0, "delta": 0, "budget_applied": 0, "pending_usage": 0, "pending_state": 0, "rates": 0, "hold_cost": 0, "month": 0}).sort("time", -1).to_list(limit)
+        return await db.usage_events.find({"scope": scope, "state": {"$nin": ["InFlight", "Cancelled"]}}, {"_id": 0, "adjustment": 0, "adjust_budget_applied": 0, "scope": 0, "name": 0, "delta": 0, "budget_applied": 0, "pending_usage": 0, "pending_state": 0, "rates": 0, "hold_cost": 0, "month": 0}).sort("time", -1).to_list(limit)
 
     @staticmethod
     async def budget_reserve(amount, cap):

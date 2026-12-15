@@ -1,0 +1,34 @@
+"""Safe-update service: short exclusive leases for changes that span several documents (ownership, workspace commit and
+registry sync, publication). Leases expire on their own, so a crashed holder never blocks a resource for long."""
+import asyncio
+import random
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
+
+from pymongo.errors import DuplicateKeyError
+
+from core.db import db, new_id
+
+
+class Busy(Exception):
+    pass
+
+
+@asynccontextmanager
+async def lease(key: str, ttl: int = 30, wait: float = 15):
+    token, loop = new_id(), asyncio.get_running_loop()
+    deadline = loop.time() + wait
+    while True:
+        now = datetime.now(timezone.utc)
+        try:
+            await db.leases.update_one({"key": key, "$or": [{"token": None}, {"expires_at": {"$lte": now}}]},
+                                       {"$set": {"token": token, "expires_at": now + timedelta(seconds=ttl)}}, upsert=True)
+            break
+        except DuplicateKeyError:
+            if loop.time() > deadline:
+                raise Busy(key)
+            await asyncio.sleep(random.uniform(0.01, 0.05))
+    try:
+        yield token
+    finally:
+        await db.leases.update_one({"key": key, "token": token}, {"$set": {"token": None, "expires_at": datetime.now(timezone.utc)}})
