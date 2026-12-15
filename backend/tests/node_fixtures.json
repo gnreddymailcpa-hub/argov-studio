@@ -1,0 +1,223 @@
+[
+ {
+  "step": "workspace_get_empty",
+  "status": 200,
+  "shape": {
+   "account": "str",
+   "admin": "bool",
+   "data": "NoneType",
+   "version": "str"
+  }
+ },
+ {
+  "step": "workspace_put_create",
+  "status": 200,
+  "shape": {
+   "version": "str"
+  }
+ },
+ {
+  "step": "workspace_put_stale",
+  "status": 409,
+  "shape": {
+   "error": "Another tab saved changes. Download your edits before reloading."
+  }
+ },
+ {
+  "step": "workspace_put_invalid",
+  "status": 400,
+  "shape": {
+   "error": "Invalid workspace."
+  }
+ },
+ {
+  "step": "workspace_get_saved",
+  "status": 200,
+  "shape": {
+   "account": "str",
+   "admin": "bool",
+   "data": {
+    "agents": [
+     {
+      "goal": "str",
+      "nameInput": "str",
+      "notes": "str",
+      "review": "bool",
+      "sample": "str",
+      "steps": [
+       "str"
+      ],
+      "tone": "str"
+     }
+    ]
+   },
+   "version": "str"
+  }
+ },
+ {
+  "step": "org_create",
+  "status": 200,
+  "shape": {
+   "id": "str"
+  }
+ },
+ {
+  "step": "org_create_invalid",
+  "status": 400,
+  "shape": {
+   "error": "Use a name of 1\u201380 characters."
+  }
+ },
+ {
+  "step": "org_list",
+  "status": 200,
+  "shape": {
+   "organizations": [
+    {
+     "id": "str",
+     "name": "str"
+    }
+   ]
+  }
+ },
+ {
+  "step": "org_workspace_get",
+  "status": 200,
+  "shape": {
+   "account": "str",
+   "data": {
+    "agents": []
+   },
+   "organization": {
+    "brand": "NoneType",
+    "count": "int",
+    "invites": [],
+    "limit": "int",
+    "members": [
+     {
+      "email": "str",
+      "role": "str",
+      "uid": "str"
+     }
+    ],
+    "month": "str",
+    "name": "str",
+    "ownerPublish": "bool",
+    "plan": "str",
+    "role": "str",
+    "seats": "int",
+    "used": "int"
+   },
+   "version": "str"
+  }
+ },
+ {
+  "step": "org_workspace_put",
+  "status": 200,
+  "shape": {
+   "version": "str"
+  }
+ },
+ {
+  "step": "org_info",
+  "status": 200,
+  "shape": {
+   "brand": "NoneType",
+   "count": "int",
+   "invites": [],
+   "limit": "int",
+   "members": [
+    {
+     "email": "str",
+     "role": "str",
+     "uid": "str"
+    }
+   ],
+   "month": "str",
+   "name": "str",
+   "ownerPublish": "bool",
+   "plan": "str",
+   "role": "str",
+   "seats": "int",
+   "used": "int"
+  }
+ },
+ {
+  "step": "other_user_org_workspace",
+  "status": 403,
+  "shape": {
+   "error": "Organization access denied."
+  }
+ },
+ {
+  "step": "other_user_org_put",
+  "status": 403,
+  "shape": {
+   "error": "Organization access denied."
+  }
+ },
+ {
+  "step": "bad_org_id",
+  "status": 403,
+  "shape": {
+   "error": "Organization access denied."
+  }
+ },
+ {
+  "step": "status",
+  "status": 200,
+  "shape": {
+   "ready": "bool"
+  }
+ },
+ {
+  "step": "costs",
+  "status": 200,
+  "shape": {
+   "changes": [],
+   "etag": "str",
+   "history": [],
+   "month": "str",
+   "name": "str",
+   "pending": {},
+   "periods": {},
+   "policy": {
+    "budget": "NoneType",
+    "credits": "NoneType",
+    "keys": "str",
+    "threshold": "int",
+    "tokens": "NoneType"
+   },
+   "priceVersion": "str",
+   "pricing": {
+    "cached": "float",
+    "input": "float",
+    "markup": "int",
+    "output": "float"
+   },
+   "scope": "str",
+   "usage": {
+    "byok": "int",
+    "cached": "int",
+    "calls": "int",
+    "charge": "int",
+    "errors": "int",
+    "held": "int",
+    "heldCredits": "int",
+    "heldTokens": "int",
+    "input": "int",
+    "managed": "int",
+    "missing": "int",
+    "output": "int",
+    "warnings": []
+   }
+  }
+ },
+ {
+  "step": "unknown_route",
+  "status": 404,
+  "shape": {
+   "error": "Unknown API route."
+  }
+ }
+]

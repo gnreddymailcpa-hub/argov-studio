@@ -1,56 +1,94 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-import { HOME } from "@/constants/testIds";
+import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from "react-router-dom";
+import { SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
+import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
+import AdminSecurity from "@/pages/AdminSecurity";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
+export async function api(path, getToken, options = {}) {
+  const token = await getToken();
+  const r = await fetch(`${API}${path}`, { credentials: "include", ...options, headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(options.headers || {}) } });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || `Request failed (${r.status})`);
+  return body;
+}
 
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
+export const BrandMark = () => (
+  <svg className="brandmark" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 31 18 7h5l-3 7-9 17zm17-14 3-6 11 20h-7zM15 31l4-7h4l3 7z" /></svg>
+);
 
+function StagingBanner() {
+  const { isSignedIn, getToken } = useAuth();
+  const [me, setMe] = useState(null);
+  useEffect(() => { if (isSignedIn) api("/me", getToken).then(setMe).catch(() => setMe(null)); }, [isSignedIn, getToken]);
   return (
-    // The marker attribute below lets the platform probe detect the stock splash — remove it with this page
-    <div data-emergent-splash>
-      <header className="App-header">
-        <a
-          data-testid={HOME.emergentLink}
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
+    <div className="staging-banner" data-testid="staging-environment-banner">
+      <b>STAGING</b><span>Synthetic test data only · Payments disabled · Stage 22A proof of concept</span>
+      {me?.super_admin && <Link to="/admin-security" data-testid="banner-admin-security-link">Admin security{me.elevated ? " · verified" : ""}</Link>}
+      {isSignedIn && <a href="/signout-with-chatgpt" data-testid="banner-sign-out-link">Sign out</a>}
     </div>
   );
-};
+}
+
+function AuthPage({ children }) {
+  return (
+    <div className="auth-shell">
+      <aside className="auth-brand">
+        <strong><BrandMark /><span>Argov Studio<small>Argov Technologies</small></span></strong>
+        <h1>Build. Automate. Scale.</h1>
+        <p>Create an agent, connect its tools and run your first workflow.</p>
+      </aside>
+      <main className="auth-main" data-testid="auth-form-container">{children}</main>
+    </div>
+  );
+}
+
+function StudioFrame() {
+  const { isLoaded, isSignedIn } = useAuth();
+  if (!isLoaded) return null;
+  if (!isSignedIn) return <Navigate to="/sign-in" replace />;
+  return <iframe title="Argov Studio" className="studio-frame" src={`${API}/studio`} data-testid="studio-frame" />;
+}
+
+function SignOut() {
+  const { signOut } = useClerk();
+  const navigate = useNavigate();
+  useEffect(() => {
+    fetch(`${API}/admin-security/end`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } }).catch(() => {});
+    signOut().then(() => navigate("/sign-in", { replace: true }));
+  }, [signOut, navigate]);
+  return <p className="notice" data-testid="signing-out-message">Signing out…</p>;
+}
+
+function Unavailable({ name }) {
+  return (
+    <div className="notice" data-testid="feature-unavailable-message">
+      <h2>{name} is not available in this staging build</h2>
+      <p>This area is planned for Stage 22B. No data was sent.</p>
+      <a href="/" target="_top">Return to Studio</a>
+    </div>
+  );
+}
 
 function App() {
   return (
-    <div className="App">
-      <BrowserRouter>
+    <BrowserRouter>
+      <ClerkAuthProvider>
+        <StagingBanner />
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
+          <Route path="/" element={<StudioFrame />} />
+          <Route path="/sign-in/*" element={<AuthPage><SignIn routing="path" path="/sign-in" /></AuthPage>} />
+          <Route path="/sign-up/*" element={<AuthPage><SignUp routing="path" path="/sign-up" /></AuthPage>} />
+          <Route path="/admin-security" element={<AdminSecurity />} />
+          <Route path="/signout-with-chatgpt" element={<SignOut />} />
+          <Route path="/welcome" element={<Unavailable name="The website and onboarding" />} />
+          <Route path="/support" element={<Unavailable name="The support desk" />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </BrowserRouter>
-    </div>
+      </ClerkAuthProvider>
+    </BrowserRouter>
   );
 }
 
