@@ -1,0 +1,115 @@
+const cloud={enabled:false,version:'',pending:false,saving:false,conflict:false}
+function snapshot(){return {agents,docs,custom,prefs,events,logs,teams}}
+function restore(data){
+ if(!Array.isArray(data?.agents)||['teams','docs','custom','events','logs'].some(k=>data[k]!==undefined&&!Array.isArray(data[k])))throw Error('Invalid workspace format.')
+ agents=data.agents
+ for(const [dest,src] of [[teams,data.teams],[docs,data.docs],[custom,data.custom],[events,data.events],[logs,data.logs]])dest.splice(0,dest.length,...(src||[]))
+ prefs.tone=data.prefs?.tone||'Warm and concise';prefs.review=data.prefs?.review!==false
+}
+const original=structuredCloneSafe(snapshot())
+function structuredCloneSafe(x){return JSON.parse(JSON.stringify(x))}
+function syncText(text){$('sync').textContent=text}
+async function boot(){
+ if(typeof window==='undefined')return render()
+ document.querySelector('main').hidden=true
+ document.querySelector('header').hidden=true
+ sidebar.hidden=true;onhashchange=null
+ syncText('Opening private workspace…')
+ try{
+ let r=await fetch(scopedPath('/api/workspace'),{signal:AbortSignal.timeout(20000)}),j=await r.json()
+ if(j.onboarding){location.replace('/welcome#access');return}
+ if(!r.ok)throw Error(j.error)
+ cloud.release=j.release;cloud.admin=j.admin===true;$('adminLink').hidden=!cloud.admin
+ cloud.org=j.organization;cloud.account=j.account;cloud.version=j.version
+ if(j.data)restore(j.data)
+ else if(!cloud.admin)restore({agents:[fresh(templates[0])]})
+ else if(teams.length||read('studio1',null)||docs.length||custom.length||events.length||logs.length){
+ if(!confirm('Import your existing browser workspace into '+j.account+'? Cancel starts a fresh cloud workspace. Your browser copy stays unchanged.'))restore({agents:[fresh(templates[0])],prefs:{tone:'Warm and concise',review:true}})
+ }
+ cloud.enabled=true
+ loadThemePreference()
+ syncText('Cloud ready · '+cloud.account)
+ if(!j.data)queueSave()
+ }catch(e){
+ cloud.enabled=false
+ if(orgId){
+ syncText('Workspace unavailable. Check membership, suspension or connectivity. ')
+ action($('sync'),'Retry',()=>location.reload());action($('sync'),'Personal workspace',()=>location.assign('/#p15'));return
+ }
+ syncText('Cloud unavailable. Reload to reopen your private workspace. ')
+ action($('sync'),'Retry cloud',()=>location.reload())
+
+ return
+ }
+ applyEnterprise()
+ launch()
+}
+function launch(){
+ watchSession()
+ const switcher=$('switcher')
+ switcher.textContent=cloud.org?cloud.org.name+' · '+cloud.org.role:'Personal workspace'
+ switcher.onclick=()=>go('p15')
+ sidebar.hidden=false;onhashchange=render;render()
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&cloud.pending)flush()})
+ window.addEventListener('beforeunload',e=>{if(cloud.pending||cloud.saving){e.preventDefault();e.returnValue=''}})
+}
+function queueSave(){
+ if(!cloud.enabled||cloud.conflict)return
+ cloud.pending=true;clearTimeout(cloud.timer)
+ syncText('Saving to cloud…');cloud.timer=setTimeout(flush,450)
+}
+async function flush(){
+ if(!cloud.pending||cloud.saving||cloud.conflict)return
+ cloud.saving=true;cloud.pending=false
+ try{
+ let r=await fetch(scopedPath('/api/workspace'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({version:cloud.version,data:snapshot()})})
+ let j=await r.json()
+ if(r.ok&&!j.version)throw Error('Missing cloud save confirmation.')
+ if(!r.ok){cloud.conflict=r.status===409;throw Error(j.error)}
+ cloud.version=j.version;cloud.saving=false
+ if(cloud.pending)return flush()
+ syncText('Cloud saved · '+cloud.account)
+ }catch(e){
+ cloud.saving=false;cloud.pending=true
+ syncText('Unsaved · '+e.message+' ')
+ if(!cloud.conflict)action($('sync'),'Retry',flush)
+ action($('sync'),'Download backup',encryptedBackup)
+ }
+}
+function remember(){
+ let x=agents[idx]
+ if(!x?.recall)return
+ x[a===x?'draftChat':'liveChat']=history.slice(-12)
+ persist('studio1',agents)
+}
+function accountPage(p){
+ let c=el(page,'section');c.style.marginTop='18px'
+ if(p===12){
+ el(c,'h2',cloud.account||'Browser workspace')
+ el(c,'p','Agents, knowledge, skills, activity and memory save together. Reload before switching devices. API keys stay in tab memory. Backups include saved conversations.')
+ let row=el(c,'div','','row');if(!orgId||cloud.org?.role==='Owner')action(row,'Encrypted backup',encryptedBackup,true)
+ if(cloud.enabled){
+ if(cloud.admin&&!orgId&&read('studio1',null))action(row,'Import browser agents',()=>{if(confirm('Append agents from the earlier browser copy? This may create duplicates.')){agents.push(...structuredCloneSafe(original.agents).map(x=>({...x,agentId:undefined})));queueSave();render()}})
+ let link=el(row,'a','Sign out');link.onclick=clearSession;link.href='/signout-with-chatgpt?return_to=%2F';link.target='_top'
+ }
+ return
+ }
+ if(!agents.length)return action(c,'Create agent',()=>go('p2'))
+ if(target>=agents.length)target=0
+ let x=agents[target],sel=el(c,'select')
+ agents.forEach((y,i)=>sel.add(new Option(y.nameInput,i,false,target===i)))
+ sel.onchange=()=>{target=+sel.value;render()}
+ el(c,'h2','Remembered context')
+ el(c,'p','These notes apply immediately to draft and published chats. Notes and recalled messages go to OpenAI with the next request. Avoid secrets.')
+ let area=el(c,'textarea');area.rows=6;area.maxLength=4000;area.placeholder='Preferences, background or recurring instructions';area.value=x.memory||''
+ area.oninput=()=>{x.memory=area.value;persist('studio1',agents)}
+ let l=el(c,'label','Remember up to 12 recent messages per chat '),check=el(l,'input');check.type='checkbox';check.style.width='auto';check.checked=!!x.recall
+ check.onchange=()=>{x.recall=check.checked;if(!x.recall){delete x.draftChat;delete x.liveChat}persist('studio1',agents);render()}
+ el(c,'p','Disabling recall clears saved messages. Draft and published conversations stay separate.')
+ for(let [k,t] of [['draftChat','Draft'],['liveChat','Published']]){
+ let d=el(c,'details');el(d,'summary',t+' · '+(x[k]?.length||0)+' messages')
+ for(let m of x[k]||[])el(d,'p',m.role+' — '+m.content)
+ }
+ let row=el(c,'div','','row');action(row,'Open builder',()=>go('edit-'+target),true)
+ action(row,'Forget all',()=>{if(confirm('Clear notes and both conversations for this agent?')){delete x.memory;delete x.draftChat;delete x.liveChat;x.recall=false;persist('studio1',agents);render()}})
+}

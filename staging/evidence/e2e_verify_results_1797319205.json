@@ -1,0 +1,12 @@
+[
+ {
+  "check": "persisted after restart/redeploy: agent",
+  "pass": true,
+  "detail": "https://argov-staging--40sc7m6l.preview.emergentagent.com"
+ },
+ {
+  "check": "persisted after restart/redeploy: usage",
+  "pass": true,
+  "detail": ""
+ }
+]

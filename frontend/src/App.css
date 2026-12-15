@@ -1,34 +1,31 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
-    }
-}
-
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
-}
-
-.App-link {
-    color: #61dafb;
-}
-
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
-}
+:root { --purple: #6038e8; --blue: #2563eb; --ink: #111a33; --muted: #59637c; --border: #dce1ee; --canvas: #f5f6fb; --side: #0b1020; }
+html, body, #root { height: 100%; margin: 0; }
+body { font: 14px/1.5 Inter, system-ui, sans-serif; color: var(--ink); background: var(--canvas); }
+.App { height: 100%; }
+.staging-banner { position: fixed; top: 0; left: 0; right: 0; height: 30px; z-index: 50; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: #fff2d8; color: #783908; border-bottom: 1px solid #e8c98d; font-size: 12px; }
+.staging-banner b { letter-spacing: 1.6px; }
+.staging-banner a { color: #5332c9; font-weight: 600; }
+.staging-banner a:first-of-type { margin-left: auto; }
+.studio-frame { position: fixed; top: 30px; left: 0; width: 100%; height: calc(100% - 30px); border: 0; }
+.auth-shell { display: flex; min-height: 100vh; padding-top: 30px; box-sizing: border-box; }
+.auth-brand { width: 38%; background: linear-gradient(118deg, #161938, #392378 53%, #6038e8 84%, #2563eb); color: #fff; padding: 48px; }
+.auth-brand strong { display: flex; align-items: center; gap: 10px; font-size: 20px; letter-spacing: -.65px; }
+.auth-brand small { display: block; font-size: 10px; font-weight: 500; color: #aab8d9; }
+.auth-brand h1 { font-size: 36px; letter-spacing: -1.3px; margin: 120px 0 8px; }
+.auth-brand p { color: #e2e3ff; max-width: 360px; }
+.brandmark { width: 36px; height: 36px; fill: #fff; background: linear-gradient(145deg, #885efb, #4731e8 62%, #2563eb); border-radius: 11px; }
+.auth-main { flex: 1; display: grid; place-items: center; padding: 32px; }
+.admin-sec, .notice { max-width: 640px; margin: 0 auto; padding: 64px 24px; }
+.admin-sec h1 { font-size: 26px; letter-spacing: -1px; }
+.admin-sec section { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 21px; margin: 16px 0; }
+.admin-sec h2 { font-size: 17px; margin: 0 0 10px; }
+.admin-sec p { color: var(--muted); }
+.admin-sec label { display: block; font-weight: 600; margin: 14px 0 6px; font-size: 13px; }
+.admin-sec input { width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font: inherit; margin-bottom: 12px; }
+.admin-sec button, .admin-sec .button { font: inherit; font-weight: 600; font-size: 13px; border: 1px solid var(--border); background: #fff; border-radius: 10px; padding: 10px 14px; margin-right: 8px; cursor: pointer; text-decoration: none; color: var(--ink); display: inline-block; transition: background-color .2s, border-color .2s; }
+.admin-sec .primary { background: var(--purple); color: #fff; border-color: transparent; }
+.admin-sec .primary:hover { background: #4927c1; }
+.admin-sec pre { background: #f7f8fc; padding: 14px; border-radius: 10px; }
+.admin-sec .qr { width: 200px; height: 200px; background: #fff; }
+.admin-sec .error { color: #b42318; }
+@media (max-width: 760px) { .auth-brand { display: none; } .staging-banner span { display: none; } }
