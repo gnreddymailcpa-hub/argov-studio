@@ -1,0 +1,12 @@
+*
+!*.js
+!*.mjs
+!*.html
+!*.css
+!package.json
+!ops
+!ops/*.mjs
+
+!ADMIN.md
+!CUSTOMER.md
+!AUDIT.md

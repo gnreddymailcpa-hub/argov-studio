@@ -1,0 +1,52 @@
+name: argov-studio
+services:
+  studio:
+    image: argov-studio:${ARGOV_RELEASE:-1.9.1}
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 75s
+    environment:
+      ARGOV_HOST: ${ARGOV_HOST:?Set ARGOV_HOST}
+      ACCESS_TEAM: ${ACCESS_TEAM:?Set ACCESS_TEAM}
+      ACCESS_AUD: ${ACCESS_AUD:?Set ACCESS_AUD}
+      ARGOV_ADMIN_EMAIL: ${ARGOV_ADMIN_EMAIL:?Set ARGOV_ADMIN_EMAIL}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      STRIPE_TEST_SECRET: ${STRIPE_TEST_SECRET:-}
+      RAZORPAY_TEST_ID: ${RAZORPAY_TEST_ID:-}
+      RAZORPAY_TEST_SECRET: ${RAZORPAY_TEST_SECRET:-}
+      ARGOV_LIVE_APPROVAL: ${ARGOV_LIVE_APPROVAL:-}
+      STRIPE_LIVE_SECRET: ${STRIPE_LIVE_SECRET:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      ALERT_FROM: ${ALERT_FROM:-}
+      ALERT_TO: ${ALERT_TO:-}
+      ALERT_WEBHOOK: ${ALERT_WEBHOOK:-}
+    volumes:
+      - data:/data
+      - backups:/backups
+    logging:
+      options:
+        max-size: 10m
+        max-file: "5"
+  tunnel:
+    image: cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    command: tunnel --no-autoupdate run
+    restart: unless-stopped
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN}
+    depends_on:
+      studio:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      options:
+        max-size: 10m
+        max-file: "5"
+volumes:
+  data:
+  backups:

@@ -1,0 +1,302 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Argov Studio · AI agent builder</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;background:#fafaf8;color:#191632;font:16px/1.55 system-ui,sans-serif}a{color:inherit;text-decoration:none}button,input,textarea,select{font:inherit;color:inherit}button,summary{cursor:pointer}button,.btn{display:inline-flex;align-items:center;justify-content:center;background:white;border:1px solid #dcdbe7;border-radius:10px;padding:11px 18px;font-weight:600;font-size:14px;transition:.15s}button:hover,.btn:hover{border-color:#6250df;transform:translateY(-1px)}button:disabled{opacity:.6;cursor:wait}.primary{background:#5742d9;color:white;border-color:#5742d9}.row,nav,header,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{justify-content:space-between;padding:24px 0}nav{gap:24px;font-size:14px;font-weight:550}nav a:hover,footer a:hover{text-decoration:underline}.wrap{max-width:1210px;margin:auto;width:90%}.brand{font-size:21px;font-weight:750;letter-spacing:-.8px;display:flex;align-items:center;gap:10px}.brand svg{width:36px;height:36px}header,section{border-bottom:1px solid #dfdee7}section{padding:72px 0}.split{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%}.hero{padding:70px 0 86px;grid-template-columns: .98fr 1.02fr;gap:4%}h1,h2,h3,p{margin:0 0 18px}h1,h2{letter-spacing:-.055em;line-height:1.06}h1{font-size:clamp(44px,5.2vw,76px);max-width:14ch;text-wrap:balance}h2{font-size:clamp(32px,3.4vw,50px)}h3{letter-spacing:-.03em;font-size:21px}p,small,footer{color:#595872}.lead{font-size:19px;max-width:46ch;margin:22px 0 30px}.eyebrow{font-size:12px;font-weight:750;letter-spacing:.13em;text-transform:uppercase;color:#5841cf;margin-bottom:20px}.hero .btn,.hero>div:first-child button{padding:14px 20px;font-size:16px}.stage{position:relative;isolation:isolate;overflow:hidden;padding:36px;background:radial-gradient(ellipse at top right,#c1f8e7,transparent 55%),linear-gradient(150deg,#e3dbff,#a996fa);border-radius:28px}.stage:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(#37288435 1px,transparent 1px) 0 0/16px 16px}.console{background:#fff;border:1px solid #ffffff90;border-radius:18px;box-shadow:0 22px 50px #45359130;overflow:hidden}.line{padding:18px 20px;border-bottom:1px solid #eceaf5;justify-content:space-between}.dot{width:9px;height:9px;border-radius:50%;background:#21a87c;box-shadow:0 0 0 4px #d5f7ec;display:inline-block;margin-right:8px}.tabs{display:flex;background:#efedf8;border-radius:10px;padding:4px;width:fit-content;max-width:100%;flex-wrap:wrap}.tabs button{background:none;border:0;padding:8px 13px;color:#565471}.tabs button[aria-pressed=true]{color:#4933be;background:white;box-shadow:0 1px 5px #3728911c}.demo{padding:20px}.question,.answer{font-size:15px;padding:15px 17px;border-radius:14px;background:#f3f2fa;margin:16px 0;line-height:1.5;overflow-wrap:anywhere}.question{background:#292443;color:white;margin-left:12%;border-bottom-right-radius:3px}.answer{margin-right:7%;border-bottom-left-radius:3px}.answer strong{color:#563ccd;display:block;margin-bottom:6px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:32px}.card,details{border:1px solid #e0dfeb;background:white;border-radius:16px;padding:24px;overflow-wrap:anywhere}.card b{display:inline-block;padding:6px 12px;border-radius:8px;color:#5539c0;background:#efebff;margin-bottom:22px;font-size:14px}.card p:last-child,details p:last-child{margin-bottom:0}.pricing{grid-template-columns:repeat(4,1fr)}.price{font-size:32px;letter-spacing:-1.4px;font-weight:700}details{padding:18px 20px;margin:10px 0}summary{font-weight:650}details p{margin-top:12px}.note{display:block;margin:16px 0 0}label{display:block;margin:15px 0;font-size:14px;font-weight:600}input:not([type=checkbox]),textarea,select{width:100%;padding:12px;border:1px solid #d7d6e7;background:white;border-radius:9px;margin-top:6px}textarea{resize:vertical;min-height:94px}dialog{border:0;padding:28px;width:min(520px,94%);border-radius:20px;color:inherit}dialog::backdrop{background:#19162f80;backdrop-filter:blur(4px)}dialog h2{font-size:30px}#close{float:right;padding:4px 12px;margin-left:8px}#notice,#error{color:#982448;font-weight:550;overflow-wrap:anywhere}#notice:not(:empty){position:sticky;top:8px;background:#ffefef;padding:14px;z-index:3}#manage{background:#f0eefc;border-radius:18px;padding:24px;margin-top:24px}#manage .card{margin:10px 0}#manage input{max-width:100%}.link{color:#4933be;text-decoration:underline}footer{font-size:14px}footer a{margin-right:12px}[hidden]{display:none!important}h1,h2,h3,p{overflow-wrap:anywhere}
+@media(max-width:960px){.grid{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr;gap:28px}.hero{padding:48px 0}.stage{padding:22px}nav{order:3;width:100%}section{padding:46px 0}.hero h1{max-width:16ch}.lead{max-width:none}}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.wrap{width:92%}nav{gap:15px}.stage{padding:10px}.demo,.line{padding:14px}.tabs button{padding:8px 9px}.brand{font-size:18px}.hero .btn,.hero>div:first-child button{font-size:14px;padding:12px}.card{padding:18px}header{padding:15px 0}.price{font-size:28px}}
+main:has(> .eyebrow){padding:48px 0}main:has(> .eyebrow) > div:last-child{padding:22px 0}main:has(> .eyebrow) .question{margin-left:6%}main:has(> .eyebrow) .answer{margin-right:6%}details{overflow-wrap:anywhere}details form{margin:18px 0}
+</style></head><body><div class="wrap">
+<header><a href="/welcome" class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#5742d9"/><path d="M8 30 19 9h3l10 21h-6l-6-14-6 14Z" fill="white"/><circle cx="20" cy="27" r="3" fill="#93f4cf"/></svg>Argov Studio</a>
+<nav><a href="#product">Product</a><a href="#pricing">Pricing</a><a href="#help">Help</a><a href="#contact">Contact</a><a href="/support">Tickets</a><a href="/api/manual" target="_blank" rel="noopener">Manual</a><a href="#manage" id="manageLink" hidden>Manage</a></nav><a class="btn" href="/">Open Studio →</a></header>
+<div id="notice" role="alert"></div>
+<main id="content" hidden>
+<section id="access" hidden></section><section class="split hero"><div><div class="eyebrow" id="badge">Argov Technologies &nbsp; / &nbsp; Private preview</div>
+<h1 id="headline"></h1><p class="lead" id="intro"></p><div class="row"><button class="primary" id="start">Build my first agent →</button><a href="#demo" class="btn">Try a sample</a></div><small id="promise" class="note">No code required · No payment collected</small></div>
+<div class="stage" id="demo"><div class="console"><div class="row line"><strong>Agent playground</strong><small><i class="dot"></i>Sample mode</small></div>
+<div class="demo"><div class="tabs" id="examples"></div><div aria-live="polite"><div class="question" id="question"></div><div class="answer"><strong id="agent"></strong><span id="answer"></span></div></div><div class="row"><button id="run">Run sample ▷</button><button id="use" class="primary">Use template →</button></div><small class="note">Illustrative responses · No model calls</small></div></div></div></section>
+<section id="product"><div class="eyebrow">How it works</div><h2>From a task to a working agent</h2>
+<div class="grid"><article class="card"><b>01 / Design</b><h3>Give your agent a job</h3><p>Choose a template, describe the outcome and arrange the steps in plain language.</p></article><article class="card"><b>02 / Connect</b><h3>Add knowledge and tools</h3><p>Supply reference notes, choose skills and connect approved integrations or MCP tools.</p></article><article class="card"><b>03 / Review</b><h3>Test before you publish</h3><p>Try a sample, check the response and refine the instructions. Publish a snapshot when it’s ready.</p></article></div></section>
+<section id="pricing"><div class="eyebrow">Plans</div><h2>Choose your billing period</h2><p id="priceNote">Preview prices in USD. Choosing a plan opens a sales enquiry. Live checkout is disabled.</p><div class="tabs" id="cycle"></div><div id="plans" class="grid pricing"></div></section>
+<section class="split" id="help"><div><div class="eyebrow">Help center</div><h2>Getting started</h2><p id="helpCopy"></p><a class="link" href="/#p3">Browse Studio templates →</a></div><div>
+<details><summary>Do I need an API key?</summary><p>The sample playground and setup wizard work without a key. Live model runs require configured provider access and may incur charges.</p></details>
+<details><summary>Where is my new agent saved?</summary><p>It starts as a draft in your personal workspace. Open My Agents to edit it. Creating a draft leaves it unpublished.</p></details>
+<details><summary>Can I invite my team?</summary><p>Users need access to this installation before they can join an organization. This preview is access restricted.</p></details>
+<details><summary>How can I manage my data?</summary><p>Use <a class="link" href="/#p20">Security &amp; Privacy</a> to review documents, export your workspace or request deletion of your profile and enquiries.</p></details>
+</div></section>
+<section id="contact" class="split"><div><div class="eyebrow">Talk to Argov</div><h2>What would you like to build?</h2><p id="contactCopy"></p><p>Replies appear here under your signed-in account. Keep credentials and sensitive information out of messages.</p></div>
+<form id="enquiry" class="card"><label>Topic<select id="topic"><option>Sales</option><option>Support</option></select></label><label>Message<textarea id="message" maxlength="800" required></textarea></label><button class="primary">Send to Studio inbox</button><small id="sent" role="status" class="note"></small><div id="history"></div></form></section>
+<section id="manage" hidden></section></main>
+<footer><span>Argov Technologies · Argov Studio</span><div><a href="/#p20">Security &amp; Privacy</a><a href="/#p16" id="admin" hidden>Super Admin</a></div></footer></div>
+<dialog id="wizard"><button id="close" aria-label="Close">×</button><div id="step"></div><div role="alert" id="error"></div></dialog>
+<script>
+const $=id=>document.getElementById(id)
+let state,example=0,cycle='monthly',busy=false
+function add(parent,tag,text='',cls=''){
+ const node=document.createElement(tag)
+ node.textContent=text;node.className=cls;parent.append(node);return node
+}
+function button(parent,label,fn,cls=''){
+ const b=add(parent,'button',label,cls);b.type='button';b.onclick=fn;return b
+}
+function field(parent,label,value,max,long=false){
+ const input=add(add(parent,'label',label),long?'textarea':'input')
+ input.value=value||'';input.required=true;input.maxLength=max;return input
+}
+function tabs(node,items,selected,choose){
+ node.replaceChildren()
+ items.forEach((t,i)=>button(node,t,()=>choose(i)).setAttribute('aria-pressed',i===selected))
+}
+async function api(change,query=''){
+ const r=await fetch('/api/website'+query,{method:change?'POST':'GET',headers:{'Content-Type':'application/json'},body:change?JSON.stringify(change):undefined,cache:'no-store',signal:AbortSignal.timeout(15000)})
+ const result=await r.json()
+ if(!r.ok)throw Error(result.error||'Please reload and try again.')
+ return result
+}
+async function task(fn){
+ if(busy)return
+ busy=true;$('notice').textContent='';$('error').textContent=''
+ const panel=$('wizard').open?$('step'):$('content')
+ panel.inert=true
+ try{await fn()}catch(e){$($('wizard').open?'error':'notice').textContent=e.message}
+ finally{panel.inert=false;busy=false}
+}
+function showExample(i){
+ example=i
+ const t=state.examples[i]
+ tabs($('examples'),['Support','Sales','Research'],i,showExample)
+ $('question').textContent=t.sample;$('agent').textContent=t.name
+ $('answer').textContent='Select Run sample to see a suggested response.'
+ $('run').textContent='Run sample ▷'
+ $('run').onclick=()=>{
+  $('answer').textContent=t.answer
+  $('run').textContent='Reset sample'
+  $('run').onclick=()=>showExample(i)
+ }
+}
+function prices(){
+ tabs($('cycle'),['Monthly','Annual'],cycle==='monthly'?0:1,i=>{cycle=i?'annual':'monthly';prices()})
+ $('plans').replaceChildren()
+ for(const plan of state.plans){
+  const card=add($('plans'),'article','','card')
+  add(card,'h3',plan.name)
+  add(card,'div',(plan[cycle]/100).toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0}),'price')
+  add(card,'p',cycle==='annual'?'per year':'per month')
+  button(card,'Ask about '+plan.name,()=>{
+   $('topic').value='Sales';$('message').value='I would like to discuss the '+plan.name+' plan with '+cycle+' billing.'
+   location.hash='contact';$('message').focus()
+  })
+ }
+}
+function historyList(){
+ const box=$('history');box.replaceChildren();add(box,'a','View tickets and follow up →','link').href='/support'
+ for(const m of state.profile?.messages||[]){
+  const d=add(box,'details')
+  add(d,'summary',m.topic+' · '+m.status+' · '+new Date(m.time).toLocaleDateString())
+  add(d,'p',m.message)
+  if(m.reply)add(d,'p','Argov · '+m.reply)
+ }
+}
+$('enquiry').onsubmit=e=>{
+ e.preventDefault()
+ task(async()=>{
+  Object.assign(state,await api({action:'contact',rev:state.rev,topic:$('topic').value,message:$('message').value}))
+  $('sent').textContent='Received. Return here to see replies.'
+  $('message').value='';historyList()
+ })
+}
+$('close').onclick=()=>$('wizard').close()
+function wizard(){
+ $('error').textContent=''
+ if(!$('wizard').open)$('wizard').showModal()
+ const root=$('step')
+ const token=crypto.randomUUID()
+ function screen(number,title){
+  root.replaceChildren();$('error').textContent=''
+  add(root,'div','Step '+number+' of 3','eyebrow')
+  add(root,'h2',title)
+  return add(root,'form')
+ }
+ function register(){
+  const f=screen(1,'Set up your profile')
+  add(f,'p','Signed in as '+state.account+'. Your profile is stored with this account. Access is by invitation.')
+  const name=field(f,'Your name',state.profile?.name,80)
+  const team=field(f,'Company or team',state.profile?.team,100)
+  const label=add(f,'label')
+  const check=add(label,'input');check.type='checkbox';check.required=true
+  add(label,'span',' Save these details for onboarding. ')
+  const policy=add(label,'a','Security & privacy','link');policy.href=access?.mode==='preview'?'/#p20':'/welcome#access';policy.target='_blank';policy.rel='noopener'
+  add(f,'button','Save and continue →','primary')
+  f.onsubmit=e=>{e.preventDefault();task(async()=>{
+   Object.assign(state,await api({action:'register',rev:state.rev,name:name.value,team:team.value,confirmed:check.checked}))
+   if(access?.mode!=='preview'){
+    $('wizard').close()
+    await customerPanel()
+    $('access').scrollIntoView()
+   }else select()
+  })}
+ }
+ function select(){
+  const f=screen(2,'Choose a starting point')
+  for(const [i,t] of state.examples.entries()){
+   button(f,t.name,()=>{showExample(i);configure(t.name,t.goal)},i===example?'primary':'')
+   add(f,'p',t.goal)
+  }
+  button(f,'← Edit profile',register)
+ }
+ function configure(initialName,initialGoal){
+  const f=screen(3,'Personalize your agent')
+  const name=field(f,'Agent name',initialName,90)
+  const goal=field(f,'What should it do?',initialGoal,600,true)
+  add(f,'p','Creates one unpublished draft with sample instructions and human review enabled. No provider is called.')
+  const row=add(f,'div','','row')
+  button(row,'← Back',select)
+  add(row,'button','Create draft →','primary')
+  f.onsubmit=e=>{e.preventDefault();task(async()=>{
+   const saved=await api({action:'create',example,name:name.value,goal:goal.value,token,rev:state.rev})
+   location.assign('/#edit-'+saved.index)
+  })}
+ }
+ if(state.profile?.registered)select();else register()
+}
+$('start').onclick=wizard;$('use').onclick=wizard
+function manage(){
+ const root=$('manage');root.hidden=false;root.replaceChildren()
+ add(root,'div','Owner controls','eyebrow');add(root,'h2','Website & enquiries')
+ add(root,'p','Changes appear on this private preview. Review pricing in Billing settings. Saving copy or changing billing settings clears approval. Approval records a decision only. Hosting access stays restricted.')
+ const form=add(root,'form'),inputs={}
+ for(const [key,label] of Object.entries({headline:'Headline',intro:'Introduction',help:'Help center introduction',contact:'Contact introduction'}))inputs[key]=field(form,label,state.copy[key],key==='headline'?80:350,key!=='headline')
+ const row=add(form,'div','','row')
+ add(row,'button','Save preview','primary')
+ const send=change=>task(async()=>{
+  await api({...change,etag:state.etag,pricing:state.pricing})
+  await refresh()
+  location.hash='manage';root.scrollIntoView()
+ })
+ form.onsubmit=e=>{
+  e.preventDefault()
+  send({action:'save',copy:Object.fromEntries(Object.entries(inputs).map(([k,input])=>[k,input.value]))})
+ }
+ button(row,state.approval?'Withdraw approval':'Record launch approval',()=>{
+  if(Object.entries(inputs).some(([k,v])=>v.value!==state.copy[k])){alert('Save changes before review.');return}
+  if(confirm(state.approval?'Withdraw launch approval?':'Confirm you reviewed this copy and pricing? Access stays private.'))send({action:state.approval?'withdraw':'approve',confirmed:true})
+ })
+ add(root,'p',state.approval?'Approved '+new Date(state.approval).toLocaleString():'Pending owner approval','note')
+ add(root,'h3','Registrations & enquiries')
+ const box=add(root,'div')
+ async function inbox(after=''){
+  const result=await api(null,'?inbox=1&after='+encodeURIComponent(after))
+  box.replaceChildren()
+  if(!result.rows.length)add(box,'p','No registrations or enquiries yet.')
+  for(const p of result.rows){
+   const card=add(box,'article','','card')
+   add(card,'strong',p.registered?p.name+' · '+p.team:'Enquiry')
+   add(card,'p',p.account)
+   for(const m of p.messages||[]){
+    const d=add(card,'details')
+    add(d,'summary',m.topic+' · '+m.status+' · '+new Date(m.time).toLocaleString())
+    add(d,'p',m.message)
+    const reply=field(d,'Reply visible to this account',m.reply,600,true)
+    for(const status of ['In review','Closed'])button(d,status==='Closed'?'Reply and close':'Reply and mark in review',()=>{
+     if(!confirm('Save this reply for '+p.account+'?'))return
+     task(async()=>{
+      await api({action:'respond',key:p.key,rev:p.rev,id:m.id,status,reply:reply.value})
+      if(p.account===state.account){state=await api();historyList()}
+      await inbox(after)
+     })
+    })
+   }
+  }
+  if(after)button(box,'First page',()=>task(()=>inbox()))
+  if(result.after)button(box,'Next page',()=>task(()=>inbox(result.after)))
+ }
+ button(root,'Refresh inbox',()=>task(()=>inbox()))
+ return inbox()
+}
+async function accessCall(data,legal=false){
+ const r=await fetch(legal?'/api/legal':'/api/access',{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,cache:'no-store'})
+ const result=await r.json()
+ if(!r.ok)throw Error(result.error||'Access unavailable.')
+ return result
+}
+let access
+async function customerPanel(){
+ const panel=$('access')
+ panel.replaceChildren();panel.hidden=false
+ access=await accessCall()
+ if(access.mode==='preview'){panel.hidden=true;return}
+ const paid=access.mode==='paid'
+ $('badge').textContent='Argov Technologies · '+(paid?'Invited customer':'Private pilot')
+ $('priceNote').textContent=paid?'USD · One-time payment for one month or year. No automatic renewal. All plans grant the same Studio access. Contact sales separately for team limits.':'Pilot access is free for invited customers. Prices are shown for reference.'
+ $('promise').textContent=paid?'Review your order before paying through Stripe.':'No payment required'
+ add(panel,'h2',access.eligible?'Your Studio access':'Set up customer access')
+ add(panel,'p','Signed in as '+state.account+' · '+(paid?'Prepaid access':'Free pilot'))
+ $('start').onclick=$('use').onclick=()=>{if(access.eligible)wizard();else panel.scrollIntoView()}
+ const library=await accessCall(null,true)
+ for(const entry of library.entries){
+  const d=add(panel,'details')
+  add(d,'summary',entry.title+' · v'+entry.current.number)
+  const text=add(d,'p',entry.current.text);text.style.whiteSpace='pre-wrap'
+  if(!['terms','ai'].includes(entry.id))continue
+  const latest=library.history.find(x=>x.id===entry.id)
+  if(latest?.number===entry.current.number&&latest.decision==='Accept'){d.querySelector('summary').textContent+=' · Accepted';continue}
+  d.open=true
+  button(d,'Accept '+entry.title,()=>task(async()=>{
+   await accessCall({action:'choice',id:entry.id,number:entry.current.number,decision:'Accept',revision:library.revision},true)
+   await customerPanel()
+  }))
+ }
+ if(!access.accepted){add(panel,'p','Review and accept the terms and acceptable use policy to proceed. If you disagree, stop here or contact support.');return}
+ if(!access.registered){button(panel,'Register profile',wizard,'primary');return}
+ if(access.eligible){
+  if(paid)add(panel,'p',access.plan+' · Access until '+new Date(access.until).toLocaleString())
+  const link=add(panel,'a','Open Studio →','btn primary');link.href='/'
+ }else{
+  add(panel,'p','Choose a term below. Prices are final in USD. No automatic renewal. Every plan grants the same personal access. Team settings are managed separately.')
+  if(access.pending){
+   const pending=access.pending
+   add(panel,'p','Pending · '+pending.plan+' · '+pending.period+' · USD '+(pending.amount/100).toFixed(2))
+   button(panel,'Verify payment',()=>task(async()=>{
+    const r=await accessCall({action:'verify'})
+    await customerPanel()
+    add(panel,'p',r.message)
+   }),'primary')
+   add(panel,'p','After checkout, select Verify payment. If you cancelled, resume the pending order or wait for it to expire.')
+  }
+  if(access.checkout){
+   const rows=add(panel,'div','', 'grid pricing')
+   for(const plan of state.plans){
+    if(access.pending&&access.pending.plan!==plan.name)continue
+    const card=add(rows,'div','','card')
+    add(card,'h3',plan.name)
+    for(const period of ['monthly','annual']){
+     if(access.pending&&access.pending.period!==period)continue
+     const label=(period==='monthly'?'1 month':'1 year')+' · $'+(plan[period]/100).toFixed(2)
+     button(card,(access.pending?'Resume ':'')+label,()=>task(async()=>{
+      if(!confirm('Continue to Stripe for '+plan.name+' · '+label+' USD? This is a real payment.'))return
+      const r=await accessCall({action:'buy',plan:plan.name,period,stamp:access.stamp,amount:plan[period]})
+      if(r.url)location.assign(r.url);else await customerPanel()
+     }))
+    }
+   }
+  }else add(panel,'p','New checkout is unavailable. Contact support.')
+ }
+ for(const i of access.orders)add(panel,'p',i.plan+' · '+i.period+' · USD '+(i.amount/100).toFixed(2)+' · '+new Date(i.verified).toLocaleDateString()+' · '+i.id)
+}
+
+async function refresh(){
+ state=await api()
+ $('headline').textContent=state.copy.headline;$('intro').textContent=state.copy.intro
+ $('helpCopy').textContent=state.copy.help;$('contactCopy').textContent=state.copy.contact
+ $('content').hidden=false
+ showExample(example);prices();historyList()
+ await customerPanel()
+ if(state.profile?.registered)$('start').textContent='Build another agent →'
+ if(state.owner){
+  $('admin').hidden=false;$('manageLink').hidden=false
+  await manage()
+ }
+}
+/*SUPPORT*/
+if(location.pathname.startsWith('/support'))supportDesk()
+else task(async()=>{await refresh();if(location.hash)$(location.hash.slice(1))?.scrollIntoView()})
+</script></body></html>
