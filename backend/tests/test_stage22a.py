@@ -616,3 +616,24 @@ def test_m3_backup_restore(client):
     finally:
         db.memberships.insert_one(removed)
     MongoClient(os.environ["MONGO_URL"]).drop_database(iso)
+
+
+def test_m3_owner_invite_and_migration_repair(client):
+    db = DB()
+    call = call_as(client)
+    _, org = call("POST", "/api/organizations", "A", {"action": "create", "name": "Two owners"})
+    q = f"?org={org['id']}"
+    st, inv = call("POST", f"/api/organizations{q}", "A", {"action": "invite", "email": USERS["B"][1], "role": "Owner"})
+    assert st == 200 and call("POST", f"/api/organizations{q}", "B", {"action": "join", "code": inv["code"]})[0] == 200
+    from core.authz import eligible_approvers
+    assert client.portal.call(eligible_approvers, "org-" + org["id"], "user_a") == "an organization owner"
+    # migrated published asset without hash/tools is repaired from its committed snapshot at startup
+    legacy = {"nameInput": "Legacy", "goal": "g", "steps": ["s"], "permissions": {"calculate": "Allow"}}
+    st, out = _save(call, q, [legacy])
+    aid = out["ids"][0]
+    assert _save(call, q, [{**legacy, "agentId": aid, "published": {"goal": "g"}}])[0] == 200
+    db.assets.update_one({"asset_id": aid}, {"$set": {"lifecycle_status": "published", "published_hash": None, "tool_permissions": {}, "migrated_from": "agent_registry"}})
+    from core.governance import backfill_inventory
+    client.portal.call(backfill_inventory)
+    a = db.assets.find_one({"asset_id": aid})
+    assert a["published_hash"] and a["tool_permissions"] == {"calculate": "Allow"}

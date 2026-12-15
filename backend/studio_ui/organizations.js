@@ -61,7 +61,7 @@ async function organizationsPage(){
  el(invite,'h2','Invite a member')
  el(invite,'p','Share the single-use code yourself. It expires in seven days. Recipients also need access to this private Site.')
  let email=input(invite,'Member email','email'),r=el(invite,'div','','row'),role=el(r,'select')
- role.add(new Option('Viewer · catalog only','Viewer'));role.add(new Option('Editor · edit and run','Editor'))
+ role.add(new Option('Viewer · catalog only','Viewer'));role.add(new Option('Editor · edit and run','Editor'));role.add(new Option('Owner · manage and approve','Owner'))
  button(r,'Create code',async()=>{
  let result=await orgRequest(orgId,{action:'invite',email:email.value,role:role.value})
  let b=modal('Invitation created');el(b,'p','No email was sent. Copy this code now. Issuing a new one replaces it.')
