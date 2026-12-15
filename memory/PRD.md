@@ -78,3 +78,8 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - Tests: 26/26 passing.
 - Independent review iteration_6: FAIL, with remaining high findings (lease renewal/fencing, crash windows, operator identity, MFA during restore). See staging/M3D_CLOSURE_REPORT.md.
 - Next: get approval to close the iteration_6 high findings. emergent-staging on GitHub needs the workspace source (Save to GitHub) once INC-01 is cleared.
+
+## 2026-12-15 — M3D source sync + engineering assessment (no paid implementation)
+- Clean commits made in the /app/argov-studio checkout on top of emergent-staging 0dde8cf: 98c9227 (closure source) and fc4c3e2 (assessment). NOT pushed: no GitHub credential in the environment.
+- Sanitized ZIP and bundle are in frontend/public (argov-m3d-623ebbf74c8b2b1cc6caffca.*).
+- The assessment is in staging/M3D_ENGINEERING_ASSESSMENT.md: 14 high and 7 medium findings open; proposed remaining scope of 85 credits maximum, awaiting approval.
