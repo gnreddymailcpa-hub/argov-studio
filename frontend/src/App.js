@@ -48,11 +48,13 @@ function AuthPage({ children }) {
 function StudioFrame() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const [denied, setDenied] = useState("");
-  const nested = window.self !== window.top;
+  // Nested only when our own same-origin shell hosts this window (not when a preview wrapper frames the app).
+  const host = (() => { try { return window.parent !== window && window.parent.document.querySelector('[data-testid="studio-frame"]') ? window.parent : null; } catch { return null; } })();
+  const nested = Boolean(host);
   useEffect(() => {
-    // Studio navigates its own frame to "/?org=…#p15" when switching workspaces: lift it to the top window.
-    if (nested) window.top.location.replace(window.location.href);
-  }, [nested]);
+    // Studio navigates its own frame to "/?org=…#p15" when switching workspaces: lift it to the hosting shell.
+    if (host) { try { host.location.replace(window.location.href); } catch { /* blocked: stay in place */ } }
+  }, [host]);
   useEffect(() => { if (isSignedIn && !nested) api("/me", getToken).catch((e) => setDenied(e.message)); }, [isSignedIn, nested, getToken]);
   if (nested || !isLoaded) return null;
   if (!isSignedIn) return <Navigate to="/sign-in" replace />;
