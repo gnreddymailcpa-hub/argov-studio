@@ -1,5 +1,5 @@
 """Export every Studio collection to a gzip JSON archive with a manifest of counts and SHA-256 checksums.
-Usage: python scripts/backup.py [--out /app/backups]"""
+Usage: python scripts/backup.py [--out /root/argov-secure-backups] (outside the repository; never commit backups)"""
 import argparse, asyncio, gzip, hashlib, json, os, sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,5 +32,5 @@ async def main(out):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--out", default="/app/backups")
+    p.add_argument("--out", default="/root/argov-secure-backups")
     asyncio.run(main(p.parse_args().out))

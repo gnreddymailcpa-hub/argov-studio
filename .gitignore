@@ -89,3 +89,8 @@ android-sdk/
 credentials.json
 *.key
 .credentials
+
+# Database backups and restore artifacts must never be committed
+backups/
+/backups
+*.json.gz

@@ -76,8 +76,9 @@ async function organizationsPage(){
  let members=el(mount,'section');el(members,'h2','Members and invitations')
  for(let m of info.members){
  let row=el(members,'div','','row');el(row,'b',m.email);el(row,'small',m.role+(m.suspended?' · Suspended':''))
- if(m.role==='Owner')continue
- let next=m.role==='Editor'?'Viewer':'Editor'
+ let owners=info.members.filter(x=>x.role==='Owner').length
+ if(m.role==='Owner'&&(owners<2||m.self))continue
+ let next=m.role==='Owner'?'Editor':m.role==='Editor'?'Viewer':'Editor'
  button(row,'Make '+next,()=>{if(confirm('Change '+m.email+' to '+next+'?'))return update({action:'role',uid:m.uid,role:next})})
  button(row,'Remove',()=>{if(confirm('Remove access for '+m.email+'?'))return update({action:'remove',uid:m.uid})})
  }

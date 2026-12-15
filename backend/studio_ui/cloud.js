@@ -65,14 +65,15 @@ async function flush(){
  let sent=agents.slice(),r=await fetch(scopedPath('/api/workspace'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({version:cloud.version,data:snapshot()})})
  let j=await r.json()
  if(r.ok&&Array.isArray(j.ids))j.ids.forEach((id,i)=>{let x=sent[i];if(x&&agents.includes(x))x.agentId=id})
- let blocked=r.ok&&Array.isArray(j.notices)?j.notices:[]
+ let blocked=r.ok&&Array.isArray(j.notices)?j.notices:[],x0=id=>agents.find(y=>y.agentId===id)?.nameInput
  for(let n of blocked){let x=agents.find(y=>y.agentId===n.agentId);if(x){if(n.published)x.published=n.published;else delete x.published}}
  if(blocked.length){persist('studio1',agents);if(typeof render==='function')render()}
  if(r.ok&&!j.version)throw Error('Missing cloud save confirmation.')
  if(!r.ok){cloud.conflict=r.status===409;throw Error(j.error)}
  cloud.version=j.version;cloud.saving=false
  if(cloud.pending)return flush()
- syncText(blocked.length?blocked.map(n=>(n.name||'Agent')+': '+n.error).join(' '):'Cloud saved · '+cloud.account)
+ if(blocked.length)cloud.notice=blocked.map(n=>(n.name||x0(n.agentId)||'Agent')+': '+n.error).join(' ')
+ syncText(cloud.notice?cloud.notice+' · Cloud saved':'Cloud saved · '+cloud.account)
  }catch(e){
  cloud.saving=false;cloud.pending=true
  syncText('Unsaved · '+e.message+' ')
