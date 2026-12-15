@@ -69,7 +69,7 @@ def is_json(request: Request):
 @router.get("/studio", response_class=HTMLResponse)
 async def studio(ident: Identity = Depends(current_identity)):
     csp = (f"default-src 'self'; img-src 'self' data:; script-src 'sha256-{SCRIPT_HASH}'; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; "
-           "object-src 'none'; base-uri 'none'; frame-ancestors 'self'; worker-src 'none'; form-action 'self'")
+           f"object-src 'none'; base-uri 'none'; frame-ancestors {os.environ['STUDIO_FRAME_ANCESTORS']}; worker-src 'none'; form-action 'self'")
     return HTMLResponse(HTML, headers={"Content-Security-Policy": csp, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"})
 
 
