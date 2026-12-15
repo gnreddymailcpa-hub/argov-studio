@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
-from core.db import Audit, MfaStore, db  # noqa: E402
+from core.db import AdminSessions, Audit, MfaStore, db  # noqa: E402
 
 
 async def main(email, operator, reason):
@@ -15,6 +15,7 @@ async def main(email, operator, reason):
     if not user:
         raise SystemExit("No Super Admin with that email.")
     await MfaStore.delete(user["user_id"])
+    await AdminSessions.revoke_user(user["user_id"], "mfa reset by operator")
     await Audit.log("platform", f"operator:{operator}", "mfa_reset", f"{email} · {reason}")
     print("MFA reset recorded. The admin must enroll a new authenticator before admin access returns.")
 

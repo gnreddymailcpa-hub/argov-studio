@@ -15,7 +15,7 @@ from cryptography.fernet import Fernet
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from core.db import Audit, MfaStore, RateLimits
+from core.db import AdminSessions, Audit, MfaStore, RateLimits
 from core.identity import Identity, current_identity, same_origin
 
 router = APIRouter(prefix="/api/admin-security")
@@ -30,19 +30,23 @@ def _hash(code: str) -> str:
     return hashlib.sha256(code.strip().upper().replace("-", "").encode()).hexdigest()
 
 
-def _issue(resp: Response, ident: Identity):
-    token = jwt.encode({"sub": ident.user_id, "sid": ident.session_id, "exp": int(time.time()) + TTL, "mfa": True}, os.environ["MFA_SESSION_SECRET"], algorithm="HS256")
+async def _issue(resp: Response, ident: Identity):
+    """Elevation is a server-side session record; the cookie only carries its id, so revocation is immediate."""
+    jti = await AdminSessions.open(ident.user_id, ident.session_id, TTL)
+    token = jwt.encode({"sub": ident.user_id, "sid": ident.session_id, "jti": jti, "exp": int(time.time()) + TTL, "mfa": True}, os.environ["MFA_SESSION_SECRET"], algorithm="HS256")
     resp.set_cookie(COOKIE, token, max_age=TTL, httponly=True, secure=True, samesite="strict", path="/")
 
 
-def mfa_elevated(request: Request, ident: Identity) -> bool:
+async def mfa_elevated(request: Request, ident: Identity) -> bool:
     if ident.platform_role != "super_admin":
         return False
     try:
         c = jwt.decode(request.cookies.get(COOKIE, ""), os.environ["MFA_SESSION_SECRET"], algorithms=["HS256"])
     except jwt.PyJWTError:
         return False
-    return c.get("sub") == ident.user_id and c.get("sid") == ident.session_id and c.get("mfa") is True
+    if not (c.get("sub") == ident.user_id and c.get("sid") == ident.session_id and c.get("mfa") is True):
+        return False
+    return await AdminSessions.active(c.get("jti", ""), ident.user_id, ident.session_id)
 
 
 def _require_admin(ident: Identity):
@@ -63,7 +67,7 @@ class Code(BaseModel):
 async def status(request: Request, ident: Identity = Depends(current_identity)):
     rec = await MfaStore.get(ident.user_id) if ident.platform_role == "super_admin" else None
     return {"email": ident.email, "super_admin": ident.platform_role == "super_admin", "enrolled": bool(rec and rec.get("enrolled")),
-            "elevated": mfa_elevated(request, ident), "recovery_remaining": len(rec.get("recovery_hashes", [])) if rec else 0}
+            "elevated": (await mfa_elevated(request, ident)), "recovery_remaining": len(rec.get("recovery_hashes", [])) if rec else 0}
 
 
 @router.post("/enroll")
@@ -91,7 +95,11 @@ async def _verify(ident: Identity, code: str, allow_recovery: bool) -> bool:
     if not rec:
         raise HTTPException(status_code=400, detail="Start authenticator enrollment first.")
     secret = _fernet.decrypt(rec["secret_enc"].encode()).decode()
-    ok = pyotp.TOTP(secret).verify(code.strip().replace(" ", ""), valid_window=1)
+    totp, entered, now = pyotp.TOTP(secret), code.strip().replace(" ", ""), time.time()
+    step = next((totp.timecode(now + o * 30) for o in (-1, 0, 1) if totp.at(now + o * 30) == entered), None) if entered.isdigit() else None
+    ok = step is not None and step > rec.get("last_step", -1)  # each TOTP code works once (replay protection)
+    if ok:
+        await MfaStore.put(ident.user_id, {"last_step": step})
     if not ok and allow_recovery and _hash(code) in rec.get("recovery_hashes", []):
         await MfaStore.put(ident.user_id, {"recovery_hashes": [h for h in rec["recovery_hashes"] if h != _hash(code)]})
         await Audit.log("platform", ident.email, "mfa_recovery_code_used")
@@ -116,7 +124,7 @@ async def confirm(body: Code, request: Request, response: Response, ident: Ident
     codes = ["-".join([secrets.token_hex(2).upper(), secrets.token_hex(2).upper()]) for _ in range(10)]
     await MfaStore.put(ident.user_id, {"enrolled": True, "recovery_hashes": [_hash(c) for c in codes]})
     await Audit.log("platform", ident.email, "mfa_enrolled")
-    _issue(response, ident)
+    await _issue(response, ident)
     return {"recovery_codes": codes}
 
 
@@ -130,7 +138,7 @@ async def verify(body: Code, request: Request, response: Response, ident: Identi
     if not await _verify(ident, body.code, True):
         raise HTTPException(status_code=400, detail="Code not accepted.")
     await Audit.log("platform", ident.email, "mfa_verified")
-    _issue(response, ident)
+    await _issue(response, ident)
     return {"elevated": True}
 
 
@@ -138,6 +146,7 @@ async def verify(body: Code, request: Request, response: Response, ident: Identi
 async def end(request: Request, response: Response, ident: Identity = Depends(current_identity)):
     _check_origin(request)
     response.delete_cookie(COOKIE, path="/")
+    await AdminSessions.revoke_user(ident.user_id, "ended by user")
     if ident.platform_role == "super_admin":
         await Audit.log("platform", ident.email, "admin_session_ended")
     return {"ok": True}
@@ -145,6 +154,6 @@ async def end(request: Request, response: Response, ident: Identity = Depends(cu
 
 @router.get("/audit")
 async def audit(request: Request, ident: Identity = Depends(current_identity)):
-    if not mfa_elevated(request, ident):
+    if not (await mfa_elevated(request, ident)):
         raise HTTPException(status_code=403, detail="Super Admin MFA required.")
     return {"events": await Audit.recent("platform")}

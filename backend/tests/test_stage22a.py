@@ -221,3 +221,44 @@ def test_super_admin_mfa_flow(client):
     actions = [e["action"] for e in MongoClient(os.environ["MONGO_URL"])["argov_pytest_22a"].audit_log.find({"scope": "platform"})]
     for a in ["super_admin_granted", "mfa_enrolled", "mfa_recovery_code_used", "mfa_failed", "mfa_locked"]:
         assert a in actions
+
+
+def test_admin_session_revocation_and_role_withdrawal(client):
+    """Milestone 1 regression: server-side revocation of MFA elevation, and role withdrawal when SUPER_ADMIN_EMAIL changes."""
+    call = call_as(client)
+    mc = MongoClient(os.environ["MONGO_URL"])["argov_pytest_22a"]
+    mc.rate_limits.delete_many({})
+    secret = __import__("cryptography.fernet", fromlist=["Fernet"]).Fernet(os.environ["MFA_ENCRYPTION_KEY"].encode()).decrypt(mc.admin_mfa.find_one({"user_id": "user_admin"})["secret_enc"].encode()).decode()
+    client.cookies.clear()
+    mc.admin_mfa.update_one({"user_id": "user_admin"}, {"$unset": {"last_step": ""}})
+    code = pyotp.TOTP(secret).now()
+    assert call("POST", "/api/admin-security/verify", "ADMIN", {"code": code})[0] == 200
+    assert call("POST", "/api/admin-security/verify", "ADMIN", {"code": code})[0] == 400  # TOTP replay rejected
+    stolen = client.cookies.get("argov_admin_mfa")
+    assert call("GET", "/api/workspace", "ADMIN", None)[1]["admin"] is True
+    # 1) ending the session revokes it server-side: replaying the old cookie no longer elevates
+    call("POST", "/api/admin-security/end", "ADMIN", {})
+    client.cookies.set("argov_admin_mfa", stolen, domain="testserver.local")
+    client.cookies.clear()
+    r = client.get("/api/workspace", headers={"x-test-user": "user_admin", "cookie": f"argov_admin_mfa={stolen}"})
+    assert r.json()["admin"] is False
+    assert mc.admin_sessions.count_documents({"user_id": "user_admin", "revoked": False}) == 0
+    # 2) re-verify to hold an active elevated session before the role is withdrawn
+    mc.rate_limits.delete_many({})
+    mc.admin_mfa.update_one({"user_id": "user_admin"}, {"$set": {"recovery_hashes": [__import__("hashlib").sha256(b"TESTCODE").hexdigest()]}})
+    assert call("POST", "/api/admin-security/verify", "ADMIN", {"code": "TESTCODE"})[0] == 200
+    assert mc.admin_sessions.count_documents({"user_id": "user_admin", "revoked": False}) == 1
+    # 3) removing the email from SUPER_ADMIN_EMAIL withdraws the role and ends elevated sessions at the next request
+    os.environ["SUPER_ADMIN_EMAIL"] = "someone-else@staging.argov.test"
+    try:
+        st, status = call("GET", "/api/admin-security/status", "ADMIN", None)
+        assert st == 403  # no longer an authorized staging user at all
+        assert mc.users.find_one({"user_id": "user_admin"})["platform_role"] == "user"
+        assert mc.admin_sessions.count_documents({"user_id": "user_admin", "revoked": False}) == 0
+        assert call("GET", "/api/admin-security/audit", "ADMIN", None)[0] == 403
+        assert "super_admin_revoked" in [e["action"] for e in mc.audit_log.find({"scope": "platform"})]
+    finally:
+        os.environ["SUPER_ADMIN_EMAIL"] = "superadmin@staging.argov.test"
+    # restored email re-grants the role, but admin powers still need a fresh MFA verification
+    st, status = call("GET", "/api/admin-security/status", "ADMIN", None)
+    assert status["super_admin"] is True and status["elevated"] is False

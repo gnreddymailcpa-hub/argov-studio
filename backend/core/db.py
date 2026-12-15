@@ -56,6 +56,8 @@ COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
                   [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("scope", ASCENDING), ("time", DESCENDING)], name="scope_time")]),
     "admin_mfa": (_schema(["user_id", "secret_enc", "enrolled"], {"user_id": S, "secret_enc": S, "enrolled": B, "recovery_hashes": A}),
                   [IndexModel([("user_id", ASCENDING)], unique=True, name="user_id")]),
+    "admin_sessions": (_schema(["jti", "user_id", "clerk_sid", "revoked", "expires_at"], {"jti": S, "user_id": S, "clerk_sid": S, "revoked": B}),
+                       [IndexModel([("jti", ASCENDING)], unique=True, name="jti"), IndexModel([("user_id", ASCENDING)], name="user"), IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl")]),
     "rate_limits": (_schema(["key", "count", "expires_at"], {"key": S, "count": I}),
                     [IndexModel([("key", ASCENDING)], unique=True, name="key"), IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl")]),
     # ---- governance foundations (Stage 22A) ----
@@ -292,6 +294,28 @@ class MfaStore:
     @staticmethod
     async def delete(user_id):
         await db.admin_mfa.delete_one({"user_id": user_id})
+
+
+class AdminSessions:
+    @staticmethod
+    async def open(user_id, clerk_sid, ttl):
+        from datetime import timedelta
+        jti = new_id()
+        await db.admin_sessions.insert_one({"jti": jti, "user_id": user_id, "clerk_sid": clerk_sid or "", "revoked": False, "created_at": now_iso(),
+                                            "expires_at": datetime.now(timezone.utc) + timedelta(seconds=ttl)})
+        return jti
+
+    @staticmethod
+    async def active(jti, user_id, clerk_sid):
+        doc = await db.admin_sessions.find_one({"jti": jti, "user_id": user_id, "clerk_sid": clerk_sid or "", "revoked": False})
+        if not doc:
+            return False
+        exp = doc["expires_at"] if doc["expires_at"].tzinfo else doc["expires_at"].replace(tzinfo=timezone.utc)
+        return exp > datetime.now(timezone.utc)
+
+    @staticmethod
+    async def revoke_user(user_id, reason):
+        await db.admin_sessions.update_many({"user_id": user_id, "revoked": False}, {"$set": {"revoked": True, "revoked_reason": reason, "revoked_at": now_iso()}})
 
 
 class RateLimits:
