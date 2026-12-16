@@ -1756,3 +1756,70 @@ def test_stage26_server_routing(client,monkeypatch):
     assert original([node],"Not priority")["output"]=="Normal"
     for op,value in [("equals","Priority"),("ends","Low priority"),("contains","x PRIORITY y")]:
         assert "Owner review" in original([dict(node,op=op)],value)["trace"]
+
+
+def test_stage27_library(client, monkeypatch):
+    import httpx
+    from cryptography.fernet import Fernet
+    from urllib.parse import parse_qs, urlsplit
+    call = call_as(client)
+    DB().rate_limits.delete_many({})
+    oid, q = _setup_org(call, "Reusable tools", editor="B")
+    _, saved = _save(call,q,[dict(nameInput="Stage27",goal="Check",steps=["Check"])])
+    aid = saved["ids"][0]
+    path = "/api/connections"+q
+    tools = "/api/connectors"+q+"&agentId="+aid
+    profiles = [dict(scope="org-"+oid,id="lib_"+p,provider=p,label=p,url="https://test.invalid/view",operation="stock")
+                for p in ("hubspot","microsoft","google","postgrest","mcp")]
+    monkeypatch.setenv("ARGOV_CONNECTIONS", json.dumps(profiles))
+    for p in profiles:
+        monkeypatch.setenv("ARGOV_KEY_"+p["id"].upper(),"synthetic-key")
+    assert call("GET",path,"B",None)[0]==403
+    assert not call("GET","/api/connections","A",None)[1]["connections"]
+    def rows():
+        return call("GET",path,"A",None)[1]["connections"]
+    def update(i,action):
+        row=rows()[i]
+        return call("POST",path,"A",dict(id=row["id"],rev=row["rev"],action=action,agentId=aid))
+    assert "synthetic-key" not in str(rows())
+    assert update(0,"grant")[0]==200
+    assert update(1,"grant")[0]==400
+    assert call("POST",path,"A",dict(id="lib_hubspot",rev="",action="disconnect"))[0]==409
+    tool=call("GET",tools,"B",None)[1]["tools"][0]
+    agent=call("GET","/api/workspace"+q,"A",None)[1]["data"]["agents"][0]
+    agent["connections"]=[dict(tool,enabled=True)]
+    assert _save(call,q,[agent])[0]==200
+    def handle(req):
+        if req.url.path.endswith("/token"):
+            assert b"code_verifier" in req.content
+            return httpx.Response(200,json={"access_token":"secret-oauth"})
+        assert req.headers["authorization"] in ("Bearer synthetic-key","Bearer secret-oauth")
+        if req.method=="POST":
+            msg=json.loads(req.content)
+            if msg["method"]=="notifications/initialized":
+                return httpx.Response(202)
+            assert msg["method"] in ("initialize","tools/list")
+            return httpx.Response(200,json=dict(jsonrpc="2.0",id=msg["id"],result=dict(protocolVersion="2025-06-18",tools=[{"name":"stock"}])))
+        return httpx.Response(200,json=[] if req.url.host=="test.invalid" else dict(results=[{"id":"contact"}],value=[],files=[]))
+    real=httpx.AsyncClient
+    monkeypatch.setattr(httpx,"AsyncClient",lambda **kw:real(transport=httpx.MockTransport(handle),**kw))
+    data=dict(id=tool["id"],args={},confirmed=True,reviewed=tool)
+    assert "contact" in str(call("POST",tools,"B",data))
+    assert update(0,"revoke")[0]==200
+    assert call("POST",tools,"B",data)[0]==403
+    monkeypatch.setenv("ARGOV_OAUTH_ENCRYPTION_KEY",Fernet.generate_key().decode())
+    monkeypatch.setenv("ARGOV_OAUTH_REDIRECT_URI","https://test.invalid/api/connections/callback")
+    for i in (1,2):
+        prefix="ARGOV_"+profiles[i]["provider"].upper()
+        monkeypatch.setenv(prefix+"_CLIENT_ID","id")
+        monkeypatch.setenv(prefix+"_CLIENT_SECRET","secret")
+        params=parse_qs(urlsplit(update(i,"authorize")[1]["url"]).query)
+        assert params["code_challenge_method"]==["S256"]
+        cb="/api/connections/callback?code=ok&state="+params["state"][0]
+        assert call("GET",cb,"B",None)[0]==400
+        assert call("GET",cb,"A",None)[0]==200
+        assert call("GET",cb,"A",None)[0]==400
+    for i in range(5):
+        assert update(i,"check")[1]["status"]=="Healthy"
+    assert "secret-oauth" not in str(rows())+str(list(DB().connection_vault.find()))
+    assert update(1,"disconnect")[0]==200 and not rows()[1]["connected"]

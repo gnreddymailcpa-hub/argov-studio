@@ -557,6 +557,93 @@ async def tool_authorize(request: Request, ident: Identity = Depends(limited)):
     return j({"ok": True})
 
 
+@router.get("/connections/callback")
+async def connection_callback(request: Request, ident: Identity = Depends(limited)):
+    import time
+    from core import connections as lib
+    params = request.query_params
+    state_hash = hashlib.sha256(params.get("state","").encode()).hexdigest()
+    d = await db.connection_vault.find_one_and_update(
+        {"pending.digest":state_hash, "pending.uid":ident.user_id, "pending.until":{"$gt":time.time()}},
+        {"$unset":{"pending":""}})
+    headers = {"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}
+    if d:
+        scope = d["scope"]
+        owner = scope == "person-"+ident.user_id
+        if scope.startswith("org-"):
+            _, member, err = await load_org(scope[4:], ident)
+            owner = not err and member and member["role"]=="Owner"
+        if owner:
+            try:
+                await lib.finish(d, params.get("code"))
+            except lib.ERRORS:
+                await Audit.log(scope, ident.email, "connection_failed", d["key"])
+            else:
+                await Audit.log(scope, ident.email, "connection_authorized", d["key"])
+                return HTMLResponse("Connected. Return to Studio and refresh Integrations to grant agent access.", headers=headers)
+    return HTMLResponse("Authorization expired or refused. Restart from Studio.", status_code=400, headers=headers)
+
+
+@router.api_route("/connections", methods=["GET", "POST"])
+async def connections_api(request: Request, ident: Identity = Depends(limited)):
+    from core import connections as lib
+    info, err = await run_scope(request, ident)
+    if err:
+        return err
+    _, member, scope, _, _ = info
+    if member["role"] != "Owner":
+        return j({"error":"Owner access required."}, 403)
+    if request.method == "GET":
+        return j({"connections":list((await lib.listing(scope)).values())})
+    if not same_origin(request) or not is_json(request):
+        return j({"error":"Invalid request."}, 403)
+    body, err = await body_json(request, 4096)
+    if err:
+        return err
+    if not isinstance(body, dict) or not isinstance(body.get("id"), str):
+        return j({"error":"Choose a connection."}, 400)
+    key, action = body["id"], body.get("action")
+    profile = lib.profiles(scope).get(key)
+    if not profile:
+        return j({"error":"Connection unavailable."}, 404)
+    provider, row, digest = profile
+    d = await lib.state(scope, key, digest)
+    if body.get("rev") != d["rev"]:
+        return j({"error":"Connection changed. Refresh and try again."}, 409)
+    result = {}
+    aid = body.get("agentId")
+    try:
+        if action == "authorize" and provider in lib.OAUTH:
+            result["url"] = await lib.start(provider, d, ident.user_id)
+        elif action == "disconnect":
+            await lib.save(d, token=None, agents=[], binding=new_id(), pending=None, check=None)
+        elif action in ("grant","revoke") and isinstance(aid,str):
+            agents = set(d["agents"])
+            if action == "grant":
+                if not lib.ready(provider,d) or not await assets.get(aid,scope):
+                    return j({"error":"Connect the provider and save your agent first."}, 400)
+                agents.add(aid)
+            else:
+                agents.discard(aid)
+            await lib.save(d, agents=sorted(agents), binding=d.get("binding") or new_id())
+        elif action == "check":
+            try:
+                await lib.run(scope,row,{},rev=d["rev"])
+                status = "Healthy"
+            except lib.ERRORS:
+                status = "Check failed"
+            await lib.save(d, agents=d["agents"], check={"status":status,"time":now_iso()})
+            result["status"] = status
+        else:
+            return j({"error":"Unsupported operation."}, 400)
+    except lib.ERRORS:
+        await Audit.log(scope,ident.email,"connection_failed",key)
+        return j({"error":"Check provider settings or refresh and retry."}, 409)
+    await Audit.log(scope,ident.email,"connection_"+action,key+" "+result.get("status",""),
+                    aid if action in ("grant","revoke") else None)
+    return j(result)
+
+
 @router.api_route("/connectors", methods=["GET", "POST"])
 async def connectors_api(request: Request, ident: Identity = Depends(limited)):
     from core import connectors
@@ -568,7 +655,9 @@ async def connectors_api(request: Request, ident: Identity = Depends(limited)):
     aid = request.query_params.get("agentId")
     if not aid or not await assets.get(aid, scope):
         return j({"error": "Save this agent before connecting tools."}, 404)
+    from core import connections as lib
     catalog = connectors.catalog(scope, aid)
+    catalog.update(await lib.listing(scope, aid))
     if request.method == "GET":
         return j({"tools": list(catalog.values())})
     if not same_origin(request) or not is_json(request):
@@ -599,8 +688,11 @@ async def connectors_api(request: Request, ident: Identity = Depends(limited)):
         return j({"error": decision.reasons[-1], "decision": decision.as_dict()}, 403)
     await gov.audit(eid, ctx, agent, "tool", decision, "released")
     try:
-        output = await connectors.invoke(row, body["args"])
-    except (httpx.HTTPError, ValueError, TypeError, TimeoutError, RecursionError):
+        if "revision" in row:
+            output = await lib.run(scope, row, body["args"], aid)
+        else:
+            output = await connectors.invoke(row, body["args"])
+    except lib.ERRORS:
         await gov.audit(eid, ctx, agent, "tool", decision, "failed")
         return j({"error": "No confirmed result. Check the provider before retrying."}, 502)
     await gov.audit(eid, ctx, agent, "tool", decision, "completed")

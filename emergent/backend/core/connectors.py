@@ -21,7 +21,7 @@ def catalog(scope, aid):
             continue
         if not all(isinstance(row.get(k), str) for k in ("id", "kind", "url", "label")):
             continue
-        if not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", row["id"]) or row["kind"] not in ("GET", "POST", "MCP"):
+        if row["id"].startswith("lib_") or not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", row["id"]) or row["kind"] not in ("GET", "POST", "MCP"):
             continue
         if row["kind"] == "MCP" and not re.fullmatch(r"[\w.-]{1,100}", str(row.get("operation") or "")):
             continue
@@ -35,9 +35,9 @@ def catalog(scope, aid):
     return result
 
 
-async def exchange(client, row, args):
+async def exchange(client, row, args, *, credential=None, probe=False):
     headers = {"Accept": "application/json"}
-    token = os.getenv("ARGOV_TOKEN_" + row["id"].upper())
+    token = credential if credential is not None else os.getenv("ARGOV_TOKEN_" + row["id"].upper())
     if token:
         headers["Authorization"] = "Bearer " + token
 
@@ -74,6 +74,11 @@ async def exchange(client, row, args):
         raise ValueError("Unsupported protocol")
     headers["MCP-Protocol-Version"] = init["protocolVersion"]
     await send("POST", {"jsonrpc": "2.0", "method": "notifications/initialized"}, notify=True)
+    if probe:
+        listing = await send("POST", {"jsonrpc":"2.0", "id":2, "method":"tools/list", "params":{}})
+        if not any(isinstance(t, dict) and t.get("name") == row["operation"] for t in listing.get("tools", [])):
+            raise ValueError("Configured operation unavailable")
+        return "available"
     result = await send("POST", {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
                                 "params": {"name": row["operation"], "arguments": args}})
     if result.get("isError"):
