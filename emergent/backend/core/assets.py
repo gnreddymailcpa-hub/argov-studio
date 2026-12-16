@@ -11,7 +11,7 @@ UUID = re.compile(r"^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$")
 
 ASSET_TYPES = {"agent", "team", "skill", "tool", "workflow", "prompt", "template", "knowledge", "connector", "mcp",
                "model_config", "guardrail", "policy", "approval_workflow", "evaluation", "solution"}
-ENABLED_TYPES = {"agent", "skill", "template"}
+ENABLED_TYPES = {"agent", "skill", "template", "knowledge"}
 LOCAL_TOOLS = {"calculate", "statistics", "count_words", "format_json", "search_notes"}  # in-browser, no external effect
 DEFAULT_MODEL = "openai:gpt-4.1-mini"
 

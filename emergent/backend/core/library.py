@@ -23,6 +23,8 @@ def clean(text, limit):
 
 def content(kind, data):
     require(isinstance(data, dict), "Provide asset content.")
+    if kind == "knowledge":
+        return {"name": clean(data["name"],100), "passages": data["passages"]}
     out = {"name": clean(data.get("name"), 100), "body": clean(data.get("body"), 16000)}
     if kind == "template":
         steps = data.get("steps")
@@ -83,7 +85,7 @@ async def listing(tenant, ident):
     return {"items": list(rows.values()), "role": tenant.role, "personal": tenant.personal}
 
 
-async def change(tenant, ident, data):
+async def change(tenant, ident, data, kinds=KINDS):
     scope, uid, owner = tenant.tenant_id, ident.user_id, tenant.role == "Owner"
     require(tenant.role in ("Owner", "Editor"), "Read-only access.", 403)
     require(isinstance(data, dict), "Invalid library request.")
@@ -92,7 +94,7 @@ async def change(tenant, ident, data):
     source = None
     if action != "create":
         require(isinstance(aid, str), "Choose an asset.")
-        query = {"workspace_id": scope, "asset_type": {"$in": list(KINDS)}, "asset_id": aid}
+        query = {"workspace_id": scope, "asset_type": {"$in": list(kinds)}, "asset_id": aid}
         row = await db.assets.find_one(query)
         require(row and visible(row, uid, owner), "Asset unavailable.", 404)
         require(type(data.get("revision")) is int and data["revision"] == row["revision"], "Asset changed. Refresh the library.", 409)
@@ -113,7 +115,7 @@ async def change(tenant, ident, data):
             edits = {"updated_at": now, "updated_by": ident.email}
             update = {"$set": edits, "$inc": {"revision": 1}}
             if action in ("edit", "rollback"):
-                require(row["version"] < 50, "History full. Duplicate this asset to continue.", 409)
+                require(row["version"] < (10 if kind == "knowledge" else 50), "History full. Duplicate this asset to continue.", 409)
                 next_content = content(kind, data.get("content")) if action == "edit" else snapshot
                 edits.update(name=next_content["name"], review=None)
                 update["$inc"]["version"] = 1
@@ -147,7 +149,7 @@ async def change(tenant, ident, data):
             return {"id": aid}
     else:
         kind = data.get("kind")
-        require(kind in KINDS, "Choose a skill or template.")
+        require(kind in kinds, "Choose a skill or template.")
     if action == "duplicate":
         item = {**snapshot, "name": (snapshot["name"][:93] + " (copy)")}
     else:

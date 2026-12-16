@@ -60,7 +60,7 @@ page.replaceChildren();page.hidden=!!match;document.querySelector('main').hidden
 if(match){idx=+match[2];if(!agents[idx]||match[1]==='run'&&!agents[idx].published)return go('p1');route();configure();if(ownerPublicationOnly())$('publish').hidden=true;$('saved').querySelector('button')?.addEventListener('click',()=>go('edit-'+idx));return}
 el(page,'h1',pages[p]);if(p===0&&cloud.org?.brand)enterpriseLink(page,cloud.org.brand);else if(p===0)el(page,'a','Explore Argov Studio').href='/welcome';if(p<2)return library(!p)
 if(p===2||p===3){el(page,'p','Choose a starting point. Each selection creates an editable draft.');let cards=el(page,'div','','cards');for(let t of (p===2?[templates.at(-1),...templates.slice(0,-1)]:templates.slice(0,-1))){let c=el(cards,'section');el(c,'h2',t[0]);el(c,'p',t[1]||'Describe your own agent from scratch.');action(c,t[1]?'Use template':'Start blank',()=>start(t),true)}return}
-if(p===20)return privacyPage();if(p===19)return marketplacePage();if(p===18)return billingPage();if(p===17)return costsPage();if(p===16)return adminPage();if(p===15)return organizationsPage();if(p===14)return teamPage();if(p===13)return flowPage();if(p>=11)return accountPage(p);if(p>=8)return extensions(p);toolsPage(p)
+if(p===5)knowledgePage();if(p===20)return privacyPage();if(p===19)return marketplacePage();if(p===18)return billingPage();if(p===17)return costsPage();if(p===16)return adminPage();if(p===15)return organizationsPage();if(p===14)return teamPage();if(p===13)return flowPage();if(p>=11)return accountPage(p);if(p>=8)return extensions(p);toolsPage(p)
 }
 $('list').onchange=()=>go('edit-'+$('list').value)
 $('create').onclick=()=>go('p2')

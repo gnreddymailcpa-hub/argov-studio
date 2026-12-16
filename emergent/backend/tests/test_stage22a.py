@@ -1570,3 +1570,43 @@ def test_workspace_models(client, monkeypatch):
     assert call("POST",path,"A",dict(id="default",revision=2,region="unspecified"))[0]==409
     monkeypatch.setenv("ARGOV_ROUTE_ALLOWLIST","{}")
     assert call("POST",path,"A",dict(id="default",revision=2,region="unspecified"))[0]==200
+
+
+def test_knowledge_approval_retrieval(client, fake_llm):
+    db = DB()
+    db.rate_limits.delete_many({})
+    db.platform_settings.update_one({"key":"ai_budget"},{"$set":{"value.reserved":0}},upsert=True)
+    call = call_as(client)
+    oid,q = _setup_org(call,"Knowledge",editor="B")
+    _join(call,q,"V","Viewer")
+    path = "/api/knowledge"+q
+    def post(who,action,**params):
+        return call("POST",path,who,dict(action=action,**params))
+    upload = dict(name="limits.csv",file=base64.b64encode(b"Topic,Window\nRefund,30 days\nDelivery,3 days\nPay,1 week\nVacation,10 days").decode())
+    assert post("V","create",**upload)[0]==403
+    assert post("B","create",name="broken.pdf",file="bad")[0]==400
+    st,out = post("B","create",**upload)
+    assert st==200,out
+    aid = out["id"]
+    ref = dict(id=aid,version=1)
+    assert post("A","read",**ref)[0]==404
+    assert post("B","submit",revision=1,**ref)[0]==200
+    assert post("B","approve",revision=2,**ref)[0]==403
+    assert post("A","approve",revision=2,**ref)[0]==200
+    result = post("V","search",query="reimbursement",**ref)[1]["results"]
+    assert result[0]["location"]=="CSV row 2"
+    assert call("POST","/api/knowledge","A",dict(action="read",**ref))[0]==404
+    agent = dict(nameInput="Service",goal="Answer questions",steps=["Answer"],knowledgeRefs=[ref])
+    agent["agentId"] = _save(call,q,[agent])[1]["ids"][0]
+    agent["published"] = dict(agent)
+    assert _save(call,q,[agent])[0]==200
+    assert post("B","edit",id=aid,revision=3,name="rules.txt",file=base64.b64encode(b"Refund in 99 days").decode())[0]==200
+    assert post("A","read",id=aid,version=2)[0]==404
+    run = dict(agentId=agent["agentId"],kind="Chat",input="reimbursement",mode="published")
+    st,out = call("POST","/api/run"+q,"B",run)
+    assert st==200,out
+    assert out["citations"][0]["version"]==1 and "CSV row 2" in out["text"]
+    assert "30 days" in str(SEEN[-1]["ref"]) and "99 days" not in str(SEEN[-1])
+    assert post("A","deprecate",revision=4,**ref)[0]==200
+    assert call("POST","/api/run"+q,"B",run)[0]==409
+    assert len(SEEN)==1
