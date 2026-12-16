@@ -30,7 +30,7 @@ function execute(x,k,v,pre){
  }
 }
 function toolCards(parent,x){
- el(parent,'p','Permissions apply to the selected draft. Publish again to update its runnable copy. Manual and workflow tests run on the server. In AI chat, results return to OpenAI.')
+ el(parent,'p','Permissions apply to the selected draft. Publish again to update its runnable copy. Manual and workflow tests run on the server. In AI chat, results return to the configured AI provider.')
  if(!x)return
  let cards=el(parent,'div','','cards')
  for(let [k,[label,desc]] of Object.entries(kit)){

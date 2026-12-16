@@ -62,25 +62,25 @@ async def mutate(scope, name, update):
     raise RuntimeError("Concurrent usage updates")
 
 
-async def estimate_usd(body):
-    rates = await Settings.get("pricing", PRICE_DEFAULTS)
+async def estimate_usd(body, rates=None):
+    rates = rates or await Settings.get("pricing", PRICE_DEFAULTS)
     import json as _j
     size = len(_j.dumps({"input": body.get("input"), "instructions": body.get("instructions"), "tools": body.get("tools")}).encode())
     return price_of(rates, size + 2048, 0, 1800) / 1e9
 
 
-async def reserve(scope, name, body, per_minute, staging_cap):
+async def reserve(scope, name, body, per_minute, staging_cap, rates=None, model="openai:gpt-4.1-mini"):
     from core import safe
     try:
         async with safe.lease("platform:budget"):
             await _refresh_budget()
-            return await _reserve(scope, name, body, per_minute, staging_cap)
+            return await _reserve(scope, name, body, per_minute, staging_cap, rates, model)
     except safe.Busy:
         return {"error": "Usage reconciliation busy. Retry later.", "status": 503}
 
 
-async def _reserve(scope, name, body, per_minute, staging_cap):
-    rates = await Settings.get("pricing", PRICE_DEFAULTS)
+async def _reserve(scope, name, body, per_minute, staging_cap, rates=None, model="openai:gpt-4.1-mini"):
+    rates = rates or await Settings.get("pricing", PRICE_DEFAULTS)
     import json as _j
     size = len(_j.dumps({"input": body.get("input"), "instructions": body.get("instructions"), "tools": body.get("tools")}).encode())
     ceiling = min(1047576, size + 2048 + (len(body["input"]) * 128 if isinstance(body.get("input"), list) else 0) + len(body.get("tools") or []) * 512)
@@ -90,12 +90,12 @@ async def _reserve(scope, name, body, per_minute, staging_cap):
     hid = new_id()
     agent = body.get("agent") if isinstance(body.get("agent"), str) else "Agent"
     kind = body.get("kind") if body.get("kind") in ["Workflow", "Team", "Chat", "Builder"] else "Chat"
-    hold = {"requires_dispatch": True, "time": int(time.time() * 1000), "month": month(), "tokens": ceiling + 1800, "cost": cost, "charge": round(cost * (1 + rates["markup"] / 100)),
-            "byok": False, "rates": rates, "agent": agent[:100], "kind": kind}
+    hold = {"requires_dispatch": True, "time": int(time.time() * 1000), "month": month(), "tokens": ceiling + 1800, "cost": cost, "charge": 0 if rates.get("byok") else round(cost * (1 + rates["markup"] / 100)),
+            "byok": rates.get("byok", False), "model": model, "rates": rates, "agent": agent[:100], "kind": kind}
 
     def upd(l):
         p, t = l["policy"], totals(l, hold["month"])
-        if p["keys"] in ("paused", "customer"):
+        if p["keys"] in ("paused", "managed" if hold["byok"] else "customer"):
             return {"error": "This API key type is disabled by the workspace policy.", "status": 403}
         if p["budget"] is not None and t["managed"] + t["byok"] + t["held"] + cost > p["budget"]:
             return {"error": "Insufficient monthly budget for the maximum estimated request. Check AI costs.", "status": 402}
@@ -136,7 +136,7 @@ async def mark_dispatch(ticket):
 
 def _event(ticket, h, state, **extra):
     return {"event_id": ticket["id"], "scope": ticket["scope"], "name": ticket["name"], "time": h["time"], "agent": h["agent"], "kind": h["kind"],
-            "byok": False, "input": 0, "cached": 0, "output": 0, "cost": h["cost"], "charge": h["charge"], "state": state, "rates": h["rates"],
+            "byok": h.get("byok", False), "model": h.get("model"), "input": 0, "cached": 0, "output": 0, "cost": h["cost"], "charge": h["charge"], "state": state, "rates": h["rates"],
             "hold_cost": h["cost"], "month": h["month"], "budget_applied": False, **extra}
 
 
@@ -172,9 +172,9 @@ def _final(h_cost, rates, usage, state):
         return {"state": "Failed", "input": 0, "output": 0, "cached": 0, "cost": 0, "charge": 0}
     if state == "Completed" and all(isinstance(n, int) and n >= 0 for n in [inp, out, cached]) and cached <= inp and rates:
         cost = price_of(rates, inp, cached, out)
-        return {"state": "Completed", "input": inp, "output": out, "cached": cached, "cost": cost, "charge": round(cost * (1 + rates["markup"] / 100))}
+        return {"state": "Completed", "input": inp, "output": out, "cached": cached, "cost": cost, "charge": 0 if rates.get("byok") else round(cost * (1 + rates["markup"] / 100))}
     return {"state": "Unconfirmed", "input": 0, "output": 0, "cached": 0, "cost": h_cost,  # uncertain: never release spend we cannot rule out
-            "charge": round(h_cost * (1 + (rates or {}).get("markup", 0) / 100))}
+            "charge": 0 if (rates or {}).get("byok") else round(h_cost * (1 + (rates or {}).get("markup", 0) / 100))}
 
 
 async def _apply(ticket, usage, state):
@@ -188,7 +188,7 @@ async def _apply(ticket, usage, state):
         f = _final(h["cost"], h["rates"], usage, state)
         if f["state"] != "Cancelled":
             p = l["periods"].setdefault(h["month"], new_period())
-            p["calls"] += 1; p["input"] += f["input"]; p["cached"] += f["cached"]; p["output"] += f["output"]; p["charge"] += f["charge"]; p["managed"] += f["cost"]
+            p["calls"] += 1; p["input"] += f["input"]; p["cached"] += f["cached"]; p["output"] += f["output"]; p["charge"] += f["charge"]; p["byok" if h.get("byok") else "managed"] += f["cost"]
             p["errors"] += f["state"] == "Failed"; p["missing"] += f["state"] == "Unconfirmed"
             if l["policy"]["credits"] is not None:
                 l["policy"]["credits"] -= f["charge"]
@@ -307,7 +307,7 @@ async def _finish_adjustment(event_id):
         if event_id in done:
             return "already applied"
         p = l["periods"].setdefault(mkey, new_period())
-        p["managed"] += a["cost"] - a["prev_cost"]; p["charge"] += a["charge"] - a["prev_charge"]; p["missing"] = max(0, p["missing"] - 1)
+        p["byok" if e.get("byok") else "managed"] += a["cost"] - a["prev_cost"]; p["charge"] += a["charge"] - a["prev_charge"]; p["missing"] = max(0, p["missing"] - 1)
         p["input"] += a["input"]; p["output"] += a["output"]; p["cached"] += a["cached"]; p["errors"] += a["state"] == "Failed"
         if l["policy"]["credits"] is not None:
             l["policy"]["credits"] -= a["charge"] - a["prev_charge"]

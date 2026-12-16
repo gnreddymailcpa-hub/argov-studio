@@ -54,6 +54,14 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
     """ctx: tenant_id, workspace_id, user_id, role, kind (Chat|Workflow|Team|Builder|Publish), asset_id, model, tool, tool_args,
     tools_offered, input_hash, estimated_cost_usd. Authorization uses the immutable asset id only."""
     d = Decision()
+    from core.models import active
+    route = await active(ctx["tenant_id"])
+    if not route or ctx.get("route_revision", route["revision"]) != route["revision"]:
+        d.add("DENY", "Model policy changed or unavailable. Check AI Costs.")
+        return d, None
+    ctx["model"] = route["provider"] + ":" + route["model"]
+    if route["revision"]:
+        ctx["input_hash"] = _hash([ctx.get("input_hash"), route["revision"], ctx["model"], route["region"]])
     if ctx["role"] not in ("Owner", "Editor"):
         d.add("DENY", "Your role cannot run or publish agents. Ask an owner for Editor access.")
         return d, None
@@ -80,7 +88,12 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
             return d, agent
         if ctx.get("mode", "draft") == "draft" and ctx["kind"] != "Publish":
             d.add("MONITOR", "Draft test run (browser configuration) is monitored.")
-        if ctx["model"] not in agent.get("approved_model_ids", []):
+        approved = agent.get("approved_model_ids", [])
+        if route["id"] != "default" and (agent["asset_id"] not in route["agents"] or
+                (approved != [assets.DEFAULT_MODEL] and ctx["model"] not in approved)):
+            d.add("DENY", "An owner must approve this model for the agent in AI Costs.")
+            return d, agent
+        if route["id"] == "default" and ctx["model"] not in approved:
             d.add("DENY", f"Model {ctx['model']} is not approved for this agent.")
             return d, agent
         if ctx.get("tool"):

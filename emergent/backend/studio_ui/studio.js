@@ -73,10 +73,9 @@ function toolsPage(p){
 let c=el(page,'section');c.style.marginTop='20px'
 if(p===4){
  integrationPage()
-el(c,'span',key?'Session key entered':server?'Server key configured':'Key required','tag')
-el(c,'h2','OpenAI · GPT-4.1 mini')
-el(c,'p','Generate workflow steps and run chats. Messages, instructions and attached notes go to OpenAI. Keys entered here expire on reload. API charges may apply.')
-action(c,'Manage connection',()=>$('connect').click(),true)
+el(c,'h2','AI models and providers')
+el(c,'p','Review the workspace model, processing region and token prices before sending data.')
+action(c,'Manage models',()=>openCosts(),true)
 el(c,'p','To try a workflow without an API key, open an agent and use Check workflow.')
 }
 if(p===5){

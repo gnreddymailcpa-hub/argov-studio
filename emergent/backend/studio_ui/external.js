@@ -87,7 +87,7 @@ function approveExternal(c,args,ai){
  let b=modal('Review external request')
  el(b,'b',c.kind+' · '+(c.operation||c.label))
  el(b,'p',c.url)
- el(b,'p','Server-managed credentials. '+(ai?'The response will go to OpenAI. ':'')+'This request may change external data.')
+ el(b,'p','Server-managed credentials. '+(ai?'The response will go to the configured AI provider. ':'')+'This request may change external data.')
  let pre=el(b,'pre',JSON.stringify(args,null,2));pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto'
  let yes=false
  $('modal').onclose=()=>{if($('modal').open)return;$('modal').onclose=null;resolve(yes)}

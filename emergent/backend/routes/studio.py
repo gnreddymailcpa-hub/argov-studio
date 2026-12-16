@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from emergentintegrations.llm.chat import LlmChat
 
-from core import assets, governance as gov, instructions as instr, meter, safe
+from core import models, assets, governance as gov, instructions as instr, meter, safe
 from core import private_history, workflow, team_runtime, schedules
 from core.publication_status import request_status
 from core.authz import UUID, load_org
@@ -84,8 +84,13 @@ async def me(request: Request, ident: Identity = Depends(current_identity)):
 
 
 @router.get("/status")
-async def status(ident: Identity = Depends(limited)):
-    return j({"ready": bool(os.environ.get("EMERGENT_LLM_KEY"))})
+async def status(request: Request, ident: Identity = Depends(limited)):
+    from core.authz import resolve
+    tenant, err = await resolve(request, ident)
+    if err:
+        return err
+    route = await models.active(tenant.tenant_id)
+    return j({"ready": bool(route and route["ready"])})
 
 
 # ---------- organizations / tenant (port of tenant.mjs) ----------
@@ -740,9 +745,7 @@ async def execute_agent(request, ident, body):
             or (key is not None and not isinstance(key, str)) or (instructions is not None and not isinstance(instructions, str)):
         return j({"error": "Invalid agent request."}, 400)
     if key:
-        return j({"error": "Customer API keys are disabled in this staging build. Runs use the managed staging key."}, 403)
-    if not os.environ.get("EMERGENT_LLM_KEY"):
-        return j({"error": "Connect your API key."}, 401)
+        return j({"error": "Select a server-provisioned key under AI Costs."}, 403)
     kind = body.get("kind", "Chat")
     if kind not in RUN_KINDS:
         return j({"error": "Invalid agent request."}, 400)
@@ -791,9 +794,13 @@ async def execute_agent(request, ident, body):
             inp = [{"role": "user", "content": pub["reference"]}, *(inp if isinstance(inp, list) else [{"role": "user", "content": inp}])]
         body = {**body, "instructions": instructions, "tools": tools, "input": inp}
         extra = {"tool_permissions": pub["tool_permissions"], "published_hash": pub["hash"], "published_version": pub["version"]}
+    route = await models.active(scope)
+    if not route or not route["ready"]:
+        return j({"error": "Model unavailable. Check AI Costs."}, 503)
+    model_id = route["provider"] + ":" + route["model"]
     ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email, "role": member["role"], "kind": kind,
            "asset_id": asset_id, "tools_offered": [t["name"] for t in tools], "mode": mode, **extra,
-           "model": ":".join(MODEL), "input_hash": gov.input_hash(body), "estimated_cost_usd": await meter.estimate_usd(body)}
+           "model": model_id, "route_revision": route["revision"], "input_hash": gov.input_hash(body), "estimated_cost_usd": await meter.estimate_usd(body, route.get("rates"))}
     decision, agent = await gov.evaluate(ctx, consume=False)
     if decision.effect in ("DENY", "REQUIRE_APPROVAL"):
         await gov.audit(execution_id, ctx, agent, "decision", decision, "denied" if decision.effect == "DENY" else "pending_approval")
@@ -802,7 +809,7 @@ async def execute_agent(request, ident, body):
         return j({"error": msg, "decision": decision.as_dict()}, 403)
     cap = round(float(os.environ["STAGING_AI_BUDGET_USD"]) * 1e9)
     try:
-        ticket = await meter.reserve(scope, name, body, 30, cap)
+        ticket = await meter.reserve(scope, name, body, 30, cap, route.get("rates"), model_id)
     except Exception:
         return j({"error": "Usage controls unavailable. No AI request sent.", "retryable": True}, 503)
     if ticket.get("error"):
@@ -825,16 +832,23 @@ async def execute_agent(request, ident, body):
         await gov.audit(execution_id, ctx, agent, "decision", decision, "denied")
         return j({"error": "This approval was already used. Run the agent again to request a new approval.", "decision": decision.as_dict()}, 409)
     msgs = to_chat(instructions, inp)
-    chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=ticket["id"], system_message=instructions or "", initial_messages=msgs[:-1] if msgs[-1]["role"] == "user" else msgs)
-    chat = chat.with_model(*MODEL).with_params(max_tokens=1800)
     fn = [t for t in tools if t.get("type") == "function"]
-    if fn:
-        chat = chat.with_tools([{"type": "function", "function": {"name": t["name"], "description": t.get("description", ""), "parameters": t.get("parameters") or {"type": "object", "properties": {}}}} for t in fn], tool_choice="auto")
-    from emergentintegrations.llm.chat import UserMessage
+    definitions = [{"type":"function", "function":{"name":t["name"], "description":t.get("description",""), "parameters":t.get("parameters") or {"type":"object","properties":{}}}} for t in fn]
+    if route != await models.active(scope):
+        await meter.settle(ticket, None, "cancelled")
+        return j({"error":"Model settings changed. Retry."},409)
     if not await meter.mark_dispatch(ticket):
         return j({"error": "Usage reservation unavailable. No AI request sent."}, 503)
     try:
-        resp = await chat.send_message_with_tools(UserMessage(text=msgs[-1]["content"]) if msgs[-1]["role"] == "user" else None)
+        if route["id"] != "default":
+            resp = await models.send(scope, route, msgs, definitions)
+        else:
+            from emergentintegrations.llm.chat import UserMessage
+            chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=ticket["id"], system_message=instructions or "", initial_messages=msgs[:-1] if msgs[-1]["role"] == "user" else msgs)
+            chat = chat.with_model(*MODEL).with_params(max_tokens=1800)
+            if fn:
+                chat = chat.with_tools(definitions, tool_choice="auto")
+            resp = await chat.send_message_with_tools(UserMessage(text=msgs[-1]["content"]) if msgs[-1]["role"] == "user" else None)
     except Exception as e:
         msg = str(e)
         # definite "not charged" only from a structured provider status; message text is never trusted for this
@@ -968,6 +982,28 @@ async def asset_library(request: Request, ident: Identity = Depends(limited)):
     if err:
         return err
     return j(await library.change(tenant, ident, body))
+
+
+@router.api_route("/models", methods=["GET","POST"])
+async def model_settings(request: Request, ident: Identity = Depends(limited)):
+    from core.authz import resolve
+    tenant, err = await resolve(request, ident)
+    if err:
+        return err
+    scope = tenant.tenant_id
+    owner = tenant.role == "Owner"
+    if request.method == "POST":
+        if not owner or not same_origin(request) or not is_json(request):
+            return j({"error":"Owner access required."},403)
+        body, err = await body_json(request, 60000)
+        if err:
+            return err
+        if not isinstance(body,dict) or not await models.configure(scope, ident.user_id, body):
+            return j({"error":"Unavailable or outdated model policy. Reload AI Costs."},409)
+    agents = await db.assets.find({"tenant_id":scope,"asset_type":"agent","lifecycle_status":{"$ne":"retired"}},
+                                  {"_id":0,"asset_id":1,"name":1}).to_list(1000) if owner else []
+    return j({"owner":owner,"agents":agents,"policy":await models.policy(scope),
+              "profiles":list(models.catalog(scope).values()),"active":await models.active(scope)})
 
 
 @router.api_route("/{path:path}", methods=["GET", "POST", "PUT"])

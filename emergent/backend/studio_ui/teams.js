@@ -115,7 +115,7 @@ function teamPage(){
  role(t.reviewer,'Final review')
  action(editor,'Delete team',()=>{if(confirm('Remove this team and its run history?')){teams.splice(teamIndex,1);storeTeams();render()}})
  el(monitor,'h2','Team run')
- el(monitor,'p','Live runs use up to '+(t.members.length+2)+' OpenAI calls. Assigned drafts contribute their instructions, skills, reference notes and memory. Their outputs can reach other roles. External tools are disabled here.')
+ el(monitor,'p','Live runs use up to '+(t.members.length+2)+' AI calls. Assigned drafts contribute their instructions, skills, reference notes and memory. Their outputs can reach other roles. External tools are disabled here.')
  let buttons=el(monitor,'div','','row'),preview=btn('Preview handoffs',()=>startRun(true)),live=btn('Run team',()=>startRun(false)),stop=btn('Stop',stopTeam)
  live.className='primary';stop.disabled=true;buttons.append(preview,live,stop)
  let status=el(monitor,'p','Ready'),result=el(monitor,'div'),trace=el(monitor,'div')

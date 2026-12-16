@@ -153,7 +153,7 @@ async function privacyPage(){
  const policies=el(root,'section');el(policies,'h2','Argov Technologies · Private pilot')
  for(const [title,copy] of [
  ['Privacy notice','We use your sign-in identity to control access. Cloud records include agent settings, documents, optional memory, activity, usage, organization memberships, requests and sandbox transactions. Organization owners and editors can access shared content. Marketplace submissions become visible to eligible users after approval.'],
- ['AI and connected services','Model requests send instructions, selected references, saved context and inputs to OpenAI with response storage disabled. Connected providers receive approved inputs. Tool results can return to the model. Each service may have its own retention terms.'],
+ ['AI and connected services','Model requests send instructions, selected references, saved context and inputs to the configured AI provider. Connected providers receive approved inputs. Tool results can return to the model. Each service may have its own retention terms.'],
  ['Retention and rights','Workspace content persists until removed. Recall is optional and retains up to 12 messages per chat. Other logs and account records have separate retention periods. Request access, correction, objection or erasure here. The owner reviews requests, including any records that must be retained.'],
  ['Pilot terms','Use only authorized data and services. Do not submit secrets in prompts. Verify AI outputs before relying on them. Provider charges may apply. Sandbox purchases have no financial value. No uptime guarantee is offered. Report suspected misuse through the grievance option.']
  ]){let d=el(policies,'details');el(d,'summary',title);el(d,'p',copy)}

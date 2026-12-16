@@ -1525,3 +1525,48 @@ def test_library_personal_template(client):
     assert post({"action": "customize", **ref, "content": {**data, "name": "Feedback"}})[0] == 200
     assert post({"action": "edit", **ref, "content": {**data, "body": "Bearer abcdefghijklmnopqrstuvwxyz"}})[0] == 400
     assert call("GET", path, "B", None)[1]["items"] == []
+
+
+def test_workspace_models(client, monkeypatch):
+    import json
+    import httpx
+    db = DB()
+    db.rate_limits.delete_many({})
+    db.platform_settings.update_one({"key":"ai_budget"},{"$set":{"value.reserved":0}},upsert=True)
+    call = call_as(client)
+    oid,q = _setup_org(call,"Models",editor="B")
+    scope = "org-"+oid
+    path = "/api/models"+q
+    profile = dict(workspace=scope,id="west",provider="custom",model="demo",billing="customer",
+                   region="eu",url="https://example.invalid/chat/completions",keyEnv="ARGOV_KEY_TEST",
+                   input=1,cached=0.5,output=2)
+    monkeypatch.setenv("ARGOV_MODELS",json.dumps([profile]))
+    monkeypatch.setenv("ARGOV_KEY_TEST","synthetic-key")
+    data = call("GET",path,"A",None)[1]
+    assert len(data["profiles"])==2 and "synthetic-key" not in str(data) and "keyEnv" not in str(data)
+    assert len(call("GET","/api/models","A",None)[1]["profiles"])==1
+    aid = _save(call,q,[{"nameInput":"Routed","goal":"Reply","steps":["Reply"]}])[1]["ids"][0]
+    cfg = dict(id="west",region="eu",fingerprint=data["profiles"][1]["fingerprint"],revision=0)
+    assert call("POST",path,"B",cfg)[0]==403
+    assert call("POST",path,"A",{**cfg,"region":"us"})[0]==409
+    assert call("POST",path,"A",cfg)[0]==200
+    assert call("POST",path,"A",cfg)[0]==409
+    run = dict(agentId=aid,input="hello",kind="Chat",agent="Routed")
+    assert call("POST","/api/run"+q,"A",run)[0]==403
+    assert call("POST",path,"A",{**cfg,"revision":1,"agents":[aid]})[0]==200
+    async def fake(self,url,headers,json):
+        assert url==profile["url"] and headers["Authorization"]=="Bearer synthetic-key" and json["model"]=="demo"
+        return httpx.Response(200,request=httpx.Request("POST",url),json={"choices":[{"message":{"content":"OK"}}],
+              "usage":{"prompt_tokens":10,"completion_tokens":4,"prompt_tokens_details":{"cached_tokens":2}}})
+    monkeypatch.setattr(httpx.AsyncClient,"post",fake)
+    assert call("POST","/api/run"+q,"B",run)==(200,{"text":"OK"})
+    event = db.usage_events.find_one({"scope":scope})
+    assert event["model"]=="custom:demo" and event["byok"] and event["cost"]==17000 and event["charge"]==0
+    assert call("GET","/api/costs"+q,"A",None)[1]["usage"]["byok"]==17000
+    monkeypatch.setenv("ARGOV_MODELS","[]")
+    assert call("POST","/api/run"+q,"A",run)[0]==503
+    monkeypatch.setenv("ARGOV_ROUTE_ALLOWLIST",json.dumps({scope:[]}))
+    assert not call("GET",path,"A",None)[1]["profiles"]
+    assert call("POST",path,"A",dict(id="default",revision=2,region="unspecified"))[0]==409
+    monkeypatch.setenv("ARGOV_ROUTE_ALLOWLIST","{}")
+    assert call("POST",path,"A",dict(id="default",revision=2,region="unspecified"))[0]==200
