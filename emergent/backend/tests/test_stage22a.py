@@ -2024,3 +2024,33 @@ def test_stage31_contracts(client, monkeypatch, fake_llm):
     assert assign(3,status="cancelled")==200 and assign(4,limit=600)==200
     assert call("GET",org,"A",None)[1]["used"]==1
     assert len(call("GET",path,"ADMIN",None)[1]["history"])==5
+
+
+def test_portable_layouts(tmp_path, monkeypatch):
+    from scripts import portable
+    from cryptography.fernet import Fernet
+    app = tmp_path/"app"
+    backend = app/"backend"
+    backend.mkdir(parents=True)
+    script = backend/"scripts/portable.py"
+    assert portable.code_root(script) == app
+    assert portable.code_root(app/"scripts/portable.py") == app
+    assert portable.code_root("/app/backend/scripts/portable.py") == Path("/app")
+    repo = tmp_path/"repo"
+    (repo/".git").mkdir(parents=True)
+    assert portable.code_root(repo/"emergent/backend/scripts/portable.py") == repo
+    monkeypatch.setattr(portable,"__file__",str(script))
+    monkeypatch.setenv("ARGOV_TRANSFER_KEY",Fernet.generate_key().decode())
+    source = tmp_path/"outside"
+    source.mkdir()
+    (source/"manifest.json").write_text('{"collections":{"agents":{}}}')
+    (source/"agents.json.gz").write_bytes(b"sample")
+    portable.transfer(source,tmp_path/"sealed",True)
+    portable.transfer(tmp_path/"sealed",tmp_path/"plain",False)
+    assert (tmp_path/"plain/agents.json.gz").read_bytes()==b"sample"
+    (tmp_path/"alias").symlink_to(app,target_is_directory=True)
+    for path in (backend,app/"frontend",tmp_path/"alias"):
+        with pytest.raises(ValueError,match="outside the repository"):
+            portable.transfer(source,path/"output",True)
+        with pytest.raises(ValueError,match="outside the repository"):
+            portable.transfer(path,tmp_path/"output",True)

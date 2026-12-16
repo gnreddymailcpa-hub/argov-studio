@@ -96,7 +96,10 @@ function Approvals({ scope, getToken, path = "/governance/approvals" }) {
   const [busy, setBusy] = useState("");
   useEffect(() => { setRows(null); }, [scope]);
   const load = useLatest(() => api(`${path}${scope}`, getToken), [path, scope, getToken],
-    (r) => { setRows(r.approvals); setError(""); }, (e) => { setRows([]); setError(e.message); });
+    (r) => { setRows(r.approvals.map(row => ({
+      ...row, can_decide: row.status === "pending" && row.can_decide === true &&
+        (path === "/governance/fallback-approvals" || r.role === "Owner" || r.role === "FallbackApprover")
+    }))); setError(""); }, (e) => { setRows([]); setError(e.message); });
   useEffect(() => { load(); }, [load]);
   const decide = async (r, decision) => {
     const s = r.org ? `?org=${r.org}` : scope;
@@ -128,7 +131,7 @@ function Approvals({ scope, getToken, path = "/governance/approvals" }) {
               <button disabled={busy === r.approval_id} onClick={() => decide(r, "reject")} data-testid={`reject-${r.approval_id}`}>Reject</button>
             </div>
           )}
-          {r.status === "pending" && !r.can_decide && <small data-testid={`approval-waiting-${r.approval_id}`}>Waiting for {r.approver_hint || "an independent approver"}. You cannot approve your own request.</small>}
+          {r.status === "pending" && !r.can_decide && <small data-testid={`approval-waiting-${r.approval_id}`}>Waiting for {r.approver_hint || "an independent approver"}. Only an eligible independent approver can decide.</small>}
           {r.status === "approved" && <small>Approved. The requester can now run or publish it once.</small>}
         </div>
       ))}
@@ -136,7 +139,7 @@ function Approvals({ scope, getToken, path = "/governance/approvals" }) {
   );
 }
 
-export default function Governance() {
+export default function Governance({reviewsOnly = false}) {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const [orgs, setOrgs] = useState([]);
   const [scope, setScope] = useState(() => {
@@ -152,17 +155,18 @@ export default function Governance() {
   if (isLoaded && !isSignedIn) return <Navigate to="/sign-in" replace />;
   return (
     <div className="admin-sec gov" data-testid="governance-page">
-      <h1>Governance</h1>
+      <h1>{reviewsOnly ? "Reviews" : "Governance"}</h1>
       <a className="button" href={`/operations${scope}`}>Operations dashboard</a>
       <p>Govern pillar · agent inventory, suspension and approvals. Enforcement happens on the server for every run.</p>
       <label htmlFor="gov-scope">Workspace</label>
-      <select id="gov-scope" value={scope} onChange={(e) => { setScope(e.target.value); window.history.replaceState(window.history.state, "", "/governance"+e.target.value); }} data-testid="governance-workspace-select">
+      <select id="gov-scope" value={scope} onChange={(e) => { setScope(e.target.value); window.history.replaceState(window.history.state, "", window.location.pathname+e.target.value); }} data-testid="governance-workspace-select">
         <option value="">Personal workspace</option>
         {orgs.map((o) => <option key={o.id} value={`?org=${o.id}`}>{o.name}</option>)}
       </select>
       <Reviews key={scope} scope={scope} getToken={getToken} api={api} />
-      <Inventory scope={scope} getToken={getToken} />
-      <Approvals scope={scope} getToken={getToken} />
+      {!reviewsOnly && <Inventory key={"inventory"+scope} scope={scope} getToken={getToken} />}
+      {reviewsOnly && <a href={`/governance${scope}`}>Full governance inventory</a>}
+      <Approvals key={"approvals"+scope} scope={scope} getToken={getToken} />
       {me?.elevated && <Approvals scope="" getToken={getToken} path="/governance/fallback-approvals" />}
       <a className="button" href={"/"+scope} data-testid="governance-back-to-studio">Back to Studio</a>
     </div>
