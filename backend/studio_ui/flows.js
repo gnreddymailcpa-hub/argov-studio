@@ -153,10 +153,44 @@ function flowPage(){
  el(monitor,'h2','Run monitor')
  let controls=el(monitor,'div','','row'),run=btn('▶ Run now',()=>begin(0));run.className='primary';controls.append(run)
  let interval=pick(controls,[[1,'Every minute'],[5,'Every 5 minutes'],[15,'Every 15 minutes'],[60,'Hourly']],5,()=>{})
- let schedule=btn('Start schedule',()=>begin(+interval.value)),stop=btn('Stop',()=>{if(flowSession){flowSession.cancelled=true;clearTimeout(flowSession.timer);if(!flowSession.running)finish('Schedule stopped')}})
+ let schedule=btn('Repeat in this tab',()=>begin(+interval.value)),stop=btn('Stop',()=>{if(flowSession){flowSession.cancelled=true;clearTimeout(flowSession.timer);if(!flowSession.running)finish('Schedule stopped')}})
  controls.append(schedule,stop);stop.disabled=true
- el(monitor,'p','Schedules run only on this page. Leaving stops future steps. Background tabs may delay runs. In-flight requests can still finish.')
+ el(monitor,'p','Tab repeats run only on this page. Leaving stops future steps. Background tabs may delay runs. In-flight requests can still finish.')
  let status=el(monitor,'b','Ready'),trace=el(monitor,'div'),out=el(monitor,'pre');out.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto'
+ if(!orgId||cloud.org?.role==='Owner'){
+ const section=el(monitor,'section')
+ el(section,'h2','Background schedules')
+ el(section,'p','Text and branch steps run on the server even after you close Studio. Changes to the workflow pause the schedule. Only the route taken is recorded.')
+ const feedback=el(section,'p'),jobs=el(section,'div')
+ async function scheduleRequest(body){
+ const r=await fetch(scopedPath('/api/schedules'),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+ const data=await r.json()
+ if(!r.ok)throw Error(data.error||'Schedules unavailable.')
+ return data
+ }
+ async function refreshJobs(body){
+ try{
+ if(body)await scheduleRequest(body)
+ const data=await scheduleRequest()
+ jobs.replaceChildren()
+ feedback.textContent=data.enabled?(data.jobs.length?'':'No background schedules yet.'):'Administrator has paused all background runs.'
+ for(const job of data.jobs){
+ const row=el(jobs,'div')
+ el(row,'b',job.label+' · '+job.status)
+ el(row,'p',job.reason||('Every '+job.minutes+' min · Next '+new Date(job.due*1000).toLocaleString()))
+ if(job.finished)el(row,'p','Last run '+new Date(job.finished).toLocaleString()+' · '+job.trace.join(' → '))
+ action(row,'Stop schedule',()=>refreshJobs({action:'stop',id:job.id}))
+ }
+ }catch(e){feedback.textContent=e.message}
+ }
+ action(section,'Schedule on server',async()=>{
+ if(cloud.pending&&!cloud.saving)await flush()
+ if(cloud.saving||cloud.pending||cloud.conflict||!x.agentId){feedback.textContent='Wait for your changes to save.';return}
+ await refreshJobs({agentId:x.agentId,version:cloud.version,index:x.flows.indexOf(f),minutes:+interval.value})
+ })
+ action(section,'Refresh schedules',()=>refreshJobs())
+ refreshJobs()
+ }
  el(monitor,'h2','Recent runs')
  let past=el(monitor,'div')
  function historyView(){

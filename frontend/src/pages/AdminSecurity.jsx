@@ -3,6 +3,25 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "@clerk/react";
 import { api } from "@/App";
 
+function RuntimeControls() {
+  const {getToken} = useAuth();
+  const [state, setState] = useState(null);
+  const [error, setError] = useState("");
+  const load = useCallback(async enabled => {
+    try {
+      setError("");
+      setState(await api("/runtime-settings", getToken, enabled === undefined ? {} :
+        {method: "POST", body: JSON.stringify({enabled})}));
+    } catch (e) { setError(e.message); }
+  }, [getToken]);
+  useEffect(() => { load(); }, [load]);
+  return <section><h2>Background workflows</h2>
+    {state && <><p>{state.enabled ? "Enabled" : "Paused"} across all workspaces · {state.scheduled} scheduled · {state.paused} need review</p>
+      <button onClick={() => load(!state.enabled)}>{state.enabled ? "Pause all schedules" : "Resume schedules"}</button></>}
+    {error && <p role="alert">{error}</p>}
+  </section>;
+}
+
 export default function AdminSecurity() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const [status, setStatus] = useState(null);
@@ -52,6 +71,7 @@ export default function AdminSecurity() {
       )}
       {status.elevated && !codes && (
         <section data-testid="mfa-elevated-state"><h2>Super Admin verified</h2><p>Recovery codes left: {status.recovery_remaining}. The admin session ends after 8 hours or on sign-out.</p>
+          <RuntimeControls />
           <a className="button primary" href="/#p16" data-testid="open-super-admin-link">Open Super Admin</a>
           <button data-testid="end-admin-session-button" onClick={async () => { await act("/admin-security/end"); refresh(); }}>End admin session</button></section>
       )}

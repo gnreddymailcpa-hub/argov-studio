@@ -1347,3 +1347,112 @@ def test_saved_workflow_and_tools(client):
     assert call("POST", path, "B", {**payload, "confirmed": True})[1]["output"] == "63"
     assert call("POST", path, "B", {**payload, "tool": "search_notes", "value": "test"})[1]["output"] == "Test note"
     assert call("POST", path, "B", {**payload, "tool": "external_0"})[0] == 403
+
+
+def test_server_schedules(client, monkeypatch):
+    from core import schedules
+    from routes import studio
+    call, db = call_as(client), DB()
+    db.rate_limits.delete_many({})
+    oid, q = _setup_org(call, "Background", editor="B")
+    flow = {"input": "urgent", "nodes": [{"type": "text", "value": "Route {{input}}"}]}
+    _, saved = _save(call, q, [{"nameInput": "Route", "goal": "Sort", "steps": [], "flows": [flow]}])
+    payload = {"agentId": saved["ids"][0], "version": saved["version"], "index": 0, "minutes": 5}
+    path = "/api/schedules" + q
+    assert call("POST", path, "B", payload)[0] == 403
+    status, job = call("POST", path, "A", payload)
+    assert status == 200
+    assert call("POST", path, "A", payload)[0] == 409
+    assert call("POST", "/api/runtime-settings", "A", {"enabled": False})[0] == 403
+    async def elevated(request, ident):
+        return ident.user_id == "user_admin"
+    monkeypatch.setattr(studio, "mfa_elevated", elevated)
+    def toggle(enabled):
+        assert call("POST", "/api/runtime-settings", "ADMIN", {"enabled": enabled})[0] == 200
+    toggle(False)
+    target = {"id": job["id"]}
+    db.schedules.update_one(target, {"$set": {"due": 0}})
+    assert not client.portal.call(schedules.tick, studio.execute_routing)
+    toggle(True)
+    client.portal.call(schedules.tick, studio.execute_routing)
+    result = db.schedules.find_one(target)
+    assert result["trace"] == ["Format text"] and result["status"] == "scheduled"
+    assert not client.portal.call(schedules.tick, studio.execute_routing)
+    db.assets.update_one({"asset_id": payload["agentId"]}, {"$set": {"operational_status": "suspended"}})
+    db.schedules.update_one(target, {"$set": {"due": 0}})
+    client.portal.call(schedules.tick, studio.execute_routing)
+    assert db.schedules.find_one(target)["status"] == "paused"
+    assert call("POST", path, "A", {"action": "stop", **job})[0] == 200
+    assert not db.schedules.find_one(target)
+
+
+def test_saved_team_runtime(client, fake_llm, monkeypatch):
+    call = call_as(client)
+    DB().rate_limits.delete_many({})
+    _, q = _setup_org(call, "Team runtime", editor="B")
+    _join(call, q, "V", "Viewer")
+    _, saved = _save(call, q, [{"nameInput": "One", "goal": "Assist", "steps": ["Help"]}])
+    slot = {"role": "Writer", "agentId": saved["ids"][0], "task": "Write a line"}
+    _, ws = call("GET", "/api/workspace"+q, "A", None)
+    ws["data"]["teams"] = [{"id": "demo", "manager": slot, "members": [slot], "reviewer": slot}]
+    _, saved = call("PUT", "/api/workspace"+q, "A", ws)
+    body = {"version": saved["version"], "teamId": "demo", "objective": "Draft"}
+    path = "/api/teams/run"+q
+    assert call("POST", path, "V", body)[0] == 403
+    original = FakeChat.send_message_with_tools
+    async def reply(self, msg):
+        answer = await original(self, msg)
+        if "JSON array of assignment" in self.system:
+            answer.content = '["Draft"]'
+        return answer
+    monkeypatch.setattr(FakeChat, "send_message_with_tools", reply)
+    status, result = call("POST", path, "B", body)
+    assert status == 200 and result["text"] == "ok" and len(result["roles"]) == 3, result
+    assert len(SEEN) == 3
+
+
+def test_controlled_mcp_and_rest(client, monkeypatch):
+    from core import connectors
+    import httpx
+    call = call_as(client)
+    DB().rate_limits.delete_many({})
+    oid, q = _setup_org(call, "Approved tools", editor="B")
+    _join(call, q, "V", "Viewer")
+    _, saved = _save(call, q, [{"nameInput": "Inventory", "goal": "Check", "steps": ["Check"]}])
+    aid = saved["ids"][0]
+    path = "/api/connectors"+q+"&agentId="+aid
+    assert call("GET", path, "A", None)[1]["tools"] == []
+    row = {"id": "stock", "scope": "org-"+oid, "agentId": aid, "label": "Inventory", "kind": "MCP",
+           "url": "https://inventory.invalid/mcp", "operation": "stock_lookup"}
+    monkeypatch.setenv("ARGOV_CONNECTORS", json.dumps([row]))
+    monkeypatch.setenv("ARGOV_TOKEN_STOCK", "synthetic-token")
+    tool = call("GET", path, "A", None)[1]["tools"][0]
+    assert "synthetic-token" not in str(tool)
+    data = {"id": "stock", "confirmed": True, "args": {"sku": "A"}, "reviewed": tool}
+    assert call("POST", path, "A", data)[0] == 403
+    _, ws = call("GET", "/api/workspace"+q, "A", None)
+    agent = ws["data"]["agents"][0]
+    agent["connections"] = [{**tool, "enabled": True}]
+    assert _save(call, q, [agent])[0] == 200
+    assert call("POST", path, "V", data)[0] == 403
+    assert call("POST", path, "A", {**data, "confirmed": False})[0] == 403
+    assert call("POST", path, "A", {**data, "reviewed": {**tool, "url": "https://other.invalid"}})[0] == 403
+    methods = []
+    def handle(req):
+        assert req.headers["authorization"] == "Bearer synthetic-token"
+        if req.method == "GET":
+            return httpx.Response(200, text="OK")
+        msg = json.loads(req.content)
+        methods.append(msg["method"])
+        if msg["method"] == "initialize":
+            return httpx.Response(200, headers={"Mcp-Session-Id": "synthetic"}, json={"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-06-18"}})
+        assert req.headers["mcp-session-id"] == "synthetic"
+        if msg["method"] == "notifications/initialized":
+            return httpx.Response(202)
+        assert msg["params"] == {"name": "stock_lookup", "arguments": {"sku": "A"}}
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": 2, "result": {"content": [{"type": "text", "text": "in stock"}]}})
+    real = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handle), **kw))
+    assert "in stock" in call("POST", path, "B", data)[1]["output"]
+    assert methods == ["initialize", "notifications/initialized", "tools/call"]
+    assert client.portal.call(connectors.invoke, {**tool, "kind": "GET"}, {}) == "OK"

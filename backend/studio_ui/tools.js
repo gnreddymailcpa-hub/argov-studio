@@ -77,7 +77,7 @@ async function requestAI(input,instructions,build,v){
  const agent=a
  chatSession||=crypto.randomUUID()
  let tools=build?[]:allowed(agent).map(name=>({type:'function',name,description:kit[name][1],parameters:{type:'object',properties:{value:{type:'string'}},required:['value'],additionalProperties:false},strict:true}))
- if(!build)tools.push(...externalFunctions(agent).map(({label,...spec})=>spec))
+ // External connectors require a separate manual review and are never exposed to the model.
  for(let round=0;round<=3;round++){
  let r=await fetch(scopedPath('/api/run'),{signal:AbortSignal.timeout(65000),method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:agent.nameInput,agentId:build?undefined:agent.agentId,mode:!build&&agents[idx]?.published===agent?'published':'draft',kind:build?'Builder':'Chat',key,input,...(build?{instructions}:{config:promptConfig(agent,agents[idx]?.memory)}),session:chatSession,confirmations,tools:round===3?[]:tools})}),j=await r.json()
  if(revision!==v)throw Error('Configuration changed. Run again.')
