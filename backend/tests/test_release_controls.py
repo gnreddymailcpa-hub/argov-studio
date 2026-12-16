@@ -9,12 +9,15 @@ try:
 except ImportError as exc:
     raise unittest.SkipTest("Install mongomock-motor==0.0.36 for isolated release tests") from exc
 
-with patch.dict(os.environ, MONGO_URL=os.getenv("MONGO_URL", "mongodb://localhost:27017"),
-                DB_NAME=os.getenv("DB_NAME", "argov_offline")):
-    from core import db as storage, gate, meter, private_history, safe
-
-
 class ReleaseChecks(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Collection must not bind core.db to the offline URI before integration fixtures load.
+        global storage, gate, meter, private_history, safe
+        with patch.dict(os.environ, MONGO_URL=os.getenv("MONGO_URL", "mongodb://localhost:27017"),
+                        DB_NAME=os.getenv("DB_NAME", "argov_offline")):
+            from core import db as storage, gate, meter, private_history, safe
+
     async def asyncSetUp(self):
         self.db = AsyncMongoMockClient().offline
         for module in (storage, safe, meter):

@@ -106,3 +106,11 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - Tests: 39 passed + 1 skipped, plus 1 passed for document formats (run separately).
 - Hosted acceptance BLOCKED: the iteration 8 run was review-only. Report: staging/STAGE25_ACCEPTANCE_4c18413.md.
 - Stopped near the 25-credit ceiling.
+
+## 2026-12-16 — Candidate 15fe960 hosted acceptance
+- Imported.
+- Tests: 48 passed.
+- Hosted real-session checks: 24/24 (staging/acceptance/r25_hosted.py).
+- Browser screens captured.
+- Matrix: 15 PASS, 1 PARTIAL, 3 BLOCKED (live team run, knowledge upload, admin MFA, DB limit).
+- Report: staging/STAGE25_RETEST_ACCEPTANCE_15fe960.md

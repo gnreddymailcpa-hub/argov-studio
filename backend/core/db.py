@@ -51,6 +51,8 @@ COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
     "knowledge_docs": (_schema(*ITEM), [IndexModel([("workspace_id", ASCENDING), ("version", ASCENDING), ("position", ASCENDING)], unique=True, name="ws_ver_pos")]),
     "teams": (_schema(*ITEM), [IndexModel([("workspace_id", ASCENDING), ("version", ASCENDING), ("position", ASCENDING)], unique=True, name="ws_ver_pos")]),
     "custom_skills": (_schema(*ITEM), [IndexModel([("workspace_id", ASCENDING), ("version", ASCENDING), ("position", ASCENDING)], unique=True, name="ws_ver_pos")]),
+    "workspace_activity": (_schema(["workspace_id","user_id","events","logs"],{"workspace_id":S,"user_id":S,"events":A,"logs":A}),
+                           [IndexModel([("workspace_id",ASCENDING),("user_id",ASCENDING)],unique=True,name="workspace_actor")]),
     "activity_events": (_schema(*ITEM), [IndexModel([("workspace_id", ASCENDING), ("version", ASCENDING), ("position", ASCENDING)], unique=True, name="ws_ver_pos")]),
     "tool_logs": (_schema(*ITEM), [IndexModel([("workspace_id", ASCENDING), ("version", ASCENDING), ("position", ASCENDING)], unique=True, name="ws_ver_pos")]),
     "usage_ledgers": (_schema(["scope", "name", "version", "policy", "periods", "pending"], {"scope": S, "version": S, "policy": O, "periods": O, "pending": O}),

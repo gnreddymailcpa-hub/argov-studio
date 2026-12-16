@@ -59,6 +59,47 @@ def run_script(script, *args, db_name):
     return r.returncode, (out.splitlines()[-1] if script == "backup.py" else out[-1500:]) if out else r.stderr[-500:]
 
 
+async def restore_revisions(staged, saved, now):
+    """Restore content while retaining live authority and immutable version numbers."""
+    for before in saved:
+        kind = before["asset_type"]
+        if kind not in ("skill", "template", "knowledge"):
+            continue
+        aid = before["asset_id"]
+        current = await staged.assets.find_one({"asset_id":aid})
+        old = before["revisions"]
+        if not old or [v["number"] for v in old] != list(range(1,before["version"]+1)):
+            raise SystemExit(f"Invalid revision history for {aid}")
+        if current is None:
+            # Lost content can be recovered privately, never with restored grants or shares.
+            item = {k:v for k,v in before.items() if k not in ("_id","review","approver","released","shares","approved_versions")}
+            item.update(lifecycle_status="draft" if before["lifecycle_status"]=="approved" else before["lifecycle_status"],
+                        revision=before["revision"]+1)
+            await staged.assets.insert_one(item)
+            continue
+        if any(current.get(k)!=before.get(k) for k in ("workspace_id","tenant_id","asset_type","author_id")):
+            raise SystemExit(f"Asset identity mismatch for {aid}")
+        if current["lifecycle_status"] in ("retired","deprecated") or current["operational_status"]!="active":
+            continue
+        merged = {v["number"]:v for v in current["revisions"]}
+        for v in old:
+            n = v["number"]
+            if n in merged and merged[n]["content"] != v["content"]:
+                raise SystemExit(f"Conflicting immutable revision for {aid} v{n}")
+            merged[n] = v
+        history = [merged[n] for n in sorted(merged)]
+        if [v["number"] for v in history] != list(range(1,len(history)+1)):
+            raise SystemExit(f"Incomplete history for {aid}")
+        desired = old[-1]["content"]
+        if history[-1]["content"] != desired:
+            if len(history) >= (10 if kind=="knowledge" else 50):
+                raise SystemExit(f"Cannot safely append restored revision for {aid}. Restore to a separate database.")
+            history.append({"number":len(history)+1,"content":desired,"at":now.isoformat()})
+        if history != current["revisions"]:
+            await staged.assets.update_one({"asset_id":aid},{"$set":{"revisions":history,"version":len(history),
+                "name":desired["name"],"review":None,"updated_at":now.isoformat()},"$inc":{"revision":1}})
+
+
 async def build_tmp(client, payloads, tmp, target, live, include_all):
     await client.drop_database(tmp)  # throwaway staging copy, never the target
     t, cur = client[tmp], client[target]
@@ -79,6 +120,7 @@ async def build_tmp(client, payloads, tmp, target, live, include_all):
             docs = await cur[name].find({}).to_list(None)
             if docs:
                 await t[name].insert_many(docs)
+        await restore_revisions(t,payloads.get("assets",[]),now)
         # restored content may only reduce what is live: deleted agents stay deleted, an unpublished or changed publication
         # is not reinstated, and tool permissions can never widen beyond the live registry
         reg = {a["asset_id"]: a for a in await cur.assets.find({}).to_list(None)}
