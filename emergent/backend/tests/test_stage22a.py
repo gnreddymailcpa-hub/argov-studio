@@ -1982,3 +1982,45 @@ def test_stage30_operations(client):
     assert call("POST",base+"/resume"+q,"A",resume)[0]==409
     assert db.schedules.find_one({"id":job["id"]})["due"]>time.time()
     call("POST","/api/schedules"+q,"A",dict(action="stop",id=job["id"]))
+
+
+def test_stage31_contracts(client, monkeypatch, fake_llm):
+    from routes import tenants
+    call, db = call_as(client), DB()
+    db.rate_limits.delete_many({})
+    oid, q = _setup_org(call,"Tenant pilot",editor="B")
+    path = "/api/tenants/"+oid
+    org = "/api/organizations"+q
+    assert call("GET","/api/tenants","A",None)[0]==403
+    assert call("GET",path,"ADMIN",None)[0]==403
+    assert call("GET","/api/release-check","ADMIN",None)[0]==403
+    assert call("GET","/api/subscription"+q,"B",None)[0]==403
+    assert call("GET","/api/subscription"+q,"A",None)[1]["caps"]["limit"]==500
+    assert call("POST",org,"A",dict(action="limits",seats=10,limit=501))[0]==400
+    async def verified(request, ident):
+        return ident.user_id=="user_admin"
+    monkeypatch.setattr(tenants,"mfa_elevated",verified)
+    assert call("GET","/api/tenants","ADMIN",None)[1]["payments"] is False
+    def assign(rev, **fields):
+        body=dict(revision=rev,plan="Team",status="active",limit=1,seats=2,schedules=False,reason="Pilot review")
+        return call("POST",path,"ADMIN",dict(body,**fields))[0]
+    assert assign(0,seats=1)==409
+    assert assign(0)==200 and assign(0)==409
+    assert call("POST",org,"A",dict(action="invite",role="Viewer",email=USERS["V"][1]))[0]==400
+    _, saved = _save(call,q,[dict(nameInput="Pilot",goal="Check",steps=["Check"])])
+    aid=saved["ids"][0]
+    assert call("GET","/api/subscription"+q,"A",None)[1]["onboarding"]["Save an agent"]
+    assert call("POST","/api/schedules"+q,"A",dict(agentId=aid,minutes=1,index=0,version=saved["version"]))[0]==403
+    run=dict(agentId=aid,agent="Pilot",input="check",kind="Chat")
+    assert call("POST","/api/run"+q,"B",run)[0]==200
+    assert call("POST","/api/run"+q,"B",run)[0]==429
+    assert assign(1,status="suspended")==200
+    assert call("GET","/api/workspace"+q,"A",None)[0]==403
+    assert assign(2,status="trial")==200
+    assert call("GET","/api/workspace"+q,"A",None)[0]==200
+    db.organizations.update_one({"org_id":oid},{"$set":{"trial_end":"2020-01-01"}})
+    assert call("GET",path,"ADMIN",None)[1]["status"]=="expired"
+    assert call("GET","/api/workspace"+q,"A",None)[0]==403
+    assert assign(3,status="cancelled")==200 and assign(4,limit=600)==200
+    assert call("GET",org,"A",None)[1]["used"]==1
+    assert len(call("GET",path,"ADMIN",None)[1]["history"])==5

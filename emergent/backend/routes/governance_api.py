@@ -317,6 +317,8 @@ async def resume_job(body: Resume, request: Request, ident: Identity = Depends(l
     t, err = await resolve(request,ident)
     if err or (err := _owner(t,request,True)):
         return err
+    if t.org and not t.org.get("schedules_enabled",True):
+        return deny("Background scheduling is disabled for this plan.")
     if not await operations.resume(t.tenant_id,ident,body.id,body.started):
         return deny("Cannot resume. Check the original owner, schedule, saved workflow and routing policy.",409)
     return j({"scheduled":True})

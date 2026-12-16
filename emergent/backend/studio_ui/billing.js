@@ -1,5 +1,5 @@
 function billUSD(cents){return (cents/100).toLocaleString('en-US',{style:'currency',currency:'USD'})}
-async function billingPage(){
+async function legacyBillingPage(){
  const access=await fetch('/api/access').then(r=>r.json())
  if(access.mode==='paid'){
   const card=el(page,'section')
@@ -144,4 +144,38 @@ async function billingPage(){
  let a=document.createElement('a');a.download='argov-test-'+i.id+'.txt';a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
  })
  }
+}
+
+async function billingPage(){
+ const box=el(page,'section')
+ el(box,'h2','Subscription and usage')
+ el(box,'p','Staging · Payments are disabled. No charges will be collected.')
+ const path=scopedPath('/api/subscription')
+ if(!new URL(path,location.origin).searchParams.has('org')){
+  el(box,'p','Organization plans apply to team workspaces. Open or create an organization to review its plan.')
+  el(box,'a','Choose workspace').href='/welcome'
+  return
+ }
+ try{
+  const r=await fetch(path),d=await r.json()
+  if(!r.ok)throw Error(d.error||'Subscription unavailable.')
+  el(box,'h3',d.name+' · '+d.plan+' · '+d.status)
+  if(d.trial_end)el(box,'p','Trial ends '+new Date(d.trial_end).toLocaleString())
+  for(const [label,current,limit] of [['Monthly AI requests',d.used,d.limit],['Seats including invitations',d.members+d.invites,d.seats]]){
+   el(box,'p',label+' · '+current+' of '+limit)
+   const meter=el(box,'progress');meter.max=Math.max(1,limit);meter.value=Math.min(current,limit)
+   meter.setAttribute('aria-label',label)
+  }
+  el(box,'p','Background schedules · '+(d.schedules?'Included':'Unavailable on your plan'))
+  el(box,'h3','Get started')
+  const links=['p15','p2',null,'p1']
+  Object.entries(d.onboarding).forEach(([label,done],i)=>{
+   const row=el(box,'div','','row')
+   el(row,'span',done?'Done':'Next','tag')
+   if(links[i])action(row,label,()=>go(links[i]))
+   else el(row,'a',label).href=scopedPath('/governance')
+  })
+  action(box,'AI costs',()=>go('p17'))
+  action(box,'Refresh usage',render)
+ }catch(e){el(box,'p',e.message)}
 }

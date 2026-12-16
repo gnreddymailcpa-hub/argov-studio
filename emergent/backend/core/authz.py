@@ -7,7 +7,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from core.admin_mfa import mfa_elevated
-from core.db import Orgs
+from core.db import Orgs, db
 from core.identity import Identity
 from core import meter
 
@@ -42,9 +42,13 @@ async def load_org(oid, ident):
         return None, None, deny("Organization access denied.")
     if org.get("suspended") or (member or {}).get("suspended"):
         return None, None, deny("Organization access is suspended.")
+    from core.subscriptions import state
+    if state(org) not in ("active","trial"):
+        return None, None, deny("Organization subscription unavailable. Contact your administrator.")
     if org["month"] != meter.month():
-        await Orgs.update(oid, {"used": 0, "month": meter.month()})
-        org.update(used=0, month=meter.month())
+        await db.organizations.update_one({"org_id":oid,"month":org["month"]},
+                                          {"$set":{"used":0,"month":meter.month()}})
+        org = await Orgs.get(oid)
     return org, member, None
 
 

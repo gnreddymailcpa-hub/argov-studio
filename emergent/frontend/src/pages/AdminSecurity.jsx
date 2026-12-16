@@ -73,6 +73,7 @@ export default function AdminSecurity() {
         <section data-testid="mfa-elevated-state"><h2>Super Admin verified</h2><p>Recovery codes left: {status.recovery_remaining}. The admin session ends after 8 hours or on sign-out.</p>
           <RuntimeControls />
           <a className="button primary" href="/#p16" data-testid="open-super-admin-link">Open Super Admin</a>
+          <a className="button" href="/tenants">Manage tenant subscriptions</a>
           <button data-testid="end-admin-session-button" onClick={async () => { await act("/admin-security/end"); refresh(); }}>End admin session</button></section>
       )}
       {error && <p className="error" role="alert" data-testid="admin-security-error">{error}</p>}
