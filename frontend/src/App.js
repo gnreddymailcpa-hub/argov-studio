@@ -4,6 +4,8 @@ import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from "react
 import { SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
 import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
 import AdminSecurity from "@/pages/AdminSecurity";
+import Welcome from "@/pages/Welcome";
+import Support from "@/pages/Support";
 import Governance from "@/pages/Governance";
 
 export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -26,7 +28,7 @@ function StagingBanner() {
   useEffect(() => { if (isSignedIn) api("/me", getToken).then(setMe).catch(() => setMe(null)); }, [isSignedIn, getToken]);
   return (
     <div className="staging-banner" data-testid="staging-environment-banner">
-      <b>STAGING</b><span>Synthetic test data only · Payments disabled · Stage 22A proof of concept</span>
+      <b>STAGING</b><span>Synthetic test data only · Payments disabled</span>
       {isSignedIn && <Link to="/governance" data-testid="banner-governance-link">Governance</Link>}
       {me?.super_admin && <Link to="/admin-security" data-testid="banner-admin-security-link">Admin security{me.elevated ? " · verified" : ""}</Link>}
       {isSignedIn && <a href="/signout-with-chatgpt" data-testid="banner-sign-out-link">Sign out</a>}
@@ -39,7 +41,7 @@ function AuthPage({ children }) {
     <div className="auth-shell">
       <aside className="auth-brand">
         <strong><BrandMark /><span>Argov Studio<small>Argov Technologies</small></span></strong>
-        <h1>Build. Automate. Scale.</h1>
+        <h1>Build. Connect. Operate. Govern.</h1>
         <p>Create an agent, connect its tools and run your first workflow.</p>
       </aside>
       <main className="auth-main" data-testid="auth-form-container">{children}</main>
@@ -50,17 +52,8 @@ function AuthPage({ children }) {
 function StudioFrame() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const [denied, setDenied] = useState("");
-  // Nested only when our own same-origin shell hosts this window (not when a preview wrapper frames the app).
-  const host = (() => { try { return window.parent !== window && window.parent.document.querySelector('[data-testid="studio-frame"]') ? window.parent : null; } catch { return null; } })();
-  const [liftFailed, setLiftFailed] = useState(false);
-  const nested = Boolean(host) && !liftFailed;
-  useEffect(() => {
-    // Studio navigates its own frame to "/?org=…#p15" when switching workspaces: lift it to the hosting shell.
-    // If the browser blocks that, render Studio right here instead of leaving a blank frame.
-    if (host) { try { host.location.replace(window.location.href); } catch { setLiftFailed(true); } }
-  }, [host]);
-  useEffect(() => { if (isSignedIn && !nested) api("/me", getToken).catch((e) => setDenied(e.message)); }, [isSignedIn, nested, getToken]);
-  if (nested || !isLoaded) return null;
+  useEffect(() => { if (isSignedIn) api("/me", getToken).catch((e) => setDenied(e.message)); }, [isSignedIn, getToken]);
+  if (!isLoaded) return null;
   if (!isSignedIn) return <Navigate to="/sign-in" replace />;
   if (denied) return <div className="notice" data-testid="staging-access-denied"><h2>Access restricted</h2><p>{denied}</p><a href="/signout-with-chatgpt">Sign out</a></div>;
   return <iframe title="Argov Studio" className="studio-frame" src={`${API}/studio${window.location.search}${window.location.hash}`} data-testid="studio-frame" />;
@@ -95,21 +88,27 @@ function SignOut() {
   return <p className="notice" data-testid="signing-out-message">Signing out…</p>;
 }
 
-function Unavailable({ name }) {
-  return (
-    <div className="notice" data-testid="feature-unavailable-message">
-      <h2>{name} is not available in this staging build</h2>
-      <p>This area is planned for Stage 22B. No data was sent.</p>
-      <a href="/" target="_top">Return to Studio</a>
-    </div>
-  );
-}
-
+// Lift all internal routes out of the Studio iframe, never out of the Emergent preview.
 function App() {
+  const [insideStudio] = useState(() => {
+    try {
+      return window.parent !== window &&
+        window.parent.document.querySelector('[data-testid="studio-frame"]')?.contentWindow === window;
+    } catch { return false; }
+  });
+  const [fallback, setFallback] = useState(false);
+  useEffect(() => {
+    if (!insideStudio) return;
+    const timer = setTimeout(() => setFallback(true), 1500);
+    try { window.parent.location.replace(window.location.href); }
+    catch { setFallback(true); }
+    return () => clearTimeout(timer);
+  }, [insideStudio]);
+  if (insideStudio && !fallback) return null;
   return (
     <BrowserRouter>
       <ClerkAuthProvider>
-        <StagingBanner />
+        {!insideStudio && <StagingBanner />}
         <Routes>
           <Route path="/" element={<StudioFrame />} />
           <Route path="/sign-in/*" element={<AuthPage><SignIn routing="path" path="/sign-in" /></AuthPage>} />
@@ -117,8 +116,8 @@ function App() {
           <Route path="/admin-security" element={<AdminSecurity />} />
           <Route path="/governance" element={<Governance />} />
           <Route path="/signout-with-chatgpt" element={<SignOut />} />
-          <Route path="/welcome" element={<Unavailable name="The website and onboarding" />} />
-          <Route path="/support" element={<Unavailable name="The support desk" />} />
+          <Route path="/welcome" element={window.location.hash === "#manage" ? <Support /> : <Welcome />} />
+          <Route path="/support" element={<Support />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </ClerkAuthProvider>

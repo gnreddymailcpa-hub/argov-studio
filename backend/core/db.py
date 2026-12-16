@@ -30,6 +30,9 @@ ITEM = (["workspace_id", "position", "payload"], {"workspace_id": S, "position":
 
 # name -> (validator, indexes)
 COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
+    "support_requests": (_schema(["id", "owner", "text", "created"], {"id": S, "owner": S, "text": S, "created": S}),
+                         [IndexModel([("id", ASCENDING)], unique=True, name="ticket_id"),
+                          IndexModel([("owner", ASCENDING), ("created", DESCENDING)], name="user_recent")]),
     "users": (_schema(["user_id", "email", "env", "created_at"], {"user_id": S, "email": S, "email_verified": B, "env": {"enum": ["preview", "live"]}, "platform_role": {"enum": ["user", "super_admin"]}}),
               [IndexModel([("user_id", ASCENDING)], unique=True, name="user_id"), IndexModel([("email", ASCENDING)], name="email")]),
     "organizations": (_schema(["org_id", "name", "plan", "limit", "seats", "month", "used"], {"org_id": S, "name": {"bsonType": "string", "minLength": 1, "maxLength": 80}, "limit": I, "seats": I, "used": I, "suspended": B}),
@@ -128,6 +131,7 @@ async def ensure_schema():
         if name in WORKSPACE_CHILDREN and "ws_pos" in await db[name].index_information():
             await db[name].drop_index("ws_pos")  # replaced by the versioned index
         await db[name].create_indexes(indexes)
+    await db.restore_journal.create_index("state", name="state")
     await db.model_registry.update_one({"model_id": "openai:gpt-4.1-mini"}, {"$setOnInsert": {"model_id": "openai:gpt-4.1-mini", "provider": "openai", "name": "gpt-4.1-mini",
                                                                                                 "status": "approved", "created_at": now_iso()}}, upsert=True)
 

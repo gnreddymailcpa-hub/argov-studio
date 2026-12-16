@@ -33,6 +33,25 @@ async def healthz():
     return {"ok": True}
 
 
+class MaintenanceMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"] == "/api/healthz":
+            return await self.app(scope, receive, send)
+        from core import gate
+        from core.db import db
+        try:
+            async with gate.request_slot(db):
+                return await self.app(scope, receive, send)
+        except gate.Locked:
+            response = JSONResponse({"error": "Database maintenance. Retry shortly."}, 503,
+                                    headers={"Retry-After": "30", "Cache-Control": "no-store"})
+            await response(scope, receive, send)
+
+
+app.add_middleware(MaintenanceMiddleware)
 app.include_router(clerk_router)
 app.include_router(mfa_router)
 app.include_router(governance_router)
@@ -42,21 +61,22 @@ app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=[], all
 
 @app.on_event("startup")
 async def startup():
-    await ensure_schema()
     from core.governance import backfill_inventory
-    await backfill_inventory()
     from core import gate
     from core.db import db
     from core.meter import reconcile
     if await gate.journal_applying(db):
         logging.warning("Interrupted database restore detected: maintenance stays on until scripts/restore.py --rollback completes.")
         return
+    await db.platform_settings.create_index("key", name="key", unique=True)
     try:  # usage reconciliation and the budget rebuild run inside the recovery gate (no request can change spend meanwhile)
         async with gate.exclusive(db, "startup usage reconciliation", timeout=30):
+            await ensure_schema()
+            await backfill_inventory()
             await reconcile(rebuild=True)
     except gate.Locked as e:
         logging.warning("Startup reconciliation skipped: %s", e)
-        await reconcile()
+
 
 
 @app.on_event("shutdown")

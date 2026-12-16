@@ -25,6 +25,19 @@ async function flowAI(x,prompt,s,retries){
  await new Promise(resolve=>setTimeout(resolve,1000*2**attempt))
  }
 }
+async function runSavedFlow(f,s){
+ const simple=nodes=>Array.isArray(nodes)&&nodes.every(n=>n.type==='text'||(n.type==='branch'&&simple(n.yes)&&simple(n.no)))
+ if(!simple(f.nodes))return walkFlow(f.nodes,s.input,s)
+ if(cloud.pending&&!cloud.saving)await flush()
+ checkSession(s)
+ if(cloud.saving||cloud.pending||cloud.conflict||!s.agent.agentId)throw Error('Wait for the workflow to save and run again.')
+ const res=await fetch(scopedPath('/api/workflows/run'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:cloud.version,agentId:s.agent.agentId,index:s.agent.flows.indexOf(f)})})
+ const data=await res.json()
+ checkSession(s)
+ if(!res.ok)throw Error(data.error||'Workflow unavailable.')
+ data.trace.forEach(s.note)
+ return data.output
+}
 async function walkFlow(nodes,value,s){
  for(const n of nodes){
  checkSession(s)
@@ -170,7 +183,7 @@ function flowPage(){
  s.running=true;trace.replaceChildren();out.textContent=''
  let log={time:Date.now(),trigger:minutes?'Scheduled':'Manual',steps:[],state:'Completed'}
  s.warning=false;s.note=t=>{status.textContent=t;log.steps.push(t);el(trace,'p',t)}
- try{out.textContent=await walkFlow(f.nodes,s.input,s);if(s.warning)log.state='Completed with warnings'}
+ try{out.textContent=await runSavedFlow(f,s);if(s.warning)log.state='Completed with warnings'}
  catch(e){log.state=s.cancelled?'Stopped':/declined|cancelled/i.test(e.message)?'Declined':'Failed';out.textContent=e.message}
  s.running=false;log.ms=Date.now()-log.time;f.runs.unshift(log);f.runs.length=Math.min(30,f.runs.length);saveFlow();historyView()
  if(flowSession!==s)return

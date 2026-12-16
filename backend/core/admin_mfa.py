@@ -153,3 +153,31 @@ async def audit(request: Request, ident: Identity = Depends(current_identity)):
     if not (await mfa_elevated(request, ident)):
         raise HTTPException(status_code=403, detail="Super Admin MFA required.")
     return {"events": await Audit.recent("platform")}
+
+
+class UsageCorrection(Code):
+    event_id: str
+    input_tokens: int
+    output_tokens: int
+    cached: int = 0
+    not_charged: bool = False
+
+    class Config:
+        extra = "forbid"
+
+
+@router.post("/usage-correction")
+async def correct_usage(body: UsageCorrection, request: Request, ident: Identity = Depends(current_identity)):
+    from core import meter
+    _check_origin(request)
+    _require_admin(ident)
+    if not await mfa_elevated(request, ident) or not await _verify(ident, body.code, False):
+        raise HTTPException(403, "An elevated session and a fresh authenticator code are required.")
+    counts = body.input_tokens, body.output_tokens, body.cached
+    if (min(counts) < 0 or max(counts) > 10_000_000 or body.cached > body.input_tokens
+            or body.not_charged != (sum(counts) == 0)):
+        raise HTTPException(422, "Provide the provider's token counts or confirm zero usage.")
+    result = await meter.adjust_unconfirmed(body.event_id, *counts, ident.email, body.not_charged)
+    if result is None:
+        raise HTTPException(409, "No matching unconfirmed event.")
+    return result

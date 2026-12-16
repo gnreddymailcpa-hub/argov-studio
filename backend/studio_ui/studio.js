@@ -28,6 +28,13 @@ function el(parent,tag,t,cl){let x=document.createElement(tag);x.textContent=t||
 function action(parent,text,fn,primary){let b=btn(text,fn);if(primary)b.className='primary';parent.append(b)}
 function go(path){location.hash=path}
 function start(t){agents.push({...fresh(t),...prefs});save();go('edit-'+(agents.length-1))}
+function publicationLabel(x){
+ const status=cloud.publishStatus?.[x.agentId]
+ const base=x.published?'Published':'Draft'
+ const suffix={pending:'awaiting approval',approved:'approved, publish again',rejected:'rejected',expired:'approval expired',blocked:'blocked'}[status]
+ if(!suffix)return base
+ return base+' · '+(x.published?'new version ':status==='pending'?'':'publish request ')+suffix
+}
 function library(home){
 if(home){
 let h=el(page,'section','','hero');el(h,'h1',cloud.org?.brand?.message||'Build. Automate. Scale.');el(h,'p','Create an agent, connect its tools and run your first workflow.');action(h,'＋ Create agent',()=>go('p2'));action(h,'Explore workflows',()=>go('p13'))
@@ -35,7 +42,7 @@ let metrics=el(page,'div','','cards')
 for(let [label,count] of [['All agents',agents.length],['Published here',agents.filter(x=>x.published).length],['Draft only',agents.filter(x=>!x.published).length]]){let m=el(metrics,'section');el(m,'small',label);el(m,'strong',String(count),'metric')}
 el(page,'h2','Your agents')}
 let cards=el(page,'div','','cards')
-agents.forEach((x,i)=>{let c=el(cards,'section');el(c,'span',(x.published?'Published':'Draft')+(cloud.blockedIds?.has(x.agentId)?(x.published?' · new version awaiting approval':' · awaiting approval'):''),'tag');el(c,'h2',x.nameInput||'Untitled');el(c,'p',x.goal.slice(0,120));let r=el(c,'div','','row');action(r,'Edit',()=>go('edit-'+i),true);if(x.published)action(r,'Run',()=>go('run-'+i));if(!home){action(r,'Duplicate',()=>{agents.push({...structuredClone(x),agentId:undefined,flows:undefined,memory:undefined,recall:undefined,draftChat:undefined,liveChat:undefined,nameInput:x.nameInput+' copy',published:undefined});save();render()});if(x.published&&ownerPublicationOnly())return;if(x.published)action(r,'Unpublish',()=>{delete x.published;save();render()});action(r,'Delete',()=>{let b=modal('Delete this agent?');action(b,'Confirm deletion',()=>{agents.splice(i,1);save();$('modal').close();render()})})}})
+agents.forEach((x,i)=>{let c=el(cards,'section');el(c,'span',publicationLabel(x),'tag');el(c,'h2',x.nameInput||'Untitled');el(c,'p',x.goal.slice(0,120));let r=el(c,'div','','row');action(r,'Edit',()=>go('edit-'+i),true);if(x.published)action(r,'Run',()=>go('run-'+i));if(!home){action(r,'Duplicate',()=>{agents.push({...structuredClone(x),agentId:undefined,flows:undefined,memory:undefined,recall:undefined,draftChat:undefined,liveChat:undefined,nameInput:x.nameInput+' copy',published:undefined});save();render()});if(x.published&&ownerPublicationOnly())return;if(x.published)action(r,'Unpublish',()=>{delete x.published;delete cloud.publishStatus?.[x.agentId];save();render()});action(r,'Delete',()=>{let b=modal('Delete this agent?');action(b,'Confirm deletion',()=>{agents.splice(i,1);save();$('modal').close();render()})})}})
 if(!agents.length)action(page,'Create your first agent',()=>go('p2'))
 }
 function render(){

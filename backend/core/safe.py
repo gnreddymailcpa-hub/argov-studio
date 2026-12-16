@@ -1,5 +1,5 @@
 """Safe-update service: short exclusive leases for changes that span several documents (ownership, workspace commit and
-registry sync, publication). Leases expire on their own, so a crashed holder never blocks a resource for long."""
+registry sync, publication). Only the holder releases. A crashed holder requires offline recovery."""
 import asyncio
 import random
 from contextlib import asynccontextmanager
@@ -21,8 +21,8 @@ async def lease(key: str, ttl: int = 30, wait: float = 15):
     while True:
         now = datetime.now(timezone.utc)
         try:
-            await db.leases.update_one({"key": key, "$or": [{"token": None}, {"expires_at": {"$lte": now}}]},
-                                       {"$set": {"token": token, "expires_at": now + timedelta(seconds=ttl)}}, upsert=True)
+            await db.leases.update_one({"key": key, "token": None},
+                                       {"$set": {"token": token, "review_after": now + timedelta(seconds=ttl)}}, upsert=True)
             break
         except DuplicateKeyError:
             if loop.time() > deadline:

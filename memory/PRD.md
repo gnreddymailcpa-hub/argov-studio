@@ -88,3 +88,9 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - GitHub sync was completed independently by Codex; emergent-staging is at 7ab74b0 (authoritative).
 - Temporary download links removed.
 - Paid development paused; Argov is continuing the corrections via Codex. The workspace is kept for later integration, testing and staging deployment.
+
+## 2026-12-16 — Stage 22 candidate integrated
+- Pulled emergent-staging 261c2ec through the GitHub connector (read-only, nothing pushed).
+- Copied emergent/ into the workspace; auth, database, .env and data unchanged.
+- Backend and frontend rebuilt. Tests: 30 passed, 1 skipped. Production build OK.
+- Verified: Dashboard "Explore Argov Studio" opens /welcome onboarding with exactly 1 visible STAGING banner (evidence staging/evidence/s22_*.jpeg).

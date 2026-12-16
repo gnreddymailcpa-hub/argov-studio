@@ -70,6 +70,16 @@ async def estimate_usd(body):
 
 
 async def reserve(scope, name, body, per_minute, staging_cap):
+    from core import safe
+    try:
+        async with safe.lease("platform:budget"):
+            await _refresh_budget()
+            return await _reserve(scope, name, body, per_minute, staging_cap)
+    except safe.Busy:
+        return {"error": "Usage reconciliation busy. Retry later.", "status": 503}
+
+
+async def _reserve(scope, name, body, per_minute, staging_cap):
     rates = await Settings.get("pricing", PRICE_DEFAULTS)
     import json as _j
     size = len(_j.dumps({"input": body.get("input"), "instructions": body.get("instructions"), "tools": body.get("tools")}).encode())
@@ -80,7 +90,7 @@ async def reserve(scope, name, body, per_minute, staging_cap):
     hid = new_id()
     agent = body.get("agent") if isinstance(body.get("agent"), str) else "Agent"
     kind = body.get("kind") if body.get("kind") in ["Workflow", "Team", "Chat", "Builder"] else "Chat"
-    hold = {"time": int(time.time() * 1000), "month": month(), "tokens": ceiling + 1800, "cost": cost, "charge": round(cost * (1 + rates["markup"] / 100)),
+    hold = {"requires_dispatch": True, "time": int(time.time() * 1000), "month": month(), "tokens": ceiling + 1800, "cost": cost, "charge": round(cost * (1 + rates["markup"] / 100)),
             "byok": False, "rates": rates, "agent": agent[:100], "kind": kind}
 
     def upd(l):
@@ -112,12 +122,16 @@ async def reserve(scope, name, body, per_minute, staging_cap):
         await Ledgers.budget_adjust(-cost)
         return blocked
     ticket = {"scope": scope, "name": name, "id": hid}
-    try:  # usage journal: the event exists (at the reserved maximum) before anything is sent to the provider
-        await Ledgers.add_event(_event(ticket, hold, "InFlight"))
-    except Exception:
-        await settle(ticket, None, "cancelled")
-        raise
+    # A crash before the dispatch marker means the provider was never contacted.
+    await Ledgers.add_event(_event(ticket, hold, "InFlight", dispatched=False))
     return ticket
+
+
+async def mark_dispatch(ticket):
+    res = await db.usage_events.update_one(
+        {"event_id": ticket["id"], "state": "InFlight", "dispatched": False},
+        {"$set": {"dispatched": True}})
+    return bool(res.modified_count)
 
 
 def _event(ticket, h, state, **extra):
@@ -197,10 +211,11 @@ async def _finalize_event(event_id, record):
 
 
 async def _apply_budget(event_id, delta, flag="budget_applied"):
-    """Exactly once per event: the flag flips before the adjustment, so a crash can only leave spend over-reserved."""
-    res = await db.usage_events.update_one({"event_id": event_id, flag: {"$ne": True}}, {"$set": {flag: True}})
-    if res.modified_count and delta:
-        await Ledgers.budget_adjust(delta)
+    """Refresh from durable events instead of replaying a delta across two documents."""
+    from core import safe
+    async with safe.lease("platform:budget"):
+        await _refresh_budget()
+        await db.usage_events.update_one({"event_id": event_id}, {"$set": {flag: True}})
 
 
 async def reconcile(stale_ms=600000, rebuild=False):
@@ -225,7 +240,10 @@ async def reconcile(stale_ms=600000, rebuild=False):
     async for led in db.usage_ledgers.find({"pending": {"$ne": {}}}):
         for hid, h in list(led["pending"].items()):
             if now - h["time"] > stale_ms:
-                await settle({"id": hid, "scope": led["scope"], "name": led["name"]}, None, "Unconfirmed")
+                event = await db.usage_events.find_one({"event_id": hid})
+                unsent = h.get("requires_dispatch") and not (event or {}).get("dispatched")
+                await settle({"id": hid, "scope": led["scope"], "name": led["name"]}, None,
+                             "cancelled" if unsent else "Unconfirmed")
                 done += 1
     if rebuild:
         await recompute_budget()
@@ -236,14 +254,25 @@ async def recompute_budget():
     """Platform reservation rebuilt from the records themselves (every event at its recorded cost, plus open holds without an
     event). Overwrites the live total, so it is only allowed while the recovery gate holds and requests are drained."""
     from core import gate
-    if not await gate.active(db) or await db.inflight.count_documents({"expires_at": {"$gt": datetime.now(timezone.utc)}}):
+    if not await gate.active(db) or await db.inflight.count_documents(gate.pending()):
         raise RuntimeError("Budget rebuild needs the maintenance gate with no requests in flight.")
+    return await _refresh_budget()
+
+
+async def _refresh_budget():
+    # Include pending holds without an event (interrupted admission). During correction
+    # keep the higher amount reserved until the final event update is durable.
     total = 0
-    async for e in db.usage_events.find({}, {"cost": 1}):
-        total += int(e.get("cost") or 0)
-    ids = set(await db.usage_events.distinct("event_id"))
+    unmatched = {}
     async for led in db.usage_ledgers.find({"pending": {"$ne": {}}}, {"pending": 1}):
-        total += sum(int(h["cost"]) for hid, h in led["pending"].items() if hid not in ids)
+        unmatched.update(led.get("pending", {}))
+    async for e in db.usage_events.find({}, {"event_id": 1, "cost": 1, "state": 1, "adjustment.cost": 1}):
+        unmatched.pop(e["event_id"], None)
+        cost = int(e.get("cost") or 0)
+        if e.get("state") == "Adjusting":
+            cost = max(cost, e["adjustment"]["cost"])
+        total += cost
+    total += sum(int(h["cost"]) for h in unmatched.values())
     await db.platform_settings.update_one({"key": "ai_budget"}, {"$set": {"value.reserved": total}}, upsert=True)
     return total
 
@@ -283,15 +312,16 @@ async def _finish_adjustment(event_id):
         if l["policy"]["credits"] is not None:
             l["policy"]["credits"] -= a["charge"] - a["prev_charge"]
         done.append(event_id)
-        del done[:-1000]
+
     await mutate(e["scope"], e.get("name") or e["scope"], upd)
-    await _apply_budget(event_id, a["cost"] - a["prev_cost"], "adjust_budget_applied")
+
     await db.audit_log.update_one({"event_id": "usage-adjust-" + event_id}, {"$setOnInsert": {
         "event_id": "usage-adjust-" + event_id, "time": datetime.now(timezone.utc).isoformat(), "scope": "platform", "actor": a["operator"],
         "action": "usage_reconciled", "detail": f"{event_id}: {a['prev_cost']} -> {a['cost']} nano-USD ({a['state']})", "subject": e["scope"]}}, upsert=True)
     await db.usage_events.update_one({"event_id": event_id, "state": "Adjusting"}, {"$set": {
         "state": a["state"], "cost": a["cost"], "charge": a["charge"], "input": a["input"], "output": a["output"], "cached": a["cached"],
-        "reconciled_by": a["operator"], "reconciled_at": a["at"]}})
+        "reconciled_by": a["operator"], "reconciled_at": a["at"], "budget_applied": False}})
+    await _apply_budget(event_id, 0)
 
 
 async def report(scope, name, owner: bool):
