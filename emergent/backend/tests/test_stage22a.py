@@ -73,6 +73,7 @@ def test_contract_parity_with_node(client):
                 a.pop("agentId", None)  # additive governance field
         if isinstance(s["shape"], dict):
             s["shape"].pop("ids", None)  # additive: immutable agent ids returned on save
+            s["shape"].pop("publishStatus", None)  # additive requester-specific display metadata
             s["shape"].pop("notices", None)  # additive: blocked publications reported without blocking the save
             for holder in (s["shape"], s["shape"].get("organization")):
                 for m in (holder.get("members") or []) if isinstance(holder, dict) else []:
@@ -1125,6 +1126,8 @@ def test_closure_publish_approval(client):
     st, o = putb(pub())
     assert st == 200 and "needs approval" in o["notices"][0]["error"]
     gid = o["notices"][0]["decision"]["approval_id"]
+    assert call("GET", f"/api/workspace{q}", "B", None)[1]["publishStatus"] == {aid: "pending"}
+    assert call("GET", f"/api/workspace{q}", "A", None)[1]["publishStatus"] == {}
     assert call("POST", f"/api/governance/approvals/{gid}{q}", "A", {"decision": "approve"})[0] == 200
     # the save loses the version race: the approval is returned, nothing published
     assert putb(pub(), "stale-version")[0] == 409

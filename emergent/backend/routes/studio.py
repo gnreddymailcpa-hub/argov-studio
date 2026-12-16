@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from emergentintegrations.llm.chat import LlmChat
 
 from core import assets, gate, governance as gov, instructions as instr, meter, safe
+from core.publication_status import request_status
 from core.authz import UUID, load_org
 from core.admin_mfa import mfa_elevated
 from core.db import Audit, Orgs, RateLimits, Workspaces, db, new_id, now_iso
@@ -223,9 +224,9 @@ async def workspace(request: Request, ident: Identity = Depends(limited)):
     if request.method == "GET":
         ws, data = await Workspaces.load(wid)
         if data is not None:
-            await present(wid, ident.user_id, data)
+            publish_status = await present(wid, ident.user_id, data)
         admin = (await mfa_elevated(request, ident))
-        out = {"admin": admin, "account": ident.email, "version": (ws or {}).get("version", "") if data is not None else "", "data": data}
+        out = {"publishStatus": publish_status if data is not None else {}, "admin": admin, "account": ident.email, "version": (ws or {}).get("version", "") if data is not None else "", "data": data}
         if not admin:
             out["release"] = None
         return j(out)
@@ -255,9 +256,9 @@ async def org_workspace(request, ident, oid):
     data = data if data is not None else {"agents": []}
     viewer = member["role"] == "Viewer"
     if request.method == "GET":
-        await present(wid, ident.user_id, data)
+        publish_status = await present(wid, ident.user_id, data)
         shown = {"agents": [{"nameInput": a.get("nameInput"), "published": bool(a.get("published"))} for a in data["agents"]]} if viewer else data
-        return j({"account": ident.email, "organization": org_info(org, member, members, invites), "version": ws["version"], "data": shown})
+        return j({"publishStatus": {} if viewer else publish_status, "account": ident.email, "organization": org_info(org, member, members, invites), "version": ws["version"], "data": shown})
     if not same_origin(request) or not is_json(request) or viewer:
         return j({"error": "Organization access denied."}, 403)
     body, err = await body_json(request, 8_000_000)
@@ -392,6 +393,9 @@ async def present(wid, user_id, data):
         reg = live.get(a.get("agentId"))
         if a.get("published") and reg and (reg["lifecycle_status"] != "published" or reg.get("published_hash") != assets.fingerprint(a["published"])):
             a.pop("published")
+
+
+    return await request_status(db.approval_requests, wid, user_id, data.get("agents", []), assets.fingerprint)
 
 
 # ---------- AI run ----------

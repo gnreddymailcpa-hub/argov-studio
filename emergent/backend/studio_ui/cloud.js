@@ -20,6 +20,7 @@ async function boot(){
  if(j.onboarding){location.replace('/welcome#access');return}
  if(!r.ok)throw Error(j.error)
  cloud.release=j.release;cloud.admin=j.admin===true;$('adminLink').hidden=!cloud.admin
+ cloud.publishStatus=j.publishStatus||{}
  cloud.org=j.organization;cloud.account=j.account;cloud.version=j.version
  if(j.data){restore(j.data);cloud.lastShared=sharedKey()}
  else if(!cloud.admin)restore({agents:[fresh(templates[0])]})
@@ -72,7 +73,7 @@ async function flush(){
  if(r.ok&&!j.version)throw Error('Missing cloud save confirmation.')
  if(!r.ok){cloud.conflict=r.status===409;throw Error(j.error)}
  cloud.version=j.version;cloud.saving=false;cloud.lastShared=sentKey
- if(blocked.length){cloud.notice=blocked.map(n=>(n.name||x0(n.agentId)||'Agent')+': '+n.error).join(' ');cloud.blockedIds=new Set(blocked.map(n=>n.agentId));if(typeof render==='function')render()}
+ if(blocked.length){cloud.notice=blocked.map(n=>(n.name||x0(n.agentId)||'Agent')+': '+n.error).join(' ');for(const n of blocked)cloud.publishStatus[n.agentId]=n.decision?.effect==='REQUIRE_APPROVAL'?'pending':'blocked';if(typeof render==='function')render()}
  if(cloud.pending)return flush()
  syncText(cloud.notice?cloud.notice+' · Cloud saved':'Cloud saved · '+cloud.account)
  }catch(e){
