@@ -86,6 +86,7 @@ async function flush(){
  }
 }
 const CONVO=['recall','draftChat','liveChat']
+// Activity and tool records are versioned workspace data. Only conversation fields use the private endpoint.
 function sharedKey(){return JSON.stringify({...snapshot(),agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>!CONVO.includes(k))))})}
 async function saveConversations(){
  // chat history is private per user and saved without the shared workspace version, so colleagues never conflict
@@ -122,7 +123,7 @@ function accountPage(p){
  agents.forEach((y,i)=>sel.add(new Option(y.nameInput,i,false,target===i)))
  sel.onchange=()=>{target=+sel.value;render()}
  el(c,'h2','Remembered context')
- el(c,'p','These notes apply to draft test chats right away. Your changes are saved as a draft. Publish to make them available to users of the published agent. Notes and recalled messages go to OpenAI with the next request. Avoid secrets.')
+ el(c,'p','These notes apply to draft test chats right away. Your changes are saved as a draft. Publish to make them available to users of the published agent. Notes and recalled messages go to the configured AI provider with the next request. Avoid secrets.')
  let area=el(c,'textarea');area.rows=6;area.maxLength=4000;area.placeholder='Preferences, background or recurring instructions';area.value=x.memory||''
  area.oninput=()=>{x.memory=area.value;persist('studio1',agents)}
  let l=el(c,'label','Remember up to 12 recent messages per chat '),check=el(l,'input');check.type='checkbox';check.style.width='auto';check.checked=!!x.recall

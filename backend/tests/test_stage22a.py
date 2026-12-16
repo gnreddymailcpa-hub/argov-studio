@@ -1142,6 +1142,11 @@ def test_closure_publish_approval(client):
     from core.governance import backfill_inventory
     client.portal.call(backfill_inventory)
     assert db.assets.find_one({"asset_id": aid})["lifecycle_status"] == "draft"
+    from core.assets import fingerprint
+    # A crash after writing the intent used to bypass expiry on startup.
+    db.assets.update_one({"asset_id":aid},{"$set":{"publish_intent":{"hash":fingerprint(snap),"grant_id":gid}}})
+    client.portal.call(backfill_inventory)
+    assert db.assets.find_one({"asset_id":aid})["lifecycle_status"]=="draft"
     # a fresh approval is consumed exactly once by the committing save
     st, o = putb(pub())
     g2 = o["notices"][0]["decision"]["approval_id"]
@@ -1180,6 +1185,11 @@ def test_closure_usage_journal(client, fake_llm, monkeypatch):
     client.portal.call(meter.reconcile, 0)
     unc = db.usage_events.find_one({"event_id": left["event_id"]})
     assert unc["state"] == "Unconfirmed" and unc["cost"] == left["hold_cost"]
+    assert unc["charge"] == 0
+    ledger = db.usage_ledgers.find_one({"scope":scope})
+    assert meter.totals(ledger)["heldCredits"] == left["charge"]
+    assert client.portal.call(meter.adjust_unconfirmed,unc["event_id"],1000000,50000,0,"ops@staging.argov.test") is None
+    assert db.usage_events.find_one({"event_id":unc["event_id"]})["state"]=="Unconfirmed"
     # operator adjustment interrupted after it was recorded: resumed exactly once, cached tokens included
     res0 = db.platform_settings.find_one({"key": "ai_budget"})["value"]["reserved"]
     before = db.usage_ledgers.find_one({"scope": scope})["periods"]
@@ -1196,6 +1206,7 @@ def test_closure_usage_journal(client, fake_llm, monkeypatch):
     fin = db.usage_events.find_one({"event_id": unc["event_id"]})
     m = next(iter(before))
     after = db.usage_ledgers.find_one({"scope": scope})["periods"][m]
+    assert meter.totals(db.usage_ledgers.find_one({"scope":scope}))["heldCredits"] == 0
     assert fin["state"] == "Completed" and fin["cached"] == 20 and after["cached"] == before[m]["cached"] + 20
     assert after["input"] == before[m]["input"] + 60 and after["missing"] == before[m]["missing"] - 1
     assert db.audit_log.count_documents({"event_id": "usage-adjust-" + unc["event_id"]}) == 1
@@ -1374,6 +1385,14 @@ def test_server_schedules(client, monkeypatch):
     db.schedules.update_one(target, {"$set": {"due": 0}})
     assert not client.portal.call(schedules.tick, studio.execute_routing)
     toggle(True)
+    with monkeypatch.context() as context:
+        checks = iter([True,False])
+        async def pause_after_claim():
+            return next(checks)
+        context.setattr(schedules,"enabled",pause_after_claim)
+        assert client.portal.call(schedules.tick,studio.execute_routing)
+        waiting = db.schedules.find_one(target)
+        assert waiting["status"]=="scheduled" and waiting["due"]==0 and "runId" not in waiting
     client.portal.call(schedules.tick, studio.execute_routing)
     result = db.schedules.find_one(target)
     assert result["trace"] == ["Format text"] and result["status"] == "scheduled"
@@ -1408,6 +1427,7 @@ def test_saved_team_runtime(client, fake_llm, monkeypatch):
     monkeypatch.setattr(FakeChat, "send_message_with_tools", reply)
     status, result = call("POST", path, "B", body)
     assert status == 200 and result["text"] == "ok" and len(result["roles"]) == 3, result
+    assert result["plan"]==["Draft"] and result["contributions"][0]["output"]=="ok"
     assert len(SEEN) == 3
 
 
@@ -1456,3 +1476,205 @@ def test_controlled_mcp_and_rest(client, monkeypatch):
     assert "in stock" in call("POST", path, "B", data)[1]["output"]
     assert methods == ["initialize", "notifications/initialized", "tools/call"]
     assert client.portal.call(connectors.invoke, {**tool, "kind": "GET"}, {}) == "OK"
+
+
+def test_library_versions_sharing_and_pins(client):
+    call = call_as(client)
+    DB().rate_limits.delete_many({})
+    oid, q = _setup_org(call, "Skills", editor="B")
+    _join(call, q, "V", "Viewer")
+    path = "/api/library"+q
+
+    def items(who):
+        return call("GET", path, who, None)[1]["items"]
+
+    def post(who, action, asset=None, **fields):
+        if asset:
+            fields.update(id=asset["id"], revision=asset["revision"])
+        return call("POST", path, who, {"action": action, **fields})
+
+    skill = {"name": "Review", "body": "Check facts", "secret": "ignored"}
+    assert post("V", "create", kind="skill", content=skill)[0] == 403
+    assert post("B", "create", kind="skill", content=skill)[0] == 200
+    assert items("A") == [] and items("V") == []
+    first = items("B")[0]
+    assert "secret" not in first["history"][0]["content"]
+    assert post("B", "use", first)[0] == 403
+    assert post("B", "share", first, email=USERS["V"][1])[0] == 200
+    assert items("V")[0]["sharedVersion"] == 1
+    assert post("B", "unshare", items("B")[0])[0] == 200 and not items("V")
+    assert post("B", "submit", first)[0] == 409
+    assert post("B", "submit", items("B")[0])[0] == 200
+    assert post("B", "approve", items("B")[0])[0] == 403
+    assert post("A", "approve", items("A")[0])[0] == 200
+    assert items("V")[0]["released"] == 1
+    asset = items("B")[0]
+    other = call("POST", "/api/library", "B", {"action": "use", "id": asset["id"], "revision": asset["revision"]})
+    assert other[0] == 404
+    status, use = post("B", "use", asset)
+    assert status == 200
+    content = use.pop("content")
+    agent = {"nameInput": "Helper", "goal": "Review", "steps": ["Check"], "skills": [{**content, **use}]}
+    assert _save(call, q, [agent])[0] == 200
+    assert items("A")[0]["uses"][0]["version"] == 1
+    assert post("B", "edit", asset, content={"name": "Review", "body": "New rule"})[0] == 200
+    assert "New rule" not in str(items("A"))
+    assert post("B", "rollback", items("B")[0], version=1)[0] == 200
+    rolled = items("B")[0]
+    assert rolled["version"] == 3 and rolled["history"][2]["content"] == content
+    assert post("A", "duplicate", items("A")[0])[0] == 200
+    assert any(a["source"] == {"id": first["id"], "version": 1} for a in items("A"))
+    assert post("B", "deprecate", rolled)[0] == 200
+    assert post("A", "use", items("B")[0])[0] == 409
+    assert _save(call, q, [agent])[0] == 200
+    assert _save(call, q, [agent, {**agent, "nameInput": "Other"}])[0] == 409
+    agent["skills"][0]["body"] = "tampered"
+    assert _save(call, q, [agent])[0] == 409
+
+
+def test_library_personal_template(client):
+    call = call_as(client)
+    DB().rate_limits.delete_many({})
+    path = "/api/library"
+    data = {"name": "Support", "body": "Answer", "steps": ["Review"], "memory": "private", "permissions": {"calculate": "Allow"}}
+    post = lambda payload: call("POST", path, "A", payload)
+    assert post({"action": "create", "kind": "template", "content": data})[0] == 200
+    row = call("GET", path, "A", None)[1]["items"][0]
+    ref = {"id": row["id"], "revision": row["revision"]}
+    assert post({"action": "use", **ref})[1]["content"] == {k: data[k] for k in ("name", "body", "steps")}
+    assert post({"action": "customize", **ref, "content": {**data, "name": "Feedback"}})[0] == 200
+    assert post({"action": "edit", **ref, "content": {**data, "body": "Bearer abcdefghijklmnopqrstuvwxyz"}})[0] == 400
+    assert call("GET", path, "B", None)[1]["items"] == []
+
+
+def test_workspace_models(client, monkeypatch):
+    import json
+    import httpx
+    db = DB()
+    db.rate_limits.delete_many({})
+    db.platform_settings.update_one({"key":"ai_budget"},{"$set":{"value.reserved":0}},upsert=True)
+    call = call_as(client)
+    oid,q = _setup_org(call,"Models",editor="B")
+    scope = "org-"+oid
+    path = "/api/models"+q
+    profile = dict(workspace=scope,id="west",provider="custom",model="demo",billing="customer",
+                   region="eu",url="https://example.invalid/chat/completions",keyEnv="ARGOV_KEY_TEST",
+                   input=1,cached=0.5,output=2)
+    monkeypatch.setenv("ARGOV_MODELS",json.dumps([profile]))
+    monkeypatch.setenv("ARGOV_KEY_TEST","synthetic-key")
+    data = call("GET",path,"A",None)[1]
+    assert len(data["profiles"])==2 and "synthetic-key" not in str(data) and "keyEnv" not in str(data)
+    assert len(call("GET","/api/models","A",None)[1]["profiles"])==1
+    aid = _save(call,q,[{"nameInput":"Routed","goal":"Reply","steps":["Reply"]}])[1]["ids"][0]
+    cfg = dict(id="west",region="eu",fingerprint=data["profiles"][1]["fingerprint"],revision=0)
+    assert call("POST",path,"B",cfg)[0]==403
+    assert call("POST",path,"A",{**cfg,"region":"us"})[0]==409
+    assert call("POST",path,"A",cfg)[0]==200
+    assert call("POST",path,"A",cfg)[0]==409
+    run = dict(agentId=aid,input="hello",kind="Chat",agent="Routed")
+    assert call("POST","/api/run"+q,"A",run)[0]==403
+    assert call("POST",path,"A",{**cfg,"revision":1,"agents":[aid]})[0]==200
+    async def fake(self,url,headers,json):
+        assert url==profile["url"] and headers["Authorization"]=="Bearer synthetic-key" and json["model"]=="demo"
+        return httpx.Response(200,request=httpx.Request("POST",url),json={"choices":[{"message":{"content":"OK"}}],
+              "usage":{"prompt_tokens":10,"completion_tokens":4,"prompt_tokens_details":{"cached_tokens":2}}})
+    monkeypatch.setattr(httpx.AsyncClient,"post",fake)
+    assert call("POST","/api/run"+q,"B",run)==(200,{"text":"OK"})
+    event = db.usage_events.find_one({"scope":scope})
+    assert event["model"]=="custom:demo" and event["byok"] and event["cost"]==17000 and event["charge"]==0
+    assert call("GET","/api/costs"+q,"A",None)[1]["usage"]["byok"]==17000
+    monkeypatch.setenv("ARGOV_MODELS","[]")
+    assert call("POST","/api/run"+q,"A",run)[0]==503
+    monkeypatch.setenv("ARGOV_ROUTE_ALLOWLIST",json.dumps({scope:[]}))
+    assert not call("GET",path,"A",None)[1]["profiles"]
+    assert call("POST",path,"A",dict(id="default",revision=2,region="unspecified"))[0]==409
+    monkeypatch.setenv("ARGOV_ROUTE_ALLOWLIST","{}")
+    assert call("POST",path,"A",dict(id="default",revision=2,region="unspecified"))[0]==200
+
+
+def test_knowledge_approval_retrieval(client, fake_llm):
+    db = DB()
+    db.rate_limits.delete_many({})
+    db.platform_settings.update_one({"key":"ai_budget"},{"$set":{"value.reserved":0}},upsert=True)
+    call = call_as(client)
+    oid,q = _setup_org(call,"Knowledge",editor="B")
+    _join(call,q,"V","Viewer")
+    path = "/api/knowledge"+q
+    def post(who,action,**params):
+        return call("POST",path,who,dict(action=action,**params))
+    upload = dict(name="limits.csv",file=base64.b64encode(b"Topic,Window\nRefund,30 days\nDelivery,3 days\nPay,1 week\nVacation,10 days").decode())
+    assert post("V","create",**upload)[0]==403
+    assert post("B","create",name="broken.pdf",file="bad")[0]==400
+    st,out = post("B","create",**upload)
+    assert st==200,out
+    aid = out["id"]
+    ref = dict(id=aid,version=1)
+    assert post("A","read",**ref)[0]==404
+    assert post("B","submit",revision=1,**ref)[0]==200
+    assert post("B","approve",revision=2,**ref)[0]==403
+    assert post("A","approve",revision=2,**ref)[0]==200
+    result = post("V","search",query="reimbursement",**ref)[1]["results"]
+    assert result[0]["location"]=="CSV row 2"
+    assert call("POST","/api/knowledge","A",dict(action="read",**ref))[0]==404
+    agent = dict(nameInput="Service",goal="Answer questions",steps=["Answer"],knowledgeRefs=[ref])
+    agent["agentId"] = _save(call,q,[agent])[1]["ids"][0]
+    agent["published"] = dict(agent)
+    assert _save(call,q,[agent])[0]==200
+    assert post("B","edit",id=aid,revision=3,name="rules.txt",file=base64.b64encode(b"Refund in 99 days").decode())[0]==200
+    assert post("A","read",id=aid,version=2)[0]==404
+    run = dict(agentId=agent["agentId"],kind="Chat",input="reimbursement",mode="published")
+    st,out = call("POST","/api/run"+q,"B",run)
+    assert st==200,out
+    assert out["citations"][0]["version"]==1 and "CSV row 2" in out["text"]
+    assert "30 days" in str(SEEN[-1]["ref"]) and "99 days" not in str(SEEN[-1])
+    assert post("A","deprecate",revision=4,**ref)[0]==200
+    assert call("POST","/api/run"+q,"B",run)[0]==409
+    assert len(SEEN)==1
+
+
+def test_dead_worker_recovery(client):
+    import subprocess
+    from core import process_owner, gate
+    from core.db import db
+    store = DB()
+    live = process_owner.owner()
+    child = subprocess.Popen([sys.executable,"-c","import time;time.sleep(60)"])
+    try:
+        dead = process_owner.identity(child.pid)
+        assert not process_owner.exited(dead)
+    finally:
+        child.kill()
+        child.wait()
+    assert process_owner.exited(dead) and not process_owner.exited(live)
+    for tag,worker in [("dead",dead),("live",live),("foreign",dict(dead,boot="another host"))]:
+        store.leases.insert_one({"key":"test:"+tag,"worker":worker,"token":"holder"})
+    store.inflight.insert_one({"rid":"dead","worker":dead,"expires_at":None})
+    async def recover():
+        await process_owner.recover(db)
+        async with gate.exclusive(db,"startup usage reconciliation",timeout=2):
+            await process_owner.release_orphans(db)
+    client.portal.call(recover)
+    assert not store.inflight.find_one({"rid":"dead"})
+    assert store.leases.find_one({"key":"test:dead"})["token"] is None
+    for tag in ("live","foreign"):
+        assert store.leases.find_one({"key":"test:"+tag})["token"]=="holder"
+    store.leases.delete_many({"key":{"$in":["test:live","test:dead","test:foreign"]}})
+
+
+def test_offline_recovery_and_boot_preferences(client):
+    from scripts.recover_workers import inspect, recover
+    from core.db import db
+    store = DB()
+    call = call_as(client)
+    store.rate_limits.delete_many({})
+    assert call("GET","/api/security?session","A",None)[1]["policy"]["idle"]==15
+    assert call("GET","/api/legal?preference","A",None)[1]=={"remember":False}
+    store.leases.insert_one({"key":"legacy:test","token":"old"})
+    plan,_ = client.portal.call(inspect,db)
+    store.leases.update_one({"key":"legacy:test"},{"$set":{"token":"changed"}})
+    with pytest.raises(RuntimeError):
+        client.portal.call(recover,db,plan)
+    plan,_ = client.portal.call(inspect,db)
+    client.portal.call(recover,db,plan)
+    assert store.leases.find_one({"key":"legacy:test"})["token"] is None
+    assert store.audit_log.find_one({"action":"offline_worker_recovery","detail":plan})

@@ -61,4 +61,4 @@ async def execute(team, objective, agents, call):
         for i, m in enumerate(members):
             results.append(await work(i, m))
     text = await ask(slots[-1], {**shared, "results": results}, "Review contributions and return the final answer, marking uncertainties.")
-    return {"text": text, "roles": trace, "plan": tasks, "results": results}
+    return {"text": text, "roles": trace, "plan":tasks, "contributions":results}

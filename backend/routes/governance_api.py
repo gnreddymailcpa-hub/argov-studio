@@ -88,11 +88,11 @@ async def patch_agent(asset_id: str, body: AgentPatch, request: Request, ident: 
     fields = body.model_dump(exclude_none=True, exclude={"suspended", "reason"})
     if fields.get("risk_class") in ("high", "prohibited"):
         # raising risk on a published agent withdraws the published version until it is republished through the gate
-        cur = await db.assets.find_one({"asset_id": asset_id, "tenant_id": t.tenant_id})
+        cur = await db.assets.find_one({"asset_id": asset_id, "asset_type": "agent", "tenant_id": t.tenant_id})
         if cur and cur["lifecycle_status"] == "published" and cur["risk_class"] != fields["risk_class"]:
             fields.update(lifecycle_status="draft", published_hash=None, published_version=None, republish_required=True)
     if fields:
-        res = await db.assets.update_one({"asset_id": asset_id, "tenant_id": t.tenant_id, "lifecycle_status": {"$ne": "retired"}}, {"$set": {**fields, "updated_at": now_iso(), "updated_by": ident.email}})
+        res = await db.assets.update_one({"asset_id": asset_id, "asset_type": "agent", "tenant_id": t.tenant_id, "lifecycle_status": {"$ne": "retired"}}, {"$set": {**fields, "updated_at": now_iso(), "updated_by": ident.email}})
         if not res.matched_count:
             return deny("Agent not found in this workspace.", 404)
         await Audit.log(t.tenant_id, ident.email, "agent_governance_update", ", ".join(f"{k}={v}" for k, v in fields.items() if k not in ("published_hash", "published_version")), subject=asset_id)

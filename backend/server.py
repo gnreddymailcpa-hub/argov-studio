@@ -70,9 +70,12 @@ async def startup():
         logging.warning("Interrupted database restore detected: maintenance stays on until scripts/restore.py --rollback completes.")
         return
     await db.platform_settings.create_index("key", name="key", unique=True)
+    from core import process_owner
+    await process_owner.recover(db)
     try:  # usage reconciliation and the budget rebuild run inside the recovery gate (no request can change spend meanwhile)
         async with gate.exclusive(db, "startup usage reconciliation", timeout=30):
             await ensure_schema()
+            await process_owner.release_orphans(db)
             await backfill_inventory()
             await reconcile(rebuild=True)
             await db.schedules.update_many({"status": "running"}, {"$set": {"status": "paused", "reason": "Interrupted. Restart this schedule."}})

@@ -54,6 +54,12 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
     """ctx: tenant_id, workspace_id, user_id, role, kind (Chat|Workflow|Team|Builder|Publish), asset_id, model, tool, tool_args,
     tools_offered, input_hash, estimated_cost_usd. Authorization uses the immutable asset id only."""
     d = Decision()
+    from core.models import active
+    route = await active(ctx["tenant_id"])
+    if not route or ctx.get("route_revision", route["revision"]) != route["revision"]:
+        d.add("DENY", "Model policy changed or unavailable. Check AI Costs.")
+        return d, None
+    ctx["model"] = route["provider"] + ":" + route["model"]
     if ctx["role"] not in ("Owner", "Editor"):
         d.add("DENY", "Your role cannot run or publish agents. Ask an owner for Editor access.")
         return d, None
@@ -80,7 +86,12 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
             return d, agent
         if ctx.get("mode", "draft") == "draft" and ctx["kind"] != "Publish":
             d.add("MONITOR", "Draft test run (browser configuration) is monitored.")
-        if ctx["model"] not in agent.get("approved_model_ids", []):
+        approved = agent.get("approved_model_ids", [])
+        if route["id"] != "default" and (agent["asset_id"] not in route["agents"] or
+                (approved != [assets.DEFAULT_MODEL] and ctx["model"] not in approved)):
+            d.add("DENY", "An owner must approve this model for the agent in AI Costs.")
+            return d, agent
+        if route["id"] == "default" and ctx["model"] not in approved:
             d.add("DENY", f"Model {ctx['model']} is not approved for this agent.")
             return d, agent
         if ctx.get("tool"):
@@ -105,6 +116,8 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
     for p in matched:
         d.add(p["effect"], f"Policy: {p['name']}", p["policy_id"])
     ctx["policy_fingerprint"] = _hash(sorted((p["policy_id"], p["version"]) for p in matched))
+    if route["revision"]:
+        ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], route["revision"], ctx["model"], route["region"]])
     if d.effect == "REQUIRE_APPROVAL":
         await _approval_gate(d, ctx, agent, consume)
     return d, agent
@@ -210,8 +223,9 @@ async def backfill_inventory():
         for c in cfgs:  # committed snapshots already passed the publishing gate (it runs before the commit)
             a, snap = live.get(c["agentId"]), c.get("published")
             h = assets.fingerprint(snap) if isinstance(snap, dict) and snap else None
-            # never publish an unauthorized snapshot: the hash must have passed the gate (or a migrated record already live)
-            authorized = h is None or ((a or {}).get("publish_intent") or {}).get("hash") == h or \
-                bool(a and a.get("migrated_from") and a["lifecycle_status"] == "published" and not a.get("published_hash"))
+            # A consumed approval belongs to one live commit. Never replay it on restart.
+            intent = (a or {}).get("publish_intent") or {}
+            authorized = h is None or (intent.get("hash") == h and "grant_id" in intent and intent["grant_id"] is None) or (
+                not intent and a and a.get("migrated_from") and a["lifecycle_status"] == "published" and not a.get("published_hash"))
             if a and h != a.get("published_hash") and authorized and not (h and a.get("republish_required")):
                 await assets.set_published(a["asset_id"], h, "system:reconcile")

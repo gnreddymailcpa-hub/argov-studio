@@ -1,4 +1,4 @@
-const pages=['Dashboard','My Agents','Create Agent','Templates','Integrations','Knowledge Base','Analytics','Settings','Skills Library','Tools Library','Execution History','Memory','Account','Workflows','Teams','Organizations','Super Admin','AI Costs','Billing','Marketplace','Security & Privacy']
+const pages=['Dashboard','My Agents','Create Agent','Templates','Integrations','Knowledge Base','Analytics','Settings','Asset Library','Tools Library','Execution History','Memory','Account','Workflows','Teams','Organizations','Super Admin','AI Costs','Billing','Marketplace','Security & Privacy']
 const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M4 7h16v13H4z M12 7V3 M9 13v1 M15 13v1','M12 4v16M4 12h16','M3 4h18v16H3z M3 10h18 M11 10v10','M9 15l6-6 M7 10l-3 3a5 5 0 007 7l3-3 M10 7l3-3a5 5 0 017 7l-3 3','M3 5q5-2 9 1q4-3 9-1v15q-5-2-9-1q-4-1-9 1z M12 6v13','M4 20V10 M12 20V4 M20 20v-7','M3 6h18 M3 12h18 M3 18h18 M8 4v4 M16 10v4 M9 16v4']
 paths.push('M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',paths[4],paths[6],paths[5],paths[7],'M3 3h6v6H3z M15 15h6v6h-6z M9 6h9v9')
 paths.push('M4 20v-3a4 4 0 014-4h3a4 4 0 014 4v3 M9 4a3 3 0 100 6 3 3 0 000-6 M16 5a3 3 0 010 6 M17 14q4 0 4 6')
@@ -60,7 +60,7 @@ page.replaceChildren();page.hidden=!!match;document.querySelector('main').hidden
 if(match){idx=+match[2];if(!agents[idx]||match[1]==='run'&&!agents[idx].published)return go('p1');route();configure();if(ownerPublicationOnly())$('publish').hidden=true;$('saved').querySelector('button')?.addEventListener('click',()=>go('edit-'+idx));return}
 el(page,'h1',pages[p]);if(p===0&&cloud.org?.brand)enterpriseLink(page,cloud.org.brand);else if(p===0)el(page,'a','Explore Argov Studio').href='/welcome';if(p<2)return library(!p)
 if(p===2||p===3){el(page,'p','Choose a starting point. Each selection creates an editable draft.');let cards=el(page,'div','','cards');for(let t of (p===2?[templates.at(-1),...templates.slice(0,-1)]:templates.slice(0,-1))){let c=el(cards,'section');el(c,'h2',t[0]);el(c,'p',t[1]||'Describe your own agent from scratch.');action(c,t[1]?'Use template':'Start blank',()=>start(t),true)}return}
-if(p===20)return privacyPage();if(p===19)return marketplacePage();if(p===18)return billingPage();if(p===17)return costsPage();if(p===16)return adminPage();if(p===15)return organizationsPage();if(p===14)return teamPage();if(p===13)return flowPage();if(p>=11)return accountPage(p);if(p>=8)return extensions(p);toolsPage(p)
+if(p===5)knowledgePage();if(p===20)return privacyPage();if(p===19)return marketplacePage();if(p===18)return billingPage();if(p===17)return costsPage();if(p===16)return adminPage();if(p===15)return organizationsPage();if(p===14)return teamPage();if(p===13)return flowPage();if(p>=11)return accountPage(p);if(p>=8)return extensions(p);toolsPage(p)
 }
 $('list').onchange=()=>go('edit-'+$('list').value)
 $('create').onclick=()=>go('p2')
@@ -73,10 +73,9 @@ function toolsPage(p){
 let c=el(page,'section');c.style.marginTop='20px'
 if(p===4){
  integrationPage()
-el(c,'span',key?'Session key entered':server?'Server key configured':'Key required','tag')
-el(c,'h2','OpenAI · GPT-4.1 mini')
-el(c,'p','Generate workflow steps and run chats. Messages, instructions and attached notes go to OpenAI. Keys entered here expire on reload. API charges may apply.')
-action(c,'Manage connection',()=>$('connect').click(),true)
+el(c,'h2','AI models and providers')
+el(c,'p','Review the workspace model, processing region and token prices before sending data.')
+action(c,'Manage models',()=>openCosts(),true)
 el(c,'p','To try a workflow without an API key, open an agent and use Check workflow.')
 }
 if(p===5){

@@ -1,0 +1,106 @@
+"""Server-provisioned OpenAI-compatible routes, scoped to one workspace."""
+import hashlib
+import json
+import os
+import re
+from types import SimpleNamespace as Obj
+from urllib.parse import urlsplit
+
+import httpx
+from pymongo.errors import DuplicateKeyError
+
+from core.db import db, Settings, Audit
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def catalog(scope):
+    out = {"default": dict(id="default", provider="openai", model="gpt-4.1-mini",
+                           region="unspecified", billing="managed", ready=bool(os.getenv("EMERGENT_LLM_KEY")))}
+    for p in json.loads(os.getenv("ARGOV_MODELS", "[]")):
+        if p["workspace"] != scope:
+            continue
+        for field in ("id", "provider", "region", "model"):
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}", p[field]):
+                raise ValueError("Invalid model identifier")
+        u = urlsplit(p["url"])
+        local = p["billing"] == "local"
+        if (p["id"] in out or not u.hostname or u.username or u.password or u.query or u.fragment
+                or not (u.scheme == "https" or (local and u.scheme == "http" and u.hostname in {"localhost", "127.0.0.1", "::1"}))):
+            raise ValueError("Invalid model endpoint")
+        key = p.get("keyEnv", "")
+        if p["billing"] not in ("local", "customer", "managed") or ((key or not local) and not re.fullmatch("ARGOV_KEY_[A-Z0-9_]+", key)):
+            raise ValueError("Invalid model secret reference")
+        rates = {k: p[k] for k in ("input", "cached", "output")}
+        if not all(type(x) in (float, int) and 0 <= x <= 100000 for x in rates.values()) or rates["cached"] > rates["input"]:
+            raise ValueError("Invalid model rates")
+        if not local and (not rates["input"] or not rates["output"]):
+            raise ValueError("Remote rates required")
+        out[p["id"]] = {**{k: p[k] for k in ("id", "provider", "model", "region", "billing")},
+                        "rates": dict(rates, markup=0, byok=p["billing"] != "managed"),
+                        "ready": not key or bool(os.getenv(key)), "fingerprint": digest(p)}
+    allowed = json.loads(os.getenv("ARGOV_ROUTE_ALLOWLIST", "{}")).get(scope)
+    if allowed is None:
+        return out
+    if not isinstance(allowed, list):
+        return {}
+    return {k:v for k,v in out.items() if k in allowed}
+
+
+async def policy(scope):
+    return await Settings.get("models:"+scope, {"id": "default", "revision": 0, "agents": [], "region": "unspecified"})
+
+
+async def active(scope):
+    rule = await policy(scope)
+    p = catalog(scope).get(rule["id"])
+    if not p or p["region"] != rule["region"] or rule.get("fingerprint") != p.get("fingerprint"):
+        return None
+    return dict(p, revision=rule["revision"], agents=rule["agents"])
+
+
+async def configure(scope, actor, body):
+    p = catalog(scope).get(body.get("id")) if isinstance(body.get("id"), str) else None
+    ids = body.get("agents", [])
+    rev = body.get("revision")
+    if (not p or not p["ready"] or p["region"] != body.get("region") or p.get("fingerprint") != body.get("fingerprint")
+            or type(rev) is not int or not isinstance(ids, list) or len(ids)>1000 or any(not isinstance(i,str) for i in ids)):
+        return False
+    if ids and await db.assets.count_documents({"tenant_id":scope,"asset_type":"agent","asset_id":{"$in":ids}}) != len(ids):
+        return False
+    mid = p["provider"]+":"+p["model"]
+    await db.model_registry.update_one({"model_id":mid}, {"$setOnInsert":{"provider":p["provider"],"name":p["model"],"status":"approved"}}, upsert=True)
+    if not await db.model_registry.find_one({"model_id":mid,"status":"approved"}):
+        return False
+    value = dict(id=p["id"], region=p["region"], fingerprint=p.get("fingerprint"), agents=ids, revision=rev+1, actor=actor)
+    try:
+        result = await db.platform_settings.update_one({"key":"models:"+scope,"value.revision":rev},
+                                                       {"$set":{"value":value}}, upsert=rev==0)
+    except DuplicateKeyError:
+        return False
+    if not result.modified_count and not result.upserted_id:
+        return False
+    await Audit.log(scope, actor, "model_route", json.dumps(value), subject=mid)
+    return True
+
+
+async def send(scope, route, messages, tools):
+    p = next(p for p in json.loads(os.environ["ARGOV_MODELS"]) if p["workspace"] == scope and digest(p)==route["fingerprint"])
+    headers = {"Authorization":"Bearer "+os.environ[p["keyEnv"]]} if p.get("keyEnv") else {}
+    payload = dict(model=p["model"], messages=messages, max_tokens=1800)
+    if tools:
+        payload["tools"] = tools
+    async with httpx.AsyncClient(timeout=60, trust_env=False, follow_redirects=False) as client:
+        response = await client.post(p["url"], headers=headers, json=payload)
+        response.raise_for_status()
+        data = response.json()
+    message = data["choices"][0]["message"]
+    usage = data.get("usage") or {}
+    details = Obj(cached_tokens=(usage.get("prompt_tokens_details") or {}).get("cached_tokens",0))
+    calls = [Obj(id=t["id"], name=t["function"]["name"], raw_arguments=t["function"]["arguments"])
+             for t in message.get("tool_calls") or []]
+    return Obj(content=message.get("content"), tool_calls=calls,
+               usage=Obj(input_tokens=usage.get("prompt_tokens"), output_tokens=usage.get("completion_tokens")),
+               raw=Obj(usage=Obj(prompt_tokens_details=details)))

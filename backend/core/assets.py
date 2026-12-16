@@ -11,7 +11,7 @@ UUID = re.compile(r"^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$")
 
 ASSET_TYPES = {"agent", "team", "skill", "tool", "workflow", "prompt", "template", "knowledge", "connector", "mcp",
                "model_config", "guardrail", "policy", "approval_workflow", "evaluation", "solution"}
-ENABLED_TYPES = {"agent"}
+ENABLED_TYPES = {"agent", "skill", "template", "knowledge"}
 LOCAL_TOOLS = {"calculate", "statistics", "count_words", "format_json", "search_notes"}  # in-browser, no external effect
 DEFAULT_MODEL = "openai:gpt-4.1-mini"
 
@@ -104,7 +104,7 @@ async def authorize_publish(asset_id, published_hash, grant_id, actor):
 
 
 async def set_suspended(asset_id, tenant_id, suspended: bool, reason, actor):
-    res = await db.assets.update_one({"asset_id": asset_id, "tenant_id": tenant_id, "lifecycle_status": {"$ne": "retired"}},
+    res = await db.assets.update_one({"asset_id": asset_id, "asset_type": "agent", "tenant_id": tenant_id, "lifecycle_status": {"$ne": "retired"}},
                                      {"$set": {"operational_status": "suspended" if suspended else "active",
                                                "suspension": {"reason": reason, "by": actor, "at": now_iso()} if suspended else None,
                                                "updated_at": now_iso(), "updated_by": actor}})

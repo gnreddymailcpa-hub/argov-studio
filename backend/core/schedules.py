@@ -25,9 +25,10 @@ async def tick(execute):
             return False
         stamp = now()
         # Claim before execution. Interrupted jobs require explicit owner restart.
+        claim = new_id()
         job = await db.schedules.find_one_and_update(
             {"status": "scheduled", "due": {"$lte": stamp}},
-            {"$set": {"status": "running", "started": stamp}}, sort=[("due", 1)])
+            {"$set": {"status": "running", "started": stamp, "claim":claim}}, sort=[("due", 1)])
         if not job:
             return False
         result = {"status": "paused", "reason": "Review workspace access, agent status and saved workflow."}
@@ -48,7 +49,11 @@ async def tick(execute):
             if not ws:
                 return True
             body = {"version": ws["version"], "agentId": job["aid"], "index": job["index"]}
-            if not await db.schedules.find_one({"id": job["id"], "status": "running"}) or not await enabled():
+            if not await db.schedules.find_one({"id": job["id"], "status": "running", "claim":claim}):
+                return True
+            if not await enabled():
+                # Platform pause happened before dispatch. Keep the due time for resume.
+                result = {"status":"scheduled","reason":""}
                 return True
             response = await execute(ident, scope, "Owner", body, job["digest"])
             if response.status_code == 200:
@@ -57,7 +62,7 @@ async def tick(execute):
                 result = {"status": "scheduled", "reason": "", "due": now()+job["minutes"]*60,
                           "runId": run["runId"], "trace": run["trace"], "finished": now_iso()}
         finally:
-            await db.schedules.update_one({"id": job["id"], "status": "running"}, {"$set": result})
+            await db.schedules.update_one({"id": job["id"], "status": "running", "claim":claim}, {"$set": result,"$unset":{"claim":""}})
         return True
 
 

@@ -35,8 +35,12 @@ async function costsPage(){
  }
  }
  const report=await request(costTarget?endpoint+'?scope='+encodeURIComponent(costTarget):scopedPath('/api/costs'))
- const {usage:u,policy:p,pricing:rate}=report
- notice.textContent=report.month+' UTC · '+report.name+' · GPT-4.1 mini'
+ const {usage:u,policy:p}=report
+ const settings=await request(scopedPath('/api/models'))
+ const rate=settings.active?.rates||report.pricing
+ modelPanel(wrap,settings,request)
+ notice.textContent=report.month+' UTC · '+report.name+' · '+(settings.active?.model||'Route unavailable')
+ if(u.missing)el(wrap,'p',u.missing+' unconfirmed request(s). Estimated cost includes the maximum reserved amount pending reconciliation.','cost-alert')
  if(u.warnings.length)el(wrap,'section',u.warnings.join(' • '),'cost-alert')
  const metrics=el(wrap,'div','','cards')
  for(let [label,value] of [['Total tokens',(u.input+u.output).toLocaleString()],['Estimated provider cost',usd(u.managed+u.byok)],['Managed credits left',p.credits===null?'Unmetered balance':usd(p.credits-u.heldCredits)],['AI requests',String(u.calls)]]){
@@ -53,7 +57,7 @@ async function costsPage(){
  el(section,'p','Reserved '+usd(u.held)+' and '+u.heldTokens.toLocaleString()+' tokens. Caps include both key types. Credit deductions apply only to managed calls.')
  el(section,'small','Key policy · '+p.keys+' · Warning at '+p.threshold+'% · Estimates start from deployment. No payment is collected.')
  const prices=el(wrap,'section');prices.style.marginTop='16px'
- el(prices,'h2','Configured USD rates per million tokens')
+ el(prices,'h2',settings.active?'Active USD rates per million tokens':'Default USD rates per million tokens · AI paused')
  el(prices,'p','Input $'+rate.input+' · Cached $'+rate.cached+' · Output $'+rate.output+' · Managed markup '+rate.markup+'%')
  function amount(box,label,value,step='any'){
  el(box,'label',label)
@@ -96,8 +100,58 @@ async function costsPage(){
  el(past,'small','Last 200 attempts. A single workflow, team or chat can make several calls. No prompt text is recorded here.')
  if(!report.history.length)el(past,'p','Run an agent to start tracking usage.')
  for(let h of report.history){
- let d=el(past,'details');el(d,'summary',h.agent+' · '+h.kind+' · '+(h.state==='Completed'?usd(h.cost):h.state))
+ let d=el(past,'details');el(d,'summary',h.agent+' · '+(h.model||'openai:gpt-4.1-mini')+' · '+h.kind+' · '+(h.state==='Completed'?usd(h.cost):h.state))
  el(d,'p',new Date(h.time).toLocaleString()+' · '+(h.byok?'Customer':'Argov')+' key · '+h.input+' input · '+h.cached+' cached · '+h.output+' output · '+usd(h.charge)+' managed value')
  }
  }catch(e){notice.textContent=e.message}
+}
+
+function modelPanel(wrap,data,request){
+ const panel=el(wrap,'section'), current=data.active
+ el(panel,'h2','AI models and providers')
+ el(panel,'p',current?.ready?current.provider+' · '+current.model+' · '+current.region+' · '+current.billing:'AI paused. Ask an owner to check the configured route.')
+ el(panel,'small','Region labels come from administrator settings. Confirm data residency with the provider.')
+ if(!data.owner)return
+ const form=el(panel,'details')
+ el(form,'summary','Manage workspace model')
+ el(form,'p','Choose one provider and region for all runs, including drafting. Other routes are blocked. Ask your administrator to provision models and keys on the server.')
+ const select=el(form,'select')
+ select.style.maxWidth='100%'
+ select.setAttribute('aria-label','Model and region')
+ for(const p of data.profiles){
+  const opt=new Option(p.provider+' · '+p.model+' · '+p.region+' · '+p.billing+' · '+p.id,p.id)
+  opt.disabled=!p.ready
+  select.add(opt)
+ }
+ select.value=data.policy.id
+ const detail=el(form,'div'),notice=el(form,'p')
+ notice.setAttribute('role','status')
+ function update(){
+  detail.replaceChildren()
+  const p=data.profiles.find(x=>x.id===select.value)
+  if(!p?.ready)return
+  const boxes=[]
+  if(p.rates){
+   el(detail,'p','USD per million tokens · Input '+p.rates.input+' · Cached '+p.rates.cached+' · Output '+p.rates.output)
+   el(detail,'p','Approve agents for this route. Unselected agents cannot run.')
+   for(const a of data.agents){
+    const label=el(detail,'label')
+    label.style.display='block'
+    const box=el(label,'input')
+    box.type='checkbox';box.value=a.asset_id
+    box.checked=data.policy.id===p.id&&data.policy.agents.includes(a.asset_id)
+    label.append(' '+a.name+' · '+a.asset_id.slice(0,8))
+    boxes.push(box)
+   }
+  }
+  action(detail,'Apply model policy',async()=>{
+   if(!confirm('Change the model for future requests, including published agents?'))return
+   try{
+    await request(scopedPath('/api/models'),{revision:data.policy.revision,id:p.id,region:p.region,fingerprint:p.fingerprint,agents:boxes.filter(b=>b.checked).map(b=>b.value)})
+    server=true;connection();render()
+   }catch(e){notice.textContent=e.message}
+  },true)
+ }
+ select.onchange=update
+ update()
 }

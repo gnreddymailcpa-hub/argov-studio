@@ -1,0 +1,66 @@
+bringing up nodes...
+bringing up nodes...
+
+.......................................                                  [100%]
+==================================== ERRORS ====================================
+_______________ ERROR collecting tests/test_document_formats.py ________________
+tests/test_document_formats.py:8: in <module>
+    from core.knowledge import parse
+core/knowledge.py:12: in <module>
+    from core.db import db
+core/db.py:12: in <module>
+    db = client[os.environ["DB_NAME"]]
+                ^^^^^^^^^^^^^^^^^^^^^
+<frozen os>:679: in __getitem__
+    ???
+E   KeyError: 'DB_NAME'
+_______________ ERROR collecting tests/test_document_formats.py ________________
+tests/test_document_formats.py:8: in <module>
+    from core.knowledge import parse
+core/knowledge.py:12: in <module>
+    from core.db import db
+core/db.py:12: in <module>
+    db = client[os.environ["DB_NAME"]]
+                ^^^^^^^^^^^^^^^^^^^^^
+<frozen os>:679: in __getitem__
+    ???
+E   KeyError: 'DB_NAME'
+=============================== warnings summary ===============================
+tests/test_stage22a.py::test_contract_parity_with_node
+  /app/backend/core/admin_mfa.py:158: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class UsageCorrection(Code):
+
+tests/test_stage22a.py::test_contract_parity_with_node
+  /app/backend/server.py:63: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+tests/test_stage22a.py::test_contract_parity_with_node
+tests/test_stage22a.py::test_contract_parity_with_node
+  /root/.venv/lib/python3.11/site-packages/fastapi/applications.py:4681: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+tests/test_stage22a.py::test_contract_parity_with_node
+  /app/backend/server.py:91: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+ERROR tests/test_document_formats.py - KeyError: 'DB_NAME'
+ERROR tests/test_document_formats.py - KeyError: 'DB_NAME'
+39 passed, 1 skipped, 5 warnings, 2 errors in 44.96s
+1 passed in 1.90s

@@ -37,8 +37,9 @@ async function orchestrate(t,objective,s,preview){
  const result=await r.json()
  checkSession(s)
  if(!r.ok)throw Error(result.error||'Team stopped.')
- result.roles.forEach(role=>s.note('Done · '+role))
- return 'Plan\n'+(result.plan||[]).map((p,i)=>(i+1)+'. '+p).join('\n')+'\n\nSpecialist results\n'+(result.results||[]).map(x=>x.role+': '+x.output).join('\n\n')+'\n\nFinal review\n'+result.text
+ s.note('Manager plan',result.plan.join('\n'))
+ result.contributions.forEach(item=>s.note('Done · '+item.role,item.output))
+ return result.text
  }
  let shared={objective,context:t.context}
  let plan=await teamCall(t.manager,{...shared,specialists:t.members.map(({role,task})=>({role,task}))},'plan',s,preview)
@@ -115,7 +116,7 @@ function teamPage(){
  role(t.reviewer,'Final review')
  action(editor,'Delete team',()=>{if(confirm('Remove this team and its run history?')){teams.splice(teamIndex,1);storeTeams();render()}})
  el(monitor,'h2','Team run')
- el(monitor,'p','Live runs use up to '+(t.members.length+2)+' OpenAI calls. Assigned drafts contribute their instructions, skills, reference notes and memory. Their outputs can reach other roles. External tools are disabled here.')
+ el(monitor,'p','Live runs use up to '+(t.members.length+2)+' AI calls. Assigned drafts contribute their instructions, skills, reference notes and memory. Their outputs can reach other roles. External tools are disabled here.')
  let buttons=el(monitor,'div','','row'),preview=btn('Preview handoffs',()=>startRun(true)),live=btn('Run team',()=>startRun(false)),stop=btn('Stop',stopTeam)
  live.className='primary';stop.disabled=true;buttons.append(preview,live,stop)
  let status=el(monitor,'p','Ready'),result=el(monitor,'div'),trace=el(monitor,'div')
