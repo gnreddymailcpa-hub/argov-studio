@@ -39,7 +39,7 @@ async function organizationsPage(){
  list=(await orgRequest()).organizations
  if(orgId)info=await orgRequest(orgId)
  }catch(e){message.textContent=e.message;return}
- message.textContent='Switching reloads the workspace and clears session API keys. Organization editors share all saved content, including notes and memory.'
+ message.textContent='Switching reloads the workspace and clears session API keys. Editors share agent settings, notes and memory. Chats and individual activity stay private.'
  let options=el(mount,'div','','row')
  for(let item of list)if(item.id!==orgId)action(options,item.name,()=>switchWorkspace(item.id))
  if(info){
@@ -55,11 +55,11 @@ async function organizationsPage(){
  }else action(summary,'Open agent library',()=>go('p1'),true)
  enterpriseLink(summary,info.brand)
  if(info.role==='Owner'){
- action(summary,'White-label & enterprise',()=>enterprisePage(mount),true)
+ action(summary,'Subscription and usage',()=>go('p18'),true)
  const update=async data=>{await orgRequest(orgId,data);render()}
  let cards=el(mount,'div','','cards'),invite=el(cards,'section'),caps=el(cards,'section')
  el(invite,'h2','Invite a member')
- el(invite,'p','Share the single-use code yourself. It expires in seven days. Recipients also need access to this private Site.')
+ el(invite,'p','Share the single-use code yourself. It expires in seven days. Recipients also need access to this staging environment.')
  let email=input(invite,'Member email','email'),r=el(invite,'div','','row'),role=el(r,'select')
  role.add(new Option('Viewer · catalog only','Viewer'));role.add(new Option('Editor · edit and run','Editor'));role.add(new Option('Owner · manage and approve','Owner'))
  button(r,'Create code',async()=>{

@@ -1,8 +1,10 @@
+import Tenants from "@/pages/Tenants";
+import Operations from "@/pages/Operations";
 import { useEffect, useState } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from "react-router-dom";
-import { SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
-import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
+import { SignIn, SignUp, useAuth, useClerk } from "@/components/auth/Identity";
+import ClerkAuthProvider from "@/components/auth/Identity";
 import AdminSecurity from "@/pages/AdminSecurity";
 import Welcome from "@/pages/Welcome";
 import Support from "@/pages/Support";
@@ -29,7 +31,7 @@ function StagingBanner() {
   return (
     <div className="staging-banner" data-testid="staging-environment-banner">
       <b>STAGING</b><span>Synthetic test data only · Payments disabled</span>
-      {isSignedIn && <Link to="/governance" data-testid="banner-governance-link">Governance</Link>}
+      {isSignedIn && <Link to={"/governance"+window.location.search} data-testid="banner-governance-link">Governance</Link>}
       {me?.super_admin && <Link to="/admin-security" data-testid="banner-admin-security-link">Admin security{me.elevated ? " · verified" : ""}</Link>}
       {isSignedIn && <a href="/signout-with-chatgpt" data-testid="banner-sign-out-link">Sign out</a>}
     </div>
@@ -114,6 +116,8 @@ function App() {
           <Route path="/sign-in/*" element={<AuthPage><SignIn routing="path" path="/sign-in" /></AuthPage>} />
           <Route path="/sign-up/*" element={<AuthPage><SignUp routing="path" path="/sign-up" /></AuthPage>} />
           <Route path="/admin-security" element={<AdminSecurity />} />
+          <Route path="/tenants" element={<Tenants api={api} />} />
+          <Route path="/operations" element={<Operations api={api} />} />
           <Route path="/governance" element={<Governance />} />
           <Route path="/signout-with-chatgpt" element={<SignOut />} />
           <Route path="/welcome" element={window.location.hash === "#manage" ? <Support /> : <Welcome />} />

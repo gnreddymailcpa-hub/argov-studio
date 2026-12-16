@@ -1,0 +1,136 @@
+{
+ "candidate": "7448d77",
+ "org": "53a817b1-763f-434a-b3b8-98601e5fa1a6",
+ "results": [
+  {
+   "check": "Owner creates org, invites Editor, saves agent",
+   "result": "PASS",
+   "detail": "53a817b1-763f-434a-b3b8-98601e5fa1a6"
+  },
+  {
+   "check": "Editor route withheld for independent review",
+   "result": "PASS",
+   "detail": "[\"Saved workflow runs on the server under workspace routing policy.\", \"Independent owner approval required for this saved route.\", \"Waiting for an organization owner\"]"
+  },
+  {
+   "check": "Reason explains a saved server route (no 'Draft test run')",
+   "result": "PASS",
+   "detail": "[\"Saved workflow runs on the server under workspace routing policy.\", \"Independent owner approval required for this saved route.\", \"Waiting for an organization owner\"]"
+  },
+  {
+   "check": "Requester cannot self-approve",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Independent Owner approves",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Approved route runs once",
+   "result": "PASS",
+   "detail": "Review Priority request"
+  },
+  {
+   "check": "Attribution: approved by Owner, used by Editor",
+   "result": "PASS",
+   "detail": "{'status': 'used', 'used_by': 'bob+clerk_test@example.com', 'decided_by': 'alice+clerk_test@example.com', 'approver': None}"
+  },
+  {
+   "check": "Paused routing policy blocks runs",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Editor saves a reusable skill",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Editor saves a document",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Editor private skill and document not visible to Owner until submitted (private by design, STAGE23/25)",
+   "result": "PASS",
+   "detail": "Owner library list and knowledge list both empty; Editor create returned 200. Organization submission and review not exercised."
+  },
+  {
+   "check": "Owner sees plan limits and onboarding",
+   "result": "PASS",
+   "detail": "{'plan': 'Pilot', 'caps': {'limit': 500, 'seats': 10}, 'payments': None}"
+  },
+  {
+   "check": "Editor cannot view subscription (403)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Owner operations dashboard",
+   "result": "PASS",
+   "detail": "['workspace', 'generated', 'since', 'days', 'targets', 'agents', 'models', 'success']"
+  },
+  {
+   "check": "Owner operations report export",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Editor cannot open operations (403)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Owner sets service targets",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Editor cannot record incidents (403)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Open model incident blocks AI runs",
+   "result": "PASS",
+   "detail": "(200, 403, \"{'error': 'Blocked by governance: Model review \u00b7 Open incident', 'decision': {'effect': 'DENY', 'reasons': ['Draft test \")"
+  },
+  {
+   "check": "Incident resolved (reversible)",
+   "result": "PASS",
+   "detail": "None"
+  },
+  {
+   "check": "Owner evidence export",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Viewer reads governance inventory",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Viewer cannot open operations (403)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Viewer cannot create library assets (403)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Viewer reads reviews as non-owner only",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Administrator tenant list requires MFA (403 without elevation)",
+   "result": "PASS",
+   "detail": ""
+  }
+ ]
+}

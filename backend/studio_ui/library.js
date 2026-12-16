@@ -135,7 +135,7 @@ async function assetLibrary(bar,agent){
  const views=['My Assets','Shared with Me','Organization Library','Argov Certified','Marketplace','Starter collection']
  if(state.role==='Owner'&&!state.personal)views.push('Review queue')
  for(const view of views){
- const button=btn(view,()=>{if(view==='Marketplace')return go('p19');assetView=view;draw()})
+ const button=btn(view,()=>{if(view==='Marketplace'){if(location.hash==='#p19'){assetView='Starter collection';draw();return}return go('p19')};assetView=view;draw()})
  button.setAttribute('aria-pressed',String(view===assetView));if(view===assetView)button.className='primary'
  tabs.append(button)
  }

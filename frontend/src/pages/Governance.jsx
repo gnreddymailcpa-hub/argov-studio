@@ -1,6 +1,7 @@
+import Reviews from "./Reviews";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { useAuth } from "@clerk/react";
+import { useAuth } from "@/components/auth/Identity";
 import { api } from "@/App";
 
 const STATUS = { pending: "Pending", approved: "Approved", rejected: "Rejected", expired: "Expired", used: "Approved · used", invalidated: "Invalidated" };
@@ -117,7 +118,8 @@ function Approvals({ scope, getToken, path = "/governance/approvals" }) {
             <b>{r.agent_name} · v{r.agent_version}</b><span className={`badge ${r.status}`} data-testid={`approval-status-${r.approval_id}`}>{STATUS[r.status]}</span>
             <small>Action: {r.action}{r.tool ? ` (${r.tool})` : ""} · risk {r.risk_class || "—"} · requested by {r.requested_email} · {when(r.created_at)} · expires {when(r.expires_at)}</small>
             <small>Why: {(r.reasons || []).join(" · ")}</small>
-            {r.decided_by && <small>{STATUS[r.status]} by {r.decided_by} · {when(r.decided_at)}{r.decision_reason ? ` · ${r.decision_reason}` : ""}</small>}
+            {r.decided_by && <small>{r.status === "rejected" ? "Rejected" : "Approved"} by {r.decided_by} · {when(r.decided_at)}{r.decision_reason ? ` · ${r.decision_reason}` : ""}</small>}
+            {r.status === "used" && <small>{r.used_by ? `Used by ${r.used_by}` : "Used"} · {when(r.used_at)}</small>}
           </div>
           {r.can_decide && (
             <div className="gov-actions">
@@ -137,7 +139,10 @@ function Approvals({ scope, getToken, path = "/governance/approvals" }) {
 export default function Governance() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const [orgs, setOrgs] = useState([]);
-  const [scope, setScope] = useState("");
+  const [scope, setScope] = useState(() => {
+    const id = new URLSearchParams(window.location.search).get("org");
+    return id ? "?org=" + encodeURIComponent(id) : "";
+  });
   const [me, setMe] = useState(null);
   useEffect(() => {
     if (!isSignedIn) return;
@@ -148,16 +153,18 @@ export default function Governance() {
   return (
     <div className="admin-sec gov" data-testid="governance-page">
       <h1>Governance</h1>
+      <a className="button" href={`/operations${scope}`}>Operations dashboard</a>
       <p>Govern pillar · agent inventory, suspension and approvals. Enforcement happens on the server for every run.</p>
       <label htmlFor="gov-scope">Workspace</label>
-      <select id="gov-scope" value={scope} onChange={(e) => setScope(e.target.value)} data-testid="governance-workspace-select">
+      <select id="gov-scope" value={scope} onChange={(e) => { setScope(e.target.value); window.history.replaceState(window.history.state, "", "/governance"+e.target.value); }} data-testid="governance-workspace-select">
         <option value="">Personal workspace</option>
         {orgs.map((o) => <option key={o.id} value={`?org=${o.id}`}>{o.name}</option>)}
       </select>
+      <Reviews key={scope} scope={scope} getToken={getToken} api={api} />
       <Inventory scope={scope} getToken={getToken} />
       <Approvals scope={scope} getToken={getToken} />
       {me?.elevated && <Approvals scope="" getToken={getToken} path="/governance/fallback-approvals" />}
-      <a className="button" href="/" data-testid="governance-back-to-studio">Back to Studio</a>
+      <a className="button" href={"/"+scope} data-testid="governance-back-to-studio">Back to Studio</a>
     </div>
   );
 }

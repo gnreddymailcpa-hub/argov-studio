@@ -8,10 +8,15 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
-from emergentintegrations.llm.chat import LlmChat
+try:
+    from emergentintegrations.llm.chat import LlmChat
+except ModuleNotFoundError as exc:
+    if exc.name != "emergentintegrations" or os.getenv("EMERGENT_LLM_KEY"):
+        raise
+    LlmChat = None  # Portable installations use provisioned model routes only.
 
 from core import routing, knowledge, models, assets, governance as gov, instructions as instr, meter, safe
-from core import private_history, workflow, team_runtime, schedules
+from core import subscriptions, private_history, workflow, team_runtime, schedules
 from core.publication_status import request_status
 from core.authz import UUID, load_org
 from core.admin_mfa import mfa_elevated
@@ -136,6 +141,18 @@ async def organizations(request: Request, ident: Identity = Depends(limited)):
         await Orgs.create(org, {"user_id": ident.user_id, "email": ident.email})
         await Audit.log("org-" + org["org_id"], ident.email, "create", name)
         return j({"id": org["org_id"]})
+    if request.method == "GET":
+        return await org_request(oid,request,body,ident)
+    if not UUID.fullmatch(oid):
+        return j({"error":"Invalid organization."},403)
+    try:
+        async with safe.lease("org:"+oid):
+            return await org_request(oid,request,body,ident)
+    except safe.Busy:
+        return j({"error":"Organization busy. Retry shortly."},409)
+
+
+async def org_request(oid,request,body,ident):
     org, member, err = await load_org(oid, ident)
     if err:
         return err
@@ -169,11 +186,14 @@ async def org_action(org, member, members, invites, body, ident):
         address, role = str(body.get("email") or "").strip().lower(), body.get("role")
         if action == "limits":
             lim, seats = body.get("limit"), body.get("seats")
+            org["caps"] = subscriptions.caps(org)
+            if type(lim) is not int or type(seats) is not int:
+                return j({"error":"Enter whole numbers."},400)
             if org.get("caps") and (seats > org["caps"]["seats"] or lim > org["caps"]["limit"]):
                 return j({"error": "Requested limits exceed the assigned plan."}, 400)
             if not (isinstance(lim, int) and 0 <= lim <= 1_000_000 and isinstance(seats, int) and len(members) + len(invites) <= seats <= 100):
                 return j({"error": "Choose 0–1,000,000 calls and up to 100 seats, including pending invites."}, 400)
-            await Orgs.update(oid, {"limit": lim, "seats": seats})
+            await Orgs.update(oid, {"limit": lim, "seats": seats, "caps": org["caps"]})
         elif action == "invite":
             if role not in ("Viewer", "Editor", "Owner") or not re.match(r"^\S+@\S+\.\S+$", address) or len(address) > 254 or any(m["email"] == address for m in members):
                 return j({"error": "Enter a valid new member and role."}, 400)
@@ -190,19 +210,18 @@ async def org_action(org, member, members, invites, body, ident):
         elif action in ("remove", "role"):
             if action == "role" and role not in ("Viewer", "Editor"):
                 return j({"error": "Invalid membership change."}, 400)
-            async with safe.lease("org:" + oid):  # ownership changes are serialized and re-checked on fresh membership
-                members = await Orgs.members(oid)
-                me_now = next((m for m in members if m["user_id"] == ident.user_id), None)
-                target = next((m for m in members if m["user_id"] == body.get("uid")), None)
-                owners = [m for m in members if m["role"] == "Owner"]
-                if not me_now or me_now["role"] != "Owner" or not target:
-                    return deny
-                if target["role"] == "Owner" and len(owners) < 2:
-                    return j({"error": "An organization must keep at least one Owner. Invite another Owner first."}, 400)
-                if action == "remove":
-                    await db.memberships.delete_one({"org_id": oid, "user_id": target["user_id"]})
-                else:
-                    await db.memberships.update_one({"org_id": oid, "user_id": target["user_id"]}, {"$set": {"role": role}})
+            members = await Orgs.members(oid)
+            me_now = next((m for m in members if m["user_id"] == ident.user_id), None)
+            target = next((m for m in members if m["user_id"] == body.get("uid")), None)
+            owners = [m for m in members if m["role"] == "Owner"]
+            if not me_now or me_now["role"] != "Owner" or not target:
+                return deny
+            if target["role"] == "Owner" and len(owners) < 2:
+                return j({"error": "An organization must keep at least one Owner. Invite another Owner first."}, 400)
+            if action == "remove":
+                await db.memberships.delete_one({"org_id": oid, "user_id": target["user_id"]})
+            else:
+                await db.memberships.update_one({"org_id": oid, "user_id": target["user_id"]}, {"$set": {"role": role}})
         else:
             return deny
     await Audit.log("org-" + oid, ident.email, action, address if action != "join" else ident.email)
@@ -722,6 +741,8 @@ async def schedules_api(request: Request, ident: Identity = Depends(limited)):
         if removed.deleted_count:
             await Audit.log(scope, ident.email, "schedule_stopped", subject=body["id"])
         return j({"ok": True})
+    if not (info[0] or {}).get("schedules_enabled",True):
+        return j({"error":"Background scheduling is disabled for this plan."},403)
     if not await schedules.enabled():
         return j({"error": "Background runs paused by the administrator."}, 409)
     aid, index, minutes = body.get("agentId"), body.get("index"), body.get("minutes")
@@ -963,8 +984,7 @@ async def execute_agent(request, ident, body):
         await gov.audit(execution_id, ctx, agent, "decision", decision, "denied")
         return j({"error": ticket["error"]}, ticket["status"])
     if org:
-        res = await db.organizations.update_one({"org_id": oid, "used": {"$lt": org["limit"]}}, {"$inc": {"used": 1}})
-        if res.modified_count == 0:
+        if not await subscriptions.reserve_call(oid):
             await meter.settle(ticket, None, "cancelled")
             decision.add("DENY", "Organization monthly AI request limit reached.")
             await gov.audit(execution_id, ctx, agent, "decision", decision, "denied")
@@ -973,7 +993,7 @@ async def execute_agent(request, ident, body):
         # the approval is consumed only after budget and quota accepted the run; a lost race refunds both
         await meter.settle(ticket, None, "cancelled")
         if org:
-            await db.organizations.update_one({"org_id": oid}, {"$inc": {"used": -1}})
+            await subscriptions.refund_call(oid,org["month"])
         decision.add("DENY", "This approval was already used by another run.")
         await gov.audit(execution_id, ctx, agent, "decision", decision, "denied")
         return j({"error": "This approval was already used. Run the agent again to request a new approval.", "decision": decision.as_dict()}, 409)
@@ -981,9 +1001,13 @@ async def execute_agent(request, ident, body):
     fn = [t for t in tools if t.get("type") == "function"]
     definitions = [{"type":"function", "function":{"name":t["name"], "description":t.get("description",""), "parameters":t.get("parameters") or {"type":"object","properties":{}}}} for t in fn]
     if route != await models.active(scope):
+        if org:
+            await subscriptions.refund_call(oid,org["month"])
         await meter.settle(ticket, None, "cancelled")
         return j({"error":"Model settings changed. Retry."},409)
     if not await meter.mark_dispatch(ticket):
+        if org:
+            await subscriptions.refund_call(oid,org["month"])
         return j({"error": "Usage reservation unavailable. No AI request sent."}, 503)
     try:
         if route["id"] != "default":

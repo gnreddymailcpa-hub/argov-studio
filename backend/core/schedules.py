@@ -40,8 +40,8 @@ async def tick(execute):
             ident = Identity(job["uid"], "", user["email"], True, "user")
             scope = job["scope"]
             if scope.startswith("org-"):
-                _, member, err = await load_org(scope[4:], ident)
-                if err or not member or member["role"] != "Owner":
+                organization, member, err = await load_org(scope[4:], ident)
+                if err or not member or member["role"] != "Owner" or not organization.get("schedules_enabled",True):
                     return True
             elif scope != "person-" + ident.user_id:
                 return True

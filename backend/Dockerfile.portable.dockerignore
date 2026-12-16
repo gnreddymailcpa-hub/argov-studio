@@ -1,0 +1,15 @@
+**
+!requirements.txt
+!server.py
+!clerk_auth.py
+!core/
+!core/*.py
+!routes/
+!routes/*.py
+!scripts/
+!scripts/*.py
+!studio_ui/
+!studio_ui/**
+**/__pycache__
+**/.env*
+**/*.gz

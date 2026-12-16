@@ -30,6 +30,8 @@ ITEM = (["workspace_id", "position", "payload"], {"workspace_id": S, "position":
 
 # name -> (validator, indexes)
 COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
+    "ai_reviews": (_schema(["tenant_id","subject","revision"], {"tenant_id":S,"subject":S,"revision":I}),
+                   [IndexModel([("tenant_id",1),("subject",1),("revision",-1)], unique=True, name="review_revision")]),
     "connection_vault": (_schema(["scope", "rev"], {"scope": S, "rev": S}), [IndexModel([("scope",1)],name="connection_scope")]),
     "routing_runs": (_schema(["scope","runId","started","status"],{"scope":S,"runId":S,"started":S,"status":S}),
                      [IndexModel([("scope",ASCENDING),("started",DESCENDING)],name="routing_history")]),

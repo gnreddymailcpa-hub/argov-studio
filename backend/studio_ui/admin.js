@@ -2,6 +2,7 @@ async function adminPage(){
  if(!cloud.admin)return el(page,'p','Open your personal workspace with the Argov platform owner account to manage organizations.')
  const root=el(page,'div'),bar=el(root,'div','','row')
  el(bar,'span','Argov Technologies · Owner','tag')
+ el(bar,'a','Tenant subscriptions').href='/tenants'
  el(bar,'a','Website & enquiries').href='/welcome#manage'
  action(bar,'Launch Center',()=>launchCenter(root),true)
  action(bar,'Commercial activation',()=>activationPanel(root))

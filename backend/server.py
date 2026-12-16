@@ -1,3 +1,4 @@
+import os
 import asyncio
 import logging
 import sys
@@ -18,6 +19,7 @@ from core.db import client, ensure_schema  # noqa: E402
 from core.admin_mfa import router as mfa_router  # noqa: E402
 from routes.governance_api import router as governance_router  # noqa: E402
 from routes.studio import router as studio_router  # noqa: E402
+from routes.tenants import router as tenant_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 app = FastAPI(title="Argov Studio API (staging)")
@@ -53,9 +55,11 @@ class MaintenanceMiddleware:
 
 
 app.add_middleware(MaintenanceMiddleware)
-app.include_router(clerk_router)
+if os.getenv("ARGOV_IDENTITY", "clerk") == "clerk":
+    app.include_router(clerk_router)
 app.include_router(mfa_router)
 app.include_router(governance_router)
+app.include_router(tenant_router)
 app.include_router(studio_router)
 app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=[], allow_methods=["GET", "POST", "PUT"], allow_headers=["*"])
 

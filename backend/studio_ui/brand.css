@@ -78,3 +78,17 @@ header .companyLogo+span small{display:block;font-size:12px}
 .launchPass{color:#07563d;background:#d9f6ed}.launchPending{background:#fff0d5;color:#804412}
 .launchMetric{background:var(--soft);border:1px solid var(--border);border-radius:12px;padding:16px;margin:5px 0}
 .launchMetric strong{display:block;font-size:24px;margin-top:6px}
+
+aside .navToggle{display:none}
+aside a[aria-current=page]{font-weight:700}
+aside a:focus-visible,aside .navToggle:focus-visible{outline:2px solid #b8abff;outline-offset:-2px}
+@media(max-width:760px){
+ body aside:not([hidden]){display:block;position:sticky;top:0;z-index:20;white-space:normal;max-height:70vh;overflow-y:auto}
+ aside .navToggle{display:block;width:100%;text-align:left;padding:10px 14px;background:#222d4c;color:white;border:1px solid #455477}
+ body aside:not(.expanded) a{display:none}
+ body aside.expanded h3{display:block;margin-top:14px}
+ body aside.expanded a{display:flex;min-height:44px}
+ .topline{flex-wrap:wrap;height:auto}
+ #sync{overflow-wrap:anywhere;min-width:0}
+ #page input,#page select,#page textarea,#page button{max-width:100%}
+}

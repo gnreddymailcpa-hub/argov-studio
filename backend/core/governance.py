@@ -84,7 +84,9 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
         if agent["risk_class"] == "prohibited":
             d.add("DENY", "This agent is classified as prohibited risk.")
             return d, agent
-        if ctx.get("mode", "draft") == "draft" and ctx["kind"] != "Publish":
+        if "route_review" in ctx:
+            d.add("MONITOR", "Saved workflow runs on the server under workspace routing policy.")
+        elif ctx.get("mode", "draft") == "draft" and ctx["kind"] != "Publish":
             d.add("MONITOR", "Draft test run (browser configuration) is monitored.")
         approved = agent.get("approved_model_ids", [])
         if route["id"] != "default" and (agent["asset_id"] not in route["agents"] or
@@ -118,8 +120,14 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
     for p in matched:
         d.add(p["effect"], f"Policy: {p['name']}", p["policy_id"])
     ctx["policy_fingerprint"] = _hash(sorted((p["policy_id"], p["version"]) for p in matched))
+    if route.get("boundary"):
+        ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], "boundary", route["boundary"]])
     if route["revision"]:
         ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], route["revision"], ctx["model"], route["region"]])
+    from core.responsibility import enforce
+    revisions = await enforce(ctx, agent, route, d)
+    if revisions:
+        ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], revisions])
     if d.effect == "REQUIRE_APPROVAL":
         await _approval_gate(d, ctx, agent, consume)
     return d, agent
@@ -139,16 +147,20 @@ async def expire_approvals(tenant_id=None):
     await db.approval_requests.update_many(q, {"$set": {"status": "expired"}})
 
 
-async def consume_grant(grant_id) -> bool:
-    res = await db.approval_requests.find_one_and_update({"approval_id": grant_id, "status": "approved", "expires_at": {"$gt": datetime.now(timezone.utc)}},
-                                                         {"$set": {"status": "used", "used_at": now_iso()}})
+async def consume_grant(grant_id, *, actor=None) -> bool:
+    query = {"approval_id": grant_id, "status": "approved", "expires_at": {"$gt": datetime.now(timezone.utc)}}
+    changes = {"status": "used", "used_at": now_iso()}
+    if actor is not None:
+        query.update(requested_by=actor["user_id"], tenant_id=actor["tenant_id"])
+        changes.update(used_by=actor["email"], used_by_id=actor["user_id"])
+    res = await db.approval_requests.find_one_and_update(query, {"$set": changes})
     return res is not None
 
 
 async def release_grant(grant_id):
     """Returns a grant consumed by a save that did not commit; an expired grant stays used."""
     await db.approval_requests.update_one({"approval_id": grant_id, "status": "used", "expires_at": {"$gt": datetime.now(timezone.utc)}},
-                                          {"$set": {"status": "approved"}, "$unset": {"used_at": ""}})
+                                          {"$set": {"status": "approved"}, "$unset": {"used_at": "", "used_by": "", "used_by_id": ""}})
 
 
 async def _approval_gate(d: Decision, ctx, agent, consume=True):

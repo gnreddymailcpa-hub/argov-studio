@@ -93,7 +93,7 @@ async def dispatch(ctx, flow, request_id, scheduled):
                             attempts=attempt+1,approval=decision.approval_id)
     if settings!=await policy(scope):
         return await finish("blocked",{"error":"Workspace policy changed. Reload."},409)
-    if decision.grant_id and not await gov.consume_grant(decision.grant_id):
+    if decision.grant_id and not await gov.consume_grant(decision.grant_id, actor=ctx):
         return await finish("blocked",{"error":"Approval expired or already used."},409)
     await gov.audit(eid,ctx,agent,"workflow",decision,"completed")
     return await finish("completed",result,200,attempts=attempt+1,trace=result["trace"],approval=decision.grant_id)

@@ -1,0 +1,109 @@
+..........................F.........................F...                 [100%]
+=================================== FAILURES ===================================
+______________________ test_m3b_restore_legacy_approvals _______________________
+
+client = <starlette.testclient.TestClient object at 0xfd6b62611990>
+
+    def test_m3b_restore_legacy_approvals(client):
+        """R-BUG-075: approval rows from an older schema restore as invalidated instead of failing validation."""
+        db = DB()
+        env = {**os.environ, "DB_NAME": "argov_pytest_22a", "BACKUP_DIR": "/tmp/argov-pytest-backups"}
+        cwd = Path(__file__).parent.parent
+        sh = lambda *a: subprocess.run([sys.executable, *a], cwd=cwd, env=env, capture_output=True, text=True)
+        folder = json.loads(sh("scripts/backup.py", "--out", "/tmp/argov-pytest-backups").stdout.strip().splitlines()[-1])["backup"]
+        from bson import json_util
+        rows = json_util.loads(gzip.decompress((Path(folder) / "approval_requests.json.gz").read_bytes()))
+        rows.append({"approval_id": "legacy-1", "tenant_id": "org-legacy", "status": "approved", "agent_id": "a"})
+        raw = json_util.dumps(rows).encode()
+        (Path(folder) / "approval_requests.json.gz").write_bytes(gzip.compress(raw))
+        man = json.loads((Path(folder) / "manifest.json").read_text())
+        man["collections"]["approval_requests"].update(sha256=hashlib.sha256(raw).hexdigest(), count=len(rows))
+        (Path(folder) / "manifest.json").write_text(json.dumps(man))
+        iso = "argov_pytest_restore_legacy"
+        r = sh("scripts/restore.py", folder, "--target", iso, "--force")
+>       assert r.returncode == 0, r.stderr + r.stdout
+E       AssertionError: An interrupted restore was detected (started 2026-12-16T15:47:23.388998+00:00). Run with --rollback --target argov_pytest_restore_legacy first.
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/root/.venv/bin/python', 'scripts/restore.py', '/tmp/argov-pytest-backups/argov-20261216T15490...etected (started 2026-12-16T15:47:23.388998+00:00). Run with --rollback --target argov_pytest_restore_legacy first.\n').returncode
+
+tests/test_stage22a.py:910: AssertionError
+________________________ test_stage29_keys_and_transfer ________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfd6afbebe910>
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-1/test_stage29_keys_and_transfer0')
+
+    def test_stage29_keys_and_transfer(monkeypatch,tmp_path):
+        import pytest
+        from cryptography.fernet import Fernet, InvalidToken
+        from core.sovereignty import vault
+        from scripts.portable import transfer
+        for name in ("ARGOV_CMK_OLD","ARGOV_CMK_NEW","ARGOV_TRANSFER_KEY"):
+            monkeypatch.setenv(name,Fernet.generate_key().decode())
+        monkeypatch.setenv("ARGOV_VAULT_KEYS",json.dumps({"org-a":["ARGOV_CMK_OLD"],"org-b":["ARGOV_CMK_NEW"]}))
+        old=vault("org-a").encrypt(b"private")
+        with pytest.raises(InvalidToken):
+            vault("org-b").decrypt(old)
+        monkeypatch.setenv("ARGOV_VAULT_KEYS",json.dumps({"org-a":["ARGOV_CMK_NEW","ARGOV_CMK_OLD"]}))
+        assert vault("org-a").decrypt(old)==b"private"
+        assert Fernet(os.environ["ARGOV_CMK_NEW"].encode()).decrypt(vault("org-a").rotate(old))==b"private"
+        src=tmp_path/"src"
+        src.mkdir()
+        (src/"manifest.json").write_text(json.dumps({"collections":{"assets":{}}}))
+        (src/"assets.json.gz").write_bytes(b"synthetic transfer data")
+>       transfer(src,tmp_path/"sealed",True)
+
+tests/test_stage22a.py:1915: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+source = PosixPath('/tmp/pytest-of-root/pytest-1/test_stage29_keys_and_transfer0/src')
+dest = PosixPath('/tmp/pytest-of-root/pytest-1/test_stage29_keys_and_transfer0/sealed')
+seal = True
+
+    def transfer(source, dest, seal):
+        key = Fernet(os.environ["ARGOV_TRANSFER_KEY"].encode())
+        source, dest = Path(source), Path(dest)
+        if any(p.is_relative_to(Path(__file__).resolve().parents[3]) for p in (source.resolve(),dest.resolve())):
+>           raise ValueError("Keep backups outside the repository")
+E           ValueError: Keep backups outside the repository
+
+scripts/portable.py:15: ValueError
+=============================== warnings summary ===============================
+tests/test_stage22a.py::test_contract_parity_with_node
+  /app/backend/core/admin_mfa.py:158: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class UsageCorrection(Code):
+
+tests/test_stage22a.py::test_contract_parity_with_node
+  /app/backend/server.py:67: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+tests/test_stage22a.py::test_contract_parity_with_node
+tests/test_stage22a.py::test_contract_parity_with_node
+  /root/.venv/lib/python3.11/site-packages/fastapi/applications.py:4681: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+tests/test_stage22a.py::test_contract_parity_with_node
+  /app/backend/server.py:96: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_stage22a.py::test_m3b_restore_legacy_approvals - AssertionE...
+FAILED tests/test_stage22a.py::test_stage29_keys_and_transfer - ValueError: K...
+2 failed, 54 passed, 5 warnings in 48.39s
+1 passed, 46 deselected, 5 warnings in 5.09s

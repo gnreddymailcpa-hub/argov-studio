@@ -37,6 +37,11 @@ class ClerkIdentityProvider:
     async def resolve(self, session: dict) -> Identity:
         uid = session["user_id"]
         user = await Users.get(uid)
+        if os.getenv("ARGOV_IDENTITY") == "gateway":
+            email = session["gateway_email"]
+            if not user or user.get("email") != email or not user.get("email_verified"):
+                user = await Users.upsert(uid, email, True, ENV)
+            return Identity(uid, session["session_id"], email, True, user.get("platform_role","user"))
         if not user or not user.get("email_verified"):
             email, verified = await run_in_threadpool(self._fetch, uid)
             user = await Users.upsert(uid, email, verified, ENV)

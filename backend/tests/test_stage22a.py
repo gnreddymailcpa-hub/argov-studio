@@ -1743,6 +1743,12 @@ def test_stage26_server_routing(client,monkeypatch):
     monkeypatch.setattr(workflow,"run",transient)
     st,result = run("second")
     assert st==200 and result["output"]=="Review Priority request" and len(tries)==2
+    approvals = call("GET", "/api/governance/approvals"+q, "A", None)[1]["approvals"]
+    record = next(r for r in approvals if r["approval_id"] == grant)
+    assert record["decided_by"] == USERS["A"][1]
+    assert record["used_by"] == USERS["B"][1] and record["used_by_id"] == USERS["B"][0]
+    assert record["used_at"] and record["status"] == "used"
+    assert "Saved workflow" in str(record["reasons"]) and "Draft test run" not in str(record["reasons"])
     assert run("second")[0]==409 and len(tries)==2
     rows = call("GET",control,"B",None)[1]["runs"]
     assert rows[0]["attempts"]==2 and rows[0]["costNanoUsd"]==0 and "Priority request" not in str(rows)
@@ -1823,3 +1829,198 @@ def test_stage27_library(client, monkeypatch):
         assert update(i,"check")[1]["status"]=="Healthy"
     assert "secret-oauth" not in str(rows())+str(list(DB().connection_vault.find()))
     assert update(1,"disconnect")[0]==200 and not rows()[1]["connected"]
+
+
+def test_stage28_responsible_ai(client, fake_llm):
+    call = call_as(client)
+    DB().rate_limits.delete_many({})
+    _, q = _setup_org(call, "Responsibility", editor="B")
+    _, saved = _save(call, q, [dict(nameInput="Reviewed",goal="Check",steps=["Check"])])
+    aid = saved["ids"][0]
+    path = "/api/governance/reviews"+q
+    def items():
+        return call("GET",path,"A",None)[1]["items"]
+    agent = next(r for r in items() if r["subject"]=="agent:"+aid)
+    model = next(r for r in items() if r["subject"]=="model:default")
+    def review(item, rev, action="assess", **changes):
+        return dict(dict(subject=item["subject"], version=item["version"], revision=rev, action=action,
+                         accuracy=90,safety=90,relevance=90,reason="Synthetic case"), **changes)
+    def run():
+        return call("POST","/api/run"+q,"B",dict(agentId=aid,agent="Reviewed",kind="Chat",
+                    input=[dict(role="user",content="private sample")],instructions="Check",session="s-28"))
+    data = review(agent,0,accuracy=0)
+    assert call("POST",path,"B",data)[0]==403
+    assert call("POST","/api/governance/reviews","A",data)[0]==409
+    assert call("POST",path,"A",data)[0]==200
+    assert call("POST",path,"A",data)[0]==409
+    assert run()[0]==403 and items()[0]["assessment"]["score"]==60
+    assert call("POST",path,"A",review(agent,1,risk="high"))[0]==200
+    st, pending = run()
+    assert st==403 and pending["decision"]["approval_id"]
+    assert call("POST",path,"A",review(agent,2))[0]==200
+    assert run()[0]==200
+    for i, action in enumerate(["open","escalate","resolve"]):
+        assert call("POST",path,"A",review(model,i,action))[0]==200
+        assert run()[0]==(200 if action=="resolve" else 403)
+    assert call("POST",path,"A",review(model,3,risk="prohibited"))[0]==200
+    assert run()[0]==403
+    assert call("GET",path+"&evidence=true","B",None)[0]==403
+    evidence = call("GET",path+"&evidence=true","A",None)[1]
+    assert len(evidence["latestReviews"])==7 and evidence["latestExecutions"]
+    assert "private sample" not in str(evidence)
+
+
+def test_stage29_boundaries(client, monkeypatch):
+    DB().rate_limits.delete_many({})
+    call = call_as(client)
+    oid,q = _setup_org(call,"Sovereignty",editor="B")
+    path = "/api/governance/sovereignty"+q
+    profile = dict(workspace="org-"+oid,id="local",provider="ollama",model="demo",billing="local",
+                   region="office",url="http://127.0.0.1:11434/v1/chat/completions",input=0,cached=0,output=0)
+    monkeypatch.setenv("ARGOV_MODELS",json.dumps([profile]))
+    rule = dict(provider="ollama",region="office",mode="local",revision=0)
+    assert call("POST",path,"B",rule)[0]==403
+    assert call("POST",path,"A",dict(rule,region="other"))[0]==409
+    assert call("POST",path,"A",rule)[0]==200
+    assert call("POST",path,"A",rule)[0]==409
+    assert call("GET",path,"A",None)[1]["active"] is None
+    assert call("GET","/api/governance/sovereignty","A",None)[1]["policy"]["revision"]==0
+    assert call("POST","/api/models"+q,"A",dict(id="default",region="unspecified",revision=0))[0]==409
+    local = call("GET",path,"A",None)[1]["profiles"][1]
+    cfg = dict(id="local",region="office",revision=0,fingerprint=local["fingerprint"])
+    assert call("POST","/api/models"+q,"A",cfg)[0]==200
+    assert call("GET",path,"A",None)[1]["active"]["loopback"]
+    monkeypatch.setenv("ARGOV_MODELS",json.dumps([dict(profile,url="https://remote.invalid/v1")]))
+    assert call("POST",path,"A",dict(rule,revision=1))[0]==409
+
+
+def test_stage29_keys_and_transfer(monkeypatch,tmp_path):
+    import pytest
+    from cryptography.fernet import Fernet, InvalidToken
+    from core.sovereignty import vault
+    from scripts.portable import transfer
+    for name in ("ARGOV_CMK_OLD","ARGOV_CMK_NEW","ARGOV_TRANSFER_KEY"):
+        monkeypatch.setenv(name,Fernet.generate_key().decode())
+    monkeypatch.setenv("ARGOV_VAULT_KEYS",json.dumps({"org-a":["ARGOV_CMK_OLD"],"org-b":["ARGOV_CMK_NEW"]}))
+    old=vault("org-a").encrypt(b"private")
+    with pytest.raises(InvalidToken):
+        vault("org-b").decrypt(old)
+    monkeypatch.setenv("ARGOV_VAULT_KEYS",json.dumps({"org-a":["ARGOV_CMK_NEW","ARGOV_CMK_OLD"]}))
+    assert vault("org-a").decrypt(old)==b"private"
+    assert Fernet(os.environ["ARGOV_CMK_NEW"].encode()).decrypt(vault("org-a").rotate(old))==b"private"
+    src=tmp_path/"src"
+    src.mkdir()
+    (src/"manifest.json").write_text(json.dumps({"collections":{"assets":{}}}))
+    (src/"assets.json.gz").write_bytes(b"synthetic transfer data")
+    transfer(src,tmp_path/"sealed",True)
+    transfer(tmp_path/"sealed",tmp_path/"restored",False)
+    assert (tmp_path/"restored/assets.json.gz").read_bytes()==b"synthetic transfer data"
+    (tmp_path/"sealed/assets.enc").write_bytes(b"invalid")
+    with pytest.raises(InvalidToken):
+        transfer(tmp_path/"sealed",tmp_path/"failed",False)
+
+
+def test_stage29_gateway(monkeypatch):
+    import jwt, time, pytest
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.hazmat.primitives import serialization
+    from fastapi import HTTPException
+    from core.gateway import session
+    key=rsa.generate_private_key(65537,2048)
+    public=key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo)
+    monkeypatch.setenv("ARGOV_GATEWAY_PUBLIC_KEY",public.decode())
+    monkeypatch.setenv("ARGOV_ISSUER","https://test.invalid")
+    monkeypatch.setenv("ARGOV_AUDIENCE","argov")
+    now=int(time.time())
+    claims=dict(iss="https://test.invalid",aud="argov",iat=now,exp=now+60,sub="a",sid="s",
+                email="tester@example.invalid",email_verified=True)
+    def resolve(**changes):
+        return session(jwt.encode(dict(claims,**changes),key,algorithm="RS256"))
+    assert resolve()["user_id"].startswith("gateway_") and resolve()["session_id"]=="s"
+    for invalid in [dict(aud="wrong"),dict(email_verified=False),dict(exp=now-30),dict(exp=now+600)]:
+        with pytest.raises(HTTPException):
+            resolve(**invalid)
+
+
+def test_stage30_operations(client):
+    import time
+    from core.db import new_id, now_iso
+    call, db = call_as(client), DB()
+    db.rate_limits.delete_many({})
+    oid, q = _setup_org(call,"Operations",editor="B")
+    scope = "org-"+oid
+    base = "/api/governance/operations"
+    assert call("GET",base+q,"B",None)[0]==403
+    assert call("GET",base+q+"&days=0","A",None)[0]==400
+    assert call("GET",base+q,"A",None)[1]["success"] is None
+    settings = dict(success=95,latency=500,revision=0)
+    assert call("POST",base+"/targets"+q,"B",settings)[0]==403
+    assert call("POST",base+"/targets"+q,"A",settings)[0]==200
+    assert call("POST",base+"/targets"+q,"A",settings)[0]==409
+    flow = {"input":"Private content","nodes":[{"type":"text","value":"Route {{input}}"}]}
+    _, saved = _save(call,q,[dict(nameInput="Sort",goal="Sort",steps=[],flows=[flow])])
+    aid = saved["ids"][0]
+    body = dict(agentId=aid,version=saved["version"],index=0,minutes=5)
+    _,job = call("POST","/api/schedules"+q,"A",body)
+    db.schedules.update_one({"id":job["id"]},{"$set":{"status":"paused","started":123}})
+    now = int(time.time()*1000)
+    for state,stamp in [("Completed",now),("Failed",now),("Unconfirmed",now),("Completed",now-9*86400000)]:
+        db.usage_events.insert_one(dict(scope=scope,event_id=new_id(),state=state,time=stamp,cost=5,model="demo"))
+    db.execution_audit.insert_one(dict(tenant_id=scope,agent_id=aid,user_id="x",event_id=new_id(),execution_id=new_id(),
+                                        step="decision",outcome="denied",decision={"effect":"DENY","raw":"Private content"},timestamp=now_iso()))
+    db.routing_runs.insert_one(dict(scope=scope,runId=new_id(),started=now_iso(),status="completed",elapsedMs=501))
+    time.sleep(.01)
+    data = call("GET",base+q+"&export=true","A",None)[1]
+    assert data["success"]==50 and data["models"][0]["cost"]==15
+    assert data["agents"][0]["denied"]==1 and data["routes"]["slow"]==1 and len(data["alerts"])==4
+    assert data["events"] and "Private content" not in str(data)
+    assert not call("GET",base,"A",None)[1]["jobs"]
+    resume = dict(id=job["id"],started=123)
+    assert call("POST",base+"/resume"+q,"B",resume)[0]==403
+    assert call("POST",base+"/resume"+q,"A",dict(resume,started=124))[0]==409
+    assert call("POST",base+"/resume"+q,"A",resume)[0]==200
+    assert call("POST",base+"/resume"+q,"A",resume)[0]==409
+    assert db.schedules.find_one({"id":job["id"]})["due"]>time.time()
+    call("POST","/api/schedules"+q,"A",dict(action="stop",id=job["id"]))
+
+
+def test_stage31_contracts(client, monkeypatch, fake_llm):
+    from routes import tenants
+    call, db = call_as(client), DB()
+    db.rate_limits.delete_many({})
+    oid, q = _setup_org(call,"Tenant pilot",editor="B")
+    path = "/api/tenants/"+oid
+    org = "/api/organizations"+q
+    assert call("GET","/api/tenants","A",None)[0]==403
+    assert call("GET",path,"ADMIN",None)[0]==403
+    assert call("GET","/api/release-check","ADMIN",None)[0]==403
+    assert call("GET","/api/subscription"+q,"B",None)[0]==403
+    assert call("GET","/api/subscription"+q,"A",None)[1]["caps"]["limit"]==500
+    assert call("POST",org,"A",dict(action="limits",seats=10,limit=501))[0]==400
+    async def verified(request, ident):
+        return ident.user_id=="user_admin"
+    monkeypatch.setattr(tenants,"mfa_elevated",verified)
+    assert call("GET","/api/tenants","ADMIN",None)[1]["payments"] is False
+    def assign(rev, **fields):
+        body=dict(revision=rev,plan="Team",status="active",limit=1,seats=2,schedules=False,reason="Pilot review")
+        return call("POST",path,"ADMIN",dict(body,**fields))[0]
+    assert assign(0,seats=1)==409
+    assert assign(0)==200 and assign(0)==409
+    assert call("POST",org,"A",dict(action="invite",role="Viewer",email=USERS["V"][1]))[0]==400
+    _, saved = _save(call,q,[dict(nameInput="Pilot",goal="Check",steps=["Check"])])
+    aid=saved["ids"][0]
+    assert call("GET","/api/subscription"+q,"A",None)[1]["onboarding"]["Save an agent"]
+    assert call("POST","/api/schedules"+q,"A",dict(agentId=aid,minutes=1,index=0,version=saved["version"]))[0]==403
+    run=dict(agentId=aid,agent="Pilot",input="check",kind="Chat")
+    assert call("POST","/api/run"+q,"B",run)[0]==200
+    assert call("POST","/api/run"+q,"B",run)[0]==429
+    assert assign(1,status="suspended")==200
+    assert call("GET","/api/workspace"+q,"A",None)[0]==403
+    assert assign(2,status="trial")==200
+    assert call("GET","/api/workspace"+q,"A",None)[0]==200
+    db.organizations.update_one({"org_id":oid},{"$set":{"trial_end":"2020-01-01"}})
+    assert call("GET",path,"ADMIN",None)[1]["status"]=="expired"
+    assert call("GET","/api/workspace"+q,"A",None)[0]==403
+    assert assign(3,status="cancelled")==200 and assign(4,limit=600)==200
+    assert call("GET",org,"A",None)[1]["used"]==1
+    assert len(call("GET",path,"ADMIN",None)[1]["history"])==5

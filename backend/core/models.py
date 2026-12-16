@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 import httpx
 from pymongo.errors import DuplicateKeyError
 
+from core import sovereignty
 from core.db import db, Settings, Audit
 
 
@@ -39,7 +40,7 @@ def catalog(scope):
         if not local and (not rates["input"] or not rates["output"]):
             raise ValueError("Remote rates required")
         out[p["id"]] = {**{k: p[k] for k in ("id", "provider", "model", "region", "billing")},
-                        "rates": dict(rates, markup=0, byok=p["billing"] != "managed"),
+                        "loopback": sovereignty.loopback(p["url"]), "rates": dict(rates, markup=0, byok=p["billing"] != "managed"),
                         "ready": not key or bool(os.getenv(key)), "fingerprint": digest(p)}
     allowed = json.loads(os.getenv("ARGOV_ROUTE_ALLOWLIST", "{}")).get(scope)
     if allowed is None:
@@ -58,14 +59,17 @@ async def active(scope):
     p = catalog(scope).get(rule["id"])
     if not p or p["region"] != rule["region"] or rule.get("fingerprint") != p.get("fingerprint"):
         return None
-    return dict(p, revision=rule["revision"], agents=rule["agents"])
+    boundary = await sovereignty.policy(scope)
+    if not sovereignty.permits(boundary,p):
+        return None
+    return dict(p, revision=rule["revision"], agents=rule["agents"], boundary=boundary["revision"])
 
 
 async def configure(scope, actor, body):
     p = catalog(scope).get(body.get("id")) if isinstance(body.get("id"), str) else None
     ids = body.get("agents", [])
     rev = body.get("revision")
-    if (not p or not p["ready"] or p["region"] != body.get("region") or p.get("fingerprint") != body.get("fingerprint")
+    if (not sovereignty.permits(await sovereignty.policy(scope),p) or not p["ready"] or p["region"] != body.get("region") or p.get("fingerprint") != body.get("fingerprint")
             or type(rev) is not int or not isinstance(ids, list) or len(ids)>1000 or any(not isinstance(i,str) for i in ids)):
         return False
     if ids and await db.assets.count_documents({"tenant_id":scope,"asset_type":"agent","asset_id":{"$in":ids}}) != len(ids):

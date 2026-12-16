@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "@clerk/react";
+import { useAuth } from "@/components/auth/Identity";
 import { api, BrandMark } from "@/App";
 
 const pillars = [
   ["Build", "Start with a template and give your agent a job.", "#p2"],
-  ["Connect", "Choose reusable skills for your agent.", "#p8"],
-  ["Operate", "Review runs and track AI spending.", "#p17"],
+  ["Connect", "Connect approved apps and tools.", "#p4"],
+  ["Operate", "Review service targets, costs and alerts.", "operations"],
   ["Govern", "Review approvals and pause agents.", "governance"]
 ];
 

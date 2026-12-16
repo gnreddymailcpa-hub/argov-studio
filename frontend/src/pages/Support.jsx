@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "@clerk/react";
+import { useAuth } from "@/components/auth/Identity";
 import { api } from "@/App";
 
 export default function Support() {

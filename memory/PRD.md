@@ -121,3 +121,10 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - Hosted checks: r25 regression 24/24, r27 23/23.
 - Matrix: 14 PASS, 2 BLOCKED (OAuth providers, admin MFA), 1 not run hosted.
 - Report: staging/STAGE27_ACCEPTANCE_9c980f1.md
+
+## 2026-12-16 — Candidate 7448d77 (Stages 28-32) hosted acceptance
+- Imported.
+- Tests: 54 passed + rerun pass; stage29 transfer test fails because of the /app layout (portable.py parents[3]).
+- Hosted API checks 26/26; browser checks for Owner (desktop and 390) and Viewer.
+- Matrix: 17 PASS, 1 PARTIAL, 2 BLOCKED, 2 FAIL.
+- Report: staging/STAGE32_ACCEPTANCE_7448d77.md
