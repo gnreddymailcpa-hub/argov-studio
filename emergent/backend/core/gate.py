@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from pymongo.errors import DuplicateKeyError
+from core.process_owner import owner
 
 def pending():
     # Mongo TTL ignores null. Keep compatibility with old workers while upgrading.
@@ -33,7 +34,7 @@ async def request_slot(database):
     if await active(database):
         raise Locked()
     rid = str(uuid.uuid4())
-    await database.inflight.insert_one({"rid": rid, "started": _now().isoformat(), "expires_at": None})
+    await database.inflight.insert_one({"rid": rid, "worker":owner(), "started": _now().isoformat(), "expires_at": None})
     try:
         if await active(database):
             raise Locked()
@@ -48,7 +49,7 @@ async def journal_applying(database):
 
 async def lock(database, reason):
     """Never assume a paused worker has died based on elapsed time."""
-    value = {"active": True, "reason": reason, "since": _now().isoformat()}
+    value = {"active": True, "worker":owner(), "reason": reason, "since": _now().isoformat()}
     try:
         await database.platform_settings.update_one({"key": "maintenance", "value.active": {"$ne": True}}, {"$set": {"value": value}}, upsert=True)
         return

@@ -60,8 +60,6 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
         d.add("DENY", "Model policy changed or unavailable. Check AI Costs.")
         return d, None
     ctx["model"] = route["provider"] + ":" + route["model"]
-    if route["revision"]:
-        ctx["input_hash"] = _hash([ctx.get("input_hash"), route["revision"], ctx["model"], route["region"]])
     if ctx["role"] not in ("Owner", "Editor"):
         d.add("DENY", "Your role cannot run or publish agents. Ask an owner for Editor access.")
         return d, None
@@ -118,6 +116,8 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
     for p in matched:
         d.add(p["effect"], f"Policy: {p['name']}", p["policy_id"])
     ctx["policy_fingerprint"] = _hash(sorted((p["policy_id"], p["version"]) for p in matched))
+    if route["revision"]:
+        ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], route["revision"], ctx["model"], route["region"]])
     if d.effect == "REQUIRE_APPROVAL":
         await _approval_gate(d, ctx, agent, consume)
     return d, agent

@@ -1374,6 +1374,14 @@ def test_server_schedules(client, monkeypatch):
     db.schedules.update_one(target, {"$set": {"due": 0}})
     assert not client.portal.call(schedules.tick, studio.execute_routing)
     toggle(True)
+    with monkeypatch.context() as context:
+        checks = iter([True,False])
+        async def pause_after_claim():
+            return next(checks)
+        context.setattr(schedules,"enabled",pause_after_claim)
+        assert client.portal.call(schedules.tick,studio.execute_routing)
+        waiting = db.schedules.find_one(target)
+        assert waiting["status"]=="scheduled" and waiting["due"]==0 and "runId" not in waiting
     client.portal.call(schedules.tick, studio.execute_routing)
     result = db.schedules.find_one(target)
     assert result["trace"] == ["Format text"] and result["status"] == "scheduled"
@@ -1408,6 +1416,7 @@ def test_saved_team_runtime(client, fake_llm, monkeypatch):
     monkeypatch.setattr(FakeChat, "send_message_with_tools", reply)
     status, result = call("POST", path, "B", body)
     assert status == 200 and result["text"] == "ok" and len(result["roles"]) == 3, result
+    assert result["plan"]==["Draft"] and result["contributions"][0]["output"]=="ok"
     assert len(SEEN) == 3
 
 
@@ -1610,3 +1619,32 @@ def test_knowledge_approval_retrieval(client, fake_llm):
     assert post("A","deprecate",revision=4,**ref)[0]==200
     assert call("POST","/api/run"+q,"B",run)[0]==409
     assert len(SEEN)==1
+
+
+def test_dead_worker_recovery(client):
+    import subprocess
+    from core import process_owner, gate
+    from core.db import db
+    store = DB()
+    live = process_owner.owner()
+    child = subprocess.Popen([sys.executable,"-c","import time;time.sleep(60)"])
+    try:
+        dead = process_owner.identity(child.pid)
+        assert not process_owner.exited(dead)
+    finally:
+        child.kill()
+        child.wait()
+    assert process_owner.exited(dead) and not process_owner.exited(live)
+    for tag,worker in [("dead",dead),("live",live),("foreign",dict(dead,boot="another host"))]:
+        store.leases.insert_one({"key":"test:"+tag,"worker":worker,"token":"holder"})
+    store.inflight.insert_one({"rid":"dead","worker":dead,"expires_at":None})
+    async def recover():
+        await process_owner.recover(db)
+        async with gate.exclusive(db,"startup usage reconciliation",timeout=2):
+            await process_owner.release_orphans(db)
+    client.portal.call(recover)
+    assert not store.inflight.find_one({"rid":"dead"})
+    assert store.leases.find_one({"key":"test:dead"})["token"] is None
+    for tag in ("live","foreign"):
+        assert store.leases.find_one({"key":"test:"+tag})["token"]=="holder"
+    store.leases.delete_many({"key":{"$in":["test:live","test:dead","test:foreign"]}})

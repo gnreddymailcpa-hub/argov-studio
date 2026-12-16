@@ -1,0 +1,32 @@
+// Disposable, synthetic loopback workspace only. Does not contact AI or external tools.
+const {chromium}=require('playwright')
+;(async()=>{
+ const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']})
+ const p=await browser.newPage({viewport:{width:390,height:860}})
+ p.setDefaultTimeout(6500)
+ const click=name=>p.getByRole('button',{name,exact:true}).click()
+ const see=text=>p.getByText(text,{exact:true}).first().waitFor()
+ const open=n=>p.goto('http://127.0.0.1:28923/api/studio#p'+n)
+ try{
+  await open(14)
+  await click('Build sample team')
+  await click('Preview handoffs')
+  await see('Done · Reviewer')
+  await p.getByText(/Cloud saved/).waitFor()
+  await open(4)
+  await see('External tools')
+  await see('AI models and providers')
+  await p.setViewportSize({width:1366,height:900})
+  await open(13)
+  await click('Try priority routing')
+  await see('Background schedules')
+  await p.getByText(/Cloud saved/).waitFor()
+  await click('Schedule on server')
+  await see('Stop schedule')
+  await p.reload()
+  await click('Stop schedule')
+  await see('No background schedules yet.')
+  console.log('Team preview, integration settings, schedule create, reload and stop passed')
+ }catch(e){console.log((await p.locator('body').innerText()).slice(-650));throw e}
+ finally{await browser.close()}
+})()

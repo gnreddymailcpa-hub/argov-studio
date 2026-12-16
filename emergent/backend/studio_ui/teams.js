@@ -37,7 +37,8 @@ async function orchestrate(t,objective,s,preview){
  const result=await r.json()
  checkSession(s)
  if(!r.ok)throw Error(result.error||'Team stopped.')
- result.roles.forEach(role=>s.note('Done · '+role))
+ s.note('Manager plan',result.plan.join('\n'))
+ result.contributions.forEach(item=>s.note('Done · '+item.role,item.output))
  return result.text
  }
  let shared={objective,context:t.context}

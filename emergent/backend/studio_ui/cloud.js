@@ -86,8 +86,8 @@ async function flush(){
  }
 }
 const CONVO=['recall','draftChat','liveChat']
-// organization activity and tool logs are not shared edits: they never force a version-checked save on their own
-function sharedKey(){return JSON.stringify({...snapshot(),...(orgId?{events:undefined,logs:undefined}:{}),agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>!CONVO.includes(k))))})}
+// Activity and tool records are versioned workspace data. Only conversation fields use the private endpoint.
+function sharedKey(){return JSON.stringify({...snapshot(),agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>!CONVO.includes(k))))})}
 async function saveConversations(){
  // chat history is private per user and saved without the shared workspace version, so colleagues never conflict
  let r=await fetch(scopedPath('/api/conversations'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({chatVersions:cloud.chatVersions,agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>k==='agentId'||CONVO.includes(k))))})})
