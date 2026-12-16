@@ -96,9 +96,9 @@ async function privacyPage(){
   el(session,'h2','Security & Privacy')
   el(session,'p','Your private chat history and new activity records belong to your account. Organization drafts and approved documents can be shared with members.')
   el(session,'p','The workspace AI provider receives your requests and matching document passages. Check its processing region before sending sensitive information.')
-  action(session,'Review AI provider',()=>openCosts())
-  action(session,'Download encrypted workspace copy',encryptedBackup)
-  el(session,'small','Includes the workspace snapshot and saved chats. Library and document revision history require a server backup.')
+  if(visiblePage(17))action(session,'Review AI provider',()=>openCosts())
+  if(visiblePage(18))action(session,'Download encrypted workspace copy',encryptedBackup)
+  if(visiblePage(18))el(session,'small','Includes the workspace snapshot and saved chats. Library and document revision history require a server backup.')
   el(session,'p','Legal management, retention changes and privacy request administration are unavailable in this staging build.')
   return
  }

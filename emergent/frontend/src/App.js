@@ -31,7 +31,7 @@ function StagingBanner() {
   return (
     <div className="staging-banner" data-testid="staging-environment-banner">
       <b>STAGING</b><span>Synthetic test data only · Payments disabled</span>
-      {isSignedIn && <Link to="/governance" data-testid="banner-governance-link">Governance</Link>}
+      {isSignedIn && <Link to={"/governance"+window.location.search} data-testid="banner-governance-link">Governance</Link>}
       {me?.super_admin && <Link to="/admin-security" data-testid="banner-admin-security-link">Admin security{me.elevated ? " · verified" : ""}</Link>}
       {isSignedIn && <a href="/signout-with-chatgpt" data-testid="banner-sign-out-link">Sign out</a>}
     </div>

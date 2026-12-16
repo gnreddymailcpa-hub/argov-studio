@@ -19,9 +19,9 @@ async function boot(){
  let r=await fetch(scopedPath('/api/workspace'),{signal:AbortSignal.timeout(20000)}),j=await r.json()
  if(j.onboarding){location.replace('/welcome#access');return}
  if(!r.ok)throw Error(j.error)
- cloud.release=j.release;cloud.admin=j.admin===true;$('adminLink').hidden=!cloud.admin
+ cloud.release=j.release;cloud.admin=j.admin===true
  cloud.publishStatus=j.publishStatus||{}
- cloud.org=j.organization;cloud.account=j.account;cloud.version=j.version
+ cloud.org=j.organization;navigation();cloud.account=j.account;cloud.version=j.version
  for(let x of j.data?.agents||[]){if(x.chatRevision)cloud.chatVersions[x.agentId]=x.chatRevision;delete x.chatRevision}
  if(j.data){restore(j.data);cloud.lastShared=sharedKey()}
  else if(!cloud.admin)restore({agents:[fresh(templates[0])]})
@@ -109,7 +109,7 @@ function accountPage(p){
  let c=el(page,'section');c.style.marginTop='18px'
  if(p===12){
  el(c,'h2',cloud.account||'Browser workspace')
- el(c,'p','Agents, knowledge, skills, activity and memory save together. Reload before switching devices. API keys stay in tab memory. Backups include saved conversations.')
+ el(c,'p','Agent settings are shared within the workspace. Conversations stay private to your account. Protect backup copies because they can include conversations.')
  let row=el(c,'div','','row');if(!orgId||cloud.org?.role==='Owner')action(row,'Encrypted backup',encryptedBackup,true)
  if(cloud.enabled){
  if(cloud.admin&&!orgId&&read('studio1',null))action(row,'Import browser agents',()=>{if(confirm('Append agents from the earlier browser copy? This may create duplicates.')){agents.push(...structuredCloneSafe(original.agents).map(x=>({...x,agentId:undefined})));queueSave();render()}})

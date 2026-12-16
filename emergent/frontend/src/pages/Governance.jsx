@@ -139,7 +139,10 @@ function Approvals({ scope, getToken, path = "/governance/approvals" }) {
 export default function Governance() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const [orgs, setOrgs] = useState([]);
-  const [scope, setScope] = useState("");
+  const [scope, setScope] = useState(() => {
+    const id = new URLSearchParams(window.location.search).get("org");
+    return id ? "?org=" + encodeURIComponent(id) : "";
+  });
   const [me, setMe] = useState(null);
   useEffect(() => {
     if (!isSignedIn) return;
@@ -153,7 +156,7 @@ export default function Governance() {
       <a className="button" href={`/operations${scope}`}>Operations dashboard</a>
       <p>Govern pillar · agent inventory, suspension and approvals. Enforcement happens on the server for every run.</p>
       <label htmlFor="gov-scope">Workspace</label>
-      <select id="gov-scope" value={scope} onChange={(e) => setScope(e.target.value)} data-testid="governance-workspace-select">
+      <select id="gov-scope" value={scope} onChange={(e) => { setScope(e.target.value); window.history.replaceState(window.history.state, "", "/governance"+e.target.value); }} data-testid="governance-workspace-select">
         <option value="">Personal workspace</option>
         {orgs.map((o) => <option key={o.id} value={`?org=${o.id}`}>{o.name}</option>)}
       </select>
@@ -161,7 +164,7 @@ export default function Governance() {
       <Inventory scope={scope} getToken={getToken} />
       <Approvals scope={scope} getToken={getToken} />
       {me?.elevated && <Approvals scope="" getToken={getToken} path="/governance/fallback-approvals" />}
-      <a className="button" href="/" data-testid="governance-back-to-studio">Back to Studio</a>
+      <a className="button" href={"/"+scope} data-testid="governance-back-to-studio">Back to Studio</a>
     </div>
   );
 }
