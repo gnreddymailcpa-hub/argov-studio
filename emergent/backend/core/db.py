@@ -128,6 +128,7 @@ async def ensure_schema():
         if name in WORKSPACE_CHILDREN and "ws_pos" in await db[name].index_information():
             await db[name].drop_index("ws_pos")  # replaced by the versioned index
         await db[name].create_indexes(indexes)
+    await db.restore_journal.create_index("state", name="state")
     await db.model_registry.update_one({"model_id": "openai:gpt-4.1-mini"}, {"$setOnInsert": {"model_id": "openai:gpt-4.1-mini", "provider": "openai", "name": "gpt-4.1-mini",
                                                                                                 "status": "approved", "created_at": now_iso()}}, upsert=True)
 

@@ -1,4 +1,4 @@
-const cloud={enabled:false,version:'',pending:false,saving:false,conflict:false}
+const cloud={chatVersions:{},enabled:false,version:'',pending:false,saving:false,conflict:false}
 function snapshot(){return {agents,docs,custom,prefs,events,logs,teams}}
 function restore(data){
  if(!Array.isArray(data?.agents)||['teams','docs','custom','events','logs'].some(k=>data[k]!==undefined&&!Array.isArray(data[k])))throw Error('Invalid workspace format.')
@@ -22,6 +22,7 @@ async function boot(){
  cloud.release=j.release;cloud.admin=j.admin===true;$('adminLink').hidden=!cloud.admin
  cloud.publishStatus=j.publishStatus||{}
  cloud.org=j.organization;cloud.account=j.account;cloud.version=j.version
+ for(let x of j.data?.agents||[]){if(x.chatRevision)cloud.chatVersions[x.agentId]=x.chatRevision;delete x.chatRevision}
  if(j.data){restore(j.data);cloud.lastShared=sharedKey()}
  else if(!cloud.admin)restore({agents:[fresh(templates[0])]})
  else if(teams.length||read('studio1',null)||docs.length||custom.length||events.length||logs.length){
@@ -64,7 +65,7 @@ async function flush(){
  cloud.saving=true;cloud.pending=false
  try{
  if(cloud.lastShared===sharedKey()&&agents.every(x=>x.agentId))return await saveConversations()
- let sent=agents.slice(),sentKey=sharedKey(),r=await fetch(scopedPath('/api/workspace'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({version:cloud.version,data:snapshot()})})
+ let sent=agents.slice(),sentKey=sharedKey(),r=await fetch(scopedPath('/api/workspace'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({chatVersions:cloud.chatVersions,version:cloud.version,data:snapshot()})})
  let j=await r.json()
  if(r.ok&&Array.isArray(j.ids))j.ids.forEach((id,i)=>{let x=sent[i];if(x&&agents.includes(x))x.agentId=id})
  let blocked=r.ok&&Array.isArray(j.notices)?j.notices:[],x0=id=>agents.find(y=>y.agentId===id)?.nameInput
@@ -72,6 +73,7 @@ async function flush(){
  if(blocked.length){persist('studio1',agents);if(typeof render==='function')render()}
  if(r.ok&&!j.version)throw Error('Missing cloud save confirmation.')
  if(!r.ok){cloud.conflict=r.status===409;throw Error(j.error)}
+ Object.assign(cloud.chatVersions,j.chatVersions)
  cloud.version=j.version;cloud.saving=false;cloud.lastShared=sentKey
  if(blocked.length){cloud.notice=blocked.map(n=>(n.name||x0(n.agentId)||'Agent')+': '+n.error).join(' ');for(const n of blocked)cloud.publishStatus[n.agentId]=n.decision?.effect==='REQUIRE_APPROVAL'?'pending':'blocked';if(typeof render==='function')render()}
  if(cloud.pending)return flush()
@@ -88,8 +90,10 @@ const CONVO=['recall','draftChat','liveChat']
 function sharedKey(){return JSON.stringify({...snapshot(),...(orgId?{events:undefined,logs:undefined}:{}),agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>!CONVO.includes(k))))})}
 async function saveConversations(){
  // chat history is private per user and saved without the shared workspace version, so colleagues never conflict
- let r=await fetch(scopedPath('/api/conversations'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>k==='agentId'||CONVO.includes(k))))})})
+ let r=await fetch(scopedPath('/api/conversations'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({chatVersions:cloud.chatVersions,agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>k==='agentId'||CONVO.includes(k))))})})
  let j=await r.json().catch(()=>({}))
+ if(r.status===409)cloud.conflict=true
+ if(r.ok)Object.assign(cloud.chatVersions,j.chatVersions)
  if(!r.ok)throw Error(j.error||'Conversation not saved · HTTP '+r.status)
  cloud.saving=false
  if(cloud.pending)return flush()

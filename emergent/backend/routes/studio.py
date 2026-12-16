@@ -10,7 +10,8 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from emergentintegrations.llm.chat import LlmChat
 
-from core import assets, gate, governance as gov, instructions as instr, meter, safe
+from core import assets, governance as gov, instructions as instr, meter, safe
+from core import private_history
 from core.publication_status import request_status
 from core.authz import UUID, load_org
 from core.admin_mfa import mfa_elevated
@@ -52,14 +53,7 @@ async def limited(request: Request, ident: Identity = Depends(current_identity))
     key = f"rl:{ident.user_id}:{int(mutating)}:{int(__import__('time').time() // 60)}"
     if await RateLimits.hit(key, 120) > (180 if mutating else 480):
         raise HTTPException(status_code=429, detail="Request limit reached. Retry in one minute.")
-    if not mutating:
-        yield ident
-        return
-    try:  # recovery gate: changing requests are registered so a restore can drain them before it starts
-        async with gate.request_slot(db):
-            yield ident
-    except gate.Locked:
-        raise HTTPException(status_code=503, detail="Maintenance in progress (database restore). Your change was not saved; try again in a few minutes.")
+    return ident
 
 
 async def body_json(request: Request, limit: int):
@@ -240,8 +234,8 @@ async def workspace(request: Request, ident: Identity = Depends(limited)):
         return j({"error": "Invalid workspace collections."}, 400)
     if not isinstance(version, str) or not isinstance(data, dict) or not isinstance(data.get("agents"), list) or not all(isinstance(a, dict) for a in data["agents"]):
         return j({"error": "Invalid workspace."}, 400)
-    new, notices = await commit_workspace(wid, version, data, ident, "Owner", "person", owner_id=ident.user_id)
-    return j({"version": new, "ids": [a["agentId"] for a in data["agents"]], "notices": notices}) if new else j({"error": "Another tab saved changes. Download your edits before reloading."}, 409)
+    new, notices, revisions = await commit_workspace(wid, version, data, ident, "Owner", "person", payload.get("chatVersions", {}), owner_id=ident.user_id)
+    return j({"version": new, "ids": [a["agentId"] for a in data["agents"]], "notices": notices, "chatVersions": revisions}) if new else j({"error": "Another tab saved changes. Download your edits before reloading."}, 409)
 
 
 async def org_workspace(request, ident, oid):
@@ -272,29 +266,28 @@ async def org_workspace(request, ident, oid):
     snap = lambda x: json.dumps([a.get("published") for a in x.get("agents", [])], sort_keys=True)
     if member["role"] != "Owner" and (org.get("governance") or {}).get("ownerPublish") and snap(d) != snap(data):
         return j({"error": "Only an owner can change published snapshots."}, 403)
-    new, notices = await commit_workspace(wid, ws["version"], d, ident, member["role"], "org", org_id=oid)
-    return j({"version": new, "ids": [a["agentId"] for a in d["agents"]], "notices": notices}) if new else j({"error": "Workspace changed. Back up your edits and reload."}, 409)
+    new, notices, revisions = await commit_workspace(wid, ws["version"], d, ident, member["role"], "org", body.get("chatVersions", {}), org_id=oid)
+    return j({"version": new, "ids": [a["agentId"] for a in d["agents"]], "notices": notices, "chatVersions": revisions}) if new else j({"error": "Workspace changed. Back up your edits and reload."}, 409)
 
 
-async def commit_workspace(wid, version, data, ident, role, scope_type, **owner):
+async def commit_workspace(wid, version, data, ident, role, scope_type, expected, **owner):
     """One save path: the whole commit (publishing gate, version swap, registry sync, publication, private conversations) runs
     under the workspace lease, so overlapping saves can never sync the registry from rows a newer save removed."""
     try:
         async with safe.lease("ws:" + wid):
             await assets.assign_ids(wid, data["agents"])
             convos = split_convos(data["agents"])
+            if not await private_history.validate(db.conversations, wid, ident.user_id, convos, expected):
+                return None, [], {}
             notices, changes = await publish_gate(wid, data["agents"], ident, role)
             new = await Workspaces.save(wid, version, data, scope_type, **owner)
             if not new:
-                for _, _, grant in changes:
-                    if grant:
-                        await gov.release_grant(grant)  # the approval was not used: the save lost the version race
-                return None, notices
-            notices += await commit_assets(wid, data["agents"], changes, ident)
-            await save_convos(wid, ident.user_id, convos)
-            return new, notices
+                return None, notices, {}
+            notices += await commit_assets(wid, data["agents"], changes, ident, new)
+            revisions = await save_convos(wid, ident.user_id, convos)
+            return new, notices, revisions
     except safe.Busy:
-        return None, []
+        return None, [], {}
 
 
 # ---------- single authoritative publishing status ----------
@@ -312,7 +305,7 @@ async def publish_gate(wid, agents_in, ident, role):
         if h == (cur or {}).get("published_hash"):
             continue
         if h is None:
-            changes.append((a["agentId"], None, None))
+            changes.append((a["agentId"], None, None, None))
             continue
         decision = None
         if cur is None:
@@ -322,13 +315,12 @@ async def publish_gate(wid, agents_in, ident, role):
                    "asset_id": a["agentId"], "model": ":".join(MODEL), "input_hash": h}
             decision, agent = await gov.evaluate(ctx, consume=False)
             if decision.effect not in ("DENY", "REQUIRE_APPROVAL"):
-                # the approval is consumed before the snapshot is committed (released again if the save loses), and the
-                # authorized hash is recorded so startup repair can never publish a snapshot nobody authorized
-                if not decision.grant_id or await gov.consume_grant(decision.grant_id):
-                    await assets.authorize_publish(a["agentId"], h, decision.grant_id, ident.email)
-                    changes.append((a["agentId"], h, decision.grant_id))
-                    continue
-                msg = "Publishing approval expired or was already used. Publish again to request a new approval."
+                # Defer consumption until the workspace version wins and registry sync succeeds.
+                prior = prev.get(a["agentId"])
+                if not prior or assets.fingerprint(prior) != cur.get("published_hash"):
+                    prior = None
+                changes.append((a["agentId"], h, decision.grant_id, prior))
+                continue
             else:
                 await gov.audit(new_id(), ctx, agent, "publish", decision, "denied" if decision.effect == "DENY" else "pending_approval")
                 msg = ("Publishing blocked: " + decision.reasons[-1]) if decision.effect == "DENY" else "Publishing needs approval. " + decision.reasons[-1] + "."
@@ -343,14 +335,27 @@ async def publish_gate(wid, agents_in, ident, role):
     return notices, changes
 
 
-async def commit_assets(wid, cfgs, changes, ident):
+async def commit_assets(wid, cfgs, changes, ident, version=None):
     """Runs inside the workspace lease right after the commit: the registry follows exactly the committed payload."""
     await assets.sync_agents(wid, wid, cfgs, ident.email)
     committed = {c.get("agentId"): (assets.fingerprint(c["published"]) if c.get("published") else None) for c in cfgs}
-    for aid, h, grant in changes:
-        if committed.get(aid) == h:
-            await assets.set_published(aid, h, ident.email)
-    return []
+    notices = []
+    for aid, h, grant, prior in changes:
+        if committed.get(aid) != h:
+            continue
+        if grant and not await gov.consume_grant(grant):
+            update = {"$set": {"published": bool(prior)}}
+            if prior:
+                update["$set"]["config.published"] = prior
+            else:
+                update["$unset"] = {"config.published": ""}
+            await db.agents.update_one({"workspace_id": wid, "version": version, "config.agentId": aid}, update)
+            notices.append({"agentId": aid, "published": prior, "error": "Approval expired or already used. Draft saved. Request approval again."})
+            continue
+        if h:
+            await assets.authorize_publish(aid, h, grant, ident.email)
+        await assets.set_published(aid, h, ident.email)
+    return notices
 
 
 CONVO_FIELDS = ("recall", "draftChat", "liveChat")
@@ -361,7 +366,8 @@ def split_convos(agents):
     out = {}
     for a in agents:
         c = {k: a.pop(k) for k in CONVO_FIELDS if k in a}
-        if a.get("agentId"):
+        a.pop("chatRevision", None)
+        if c and a.get("agentId"):
             out[a["agentId"]] = c
     return out
 
@@ -370,6 +376,7 @@ async def save_convos(wid, user_id, convos):
     for aid, c in convos.items():
         await db.conversations.update_one({"workspace_id": wid, "agent_id": aid, "user_id": user_id},
                                           {"$set": {"fields": c, "updated_at": now_iso()}}, upsert=True)
+    return {aid: private_history.revision(c) for aid, c in convos.items()}
 
 
 async def present(wid, user_id, data):
@@ -389,7 +396,10 @@ async def present(wid, user_id, data):
     for a in data.get("agents", []):
         for k in CONVO_FIELDS:
             a.pop(k, None)
-        a.update(mine.get(a.get("agentId"), {}))
+        if a.get("agentId") in mine:
+            fields = mine[a["agentId"]]
+            a.update(fields)
+            a["chatRevision"] = private_history.revision(fields)
         reg = live.get(a.get("agentId"))
         if a.get("published") and reg and (reg["lifecycle_status"] != "published" or reg.get("published_hash") != assets.fingerprint(a["published"])):
             a.pop("published")
@@ -604,6 +614,8 @@ async def run(request: Request, ident: Identity = Depends(limited)):
     if fn:
         chat = chat.with_tools([{"type": "function", "function": {"name": t["name"], "description": t.get("description", ""), "parameters": t.get("parameters") or {"type": "object", "properties": {}}}} for t in fn], tool_choice="auto")
     from emergentintegrations.llm.chat import UserMessage
+    if not await meter.mark_dispatch(ticket):
+        return j({"error": "Usage reservation unavailable. No AI request sent."}, 503)
     try:
         resp = await chat.send_message_with_tools(UserMessage(text=msgs[-1]["content"]) if msgs[-1]["role"] == "user" else None)
     except Exception as e:
@@ -667,10 +679,18 @@ async def conversations(request: Request, ident: Identity = Depends(limited)):
         if err or not member or member["role"] == "Viewer":
             return err or j({"error": "Organization access denied."}, 403)
         wid = "org-" + oid
-    live = {a["asset_id"] for a in await assets.active(wid)}
-    items = [{k: a[k] for k in ("agentId", *CONVO_FIELDS) if k in a} for a in items if a["agentId"] in live]
-    await save_convos(wid, ident.user_id, split_convos(items))
-    return j({"ok": True, "saved": len(items)})
+    try:
+        async with safe.lease("ws:" + wid):
+            live = {a["asset_id"] for a in await assets.active(wid)}
+            if any(a["agentId"] not in live for a in items):
+                return j({"error": "Agent changed. Back up your edits and reload."}, 409)
+            convos = split_convos(items)
+            if not await private_history.validate(db.conversations, wid, ident.user_id, convos, body.get("chatVersions", {})):
+                return j({"error": "Chat changed in another tab. Back up your edits and reload."}, 409)
+            versions = await save_convos(wid, ident.user_id, convos)
+            return j({"ok": True, "saved": len(convos), "chatVersions": versions})
+    except safe.Busy:
+        return j({"error": "Workspace busy. Retry shortly."}, 503)
 
 
 @router.get("/costs")
