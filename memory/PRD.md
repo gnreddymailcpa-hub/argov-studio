@@ -83,3 +83,8 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - Clean commits made in the /app/argov-studio checkout on top of emergent-staging 0dde8cf: 98c9227 (closure source) and fc4c3e2 (assessment). NOT pushed: no GitHub credential in the environment.
 - Sanitized ZIP and bundle are in frontend/public (argov-m3d-623ebbf74c8b2b1cc6caffca.*).
 - The assessment is in staging/M3D_ENGINEERING_ASSESSMENT.md: 14 high and 7 medium findings open; proposed remaining scope of 85 credits maximum, awaiting approval.
+
+## 2026-12-15 — Handover
+- GitHub sync was completed independently by Codex; emergent-staging is at 7ab74b0 (authoritative).
+- Temporary download links removed.
+- Paid development paused; Argov is continuing the corrections via Codex. The workspace is kept for later integration, testing and staging deployment.
