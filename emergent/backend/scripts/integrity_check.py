@@ -34,7 +34,7 @@ async def main(name):
             if not aid or not await d.assets.count_documents({"asset_id": aid, "workspace_id": w["workspace_id"], "lifecycle_status": {"$ne": "retired"}}):
                 problems.append(f"agent row {r['_id']} in {w['workspace_id']} has no live asset")
     for wid in await d.assets.distinct("workspace_id"):
-        if wid not in wss:
+        if wid not in wss and not (wid.startswith("person-") and await d.users.count_documents({"user_id": wid[7:]})):
             problems.append(f"assets for missing workspace {wid}")
     async for r in d.agent_registry.find({}, {"agent_id": 1}):
         if not await d.assets.count_documents({"asset_id": r["agent_id"]}):

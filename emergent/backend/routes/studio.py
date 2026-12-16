@@ -20,7 +20,7 @@ from core.identity import Identity, current_identity, same_origin
 
 router = APIRouter(prefix="/api")
 UI = Path(__file__).resolve().parent.parent / "studio_ui"
-SCRIPTS = ['studio.js', 'extensions.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
+SCRIPTS = ['studio.js', 'extensions.js', 'library.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
            'activation.js', 'catalog.js', 'provider-ui.js', 'costs.js', 'billing.js', 'market-schema.js', 'marketplace.js', 'privacy.js', 'legal.js']
 MODEL = ("openai", "gpt-4.1-mini")
 UNPORTED = {"billing", "market", "cost-admin", "providers", "admin", "deployment", "operations", "launch", "manual", "activation", "access", "support",
@@ -276,6 +276,8 @@ async def commit_workspace(wid, version, data, ident, role, scope_type, expected
     try:
         async with safe.lease("ws:" + wid):
             await assets.assign_ids(wid, data["agents"])
+            from core.library import check_pins
+            await check_pins(wid, data["agents"])
             convos = split_convos(data["agents"])
             if not await private_history.validate(db.conversations, wid, ident.user_id, convos, expected):
                 return None, [], {}
@@ -949,6 +951,23 @@ async def support(request: Request, queue: bool = False, ident: Identity = Depen
         await rows.insert_one({"id": tid, "owner": ident.user_id, "text": text.strip(), "created": now_iso()})
     await Audit.log("platform", ident.email, "support_reply" if queue else "support_open", subject=tid)
     return j({"ticket": await rows.find_one({"id": tid}, visible)})
+
+
+@router.api_route("/library", methods=["GET", "POST"])
+async def asset_library(request: Request, ident: Identity = Depends(limited)):
+    from core import library
+    from core.authz import resolve
+    tenant, err = await resolve(request, ident)
+    if err:
+        return err
+    if request.method == "GET":
+        return j(await library.listing(tenant, ident))
+    if not same_origin(request) or not is_json(request):
+        return j({"error": "Invalid request."}, 403)
+    body, err = await body_json(request, 120000)
+    if err:
+        return err
+    return j(await library.change(tenant, ident, body))
 
 
 @router.api_route("/{path:path}", methods=["GET", "POST", "PUT"])

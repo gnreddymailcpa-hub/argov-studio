@@ -1456,3 +1456,72 @@ def test_controlled_mcp_and_rest(client, monkeypatch):
     assert "in stock" in call("POST", path, "B", data)[1]["output"]
     assert methods == ["initialize", "notifications/initialized", "tools/call"]
     assert client.portal.call(connectors.invoke, {**tool, "kind": "GET"}, {}) == "OK"
+
+
+def test_library_versions_sharing_and_pins(client):
+    call = call_as(client)
+    DB().rate_limits.delete_many({})
+    oid, q = _setup_org(call, "Skills", editor="B")
+    _join(call, q, "V", "Viewer")
+    path = "/api/library"+q
+
+    def items(who):
+        return call("GET", path, who, None)[1]["items"]
+
+    def post(who, action, asset=None, **fields):
+        if asset:
+            fields.update(id=asset["id"], revision=asset["revision"])
+        return call("POST", path, who, {"action": action, **fields})
+
+    skill = {"name": "Review", "body": "Check facts", "secret": "ignored"}
+    assert post("V", "create", kind="skill", content=skill)[0] == 403
+    assert post("B", "create", kind="skill", content=skill)[0] == 200
+    assert items("A") == [] and items("V") == []
+    first = items("B")[0]
+    assert "secret" not in first["history"][0]["content"]
+    assert post("B", "use", first)[0] == 403
+    assert post("B", "share", first, email=USERS["V"][1])[0] == 200
+    assert items("V")[0]["sharedVersion"] == 1
+    assert post("B", "unshare", items("B")[0])[0] == 200 and not items("V")
+    assert post("B", "submit", first)[0] == 409
+    assert post("B", "submit", items("B")[0])[0] == 200
+    assert post("B", "approve", items("B")[0])[0] == 403
+    assert post("A", "approve", items("A")[0])[0] == 200
+    assert items("V")[0]["released"] == 1
+    asset = items("B")[0]
+    other = call("POST", "/api/library", "B", {"action": "use", "id": asset["id"], "revision": asset["revision"]})
+    assert other[0] == 404
+    status, use = post("B", "use", asset)
+    assert status == 200
+    content = use.pop("content")
+    agent = {"nameInput": "Helper", "goal": "Review", "steps": ["Check"], "skills": [{**content, **use}]}
+    assert _save(call, q, [agent])[0] == 200
+    assert items("A")[0]["uses"][0]["version"] == 1
+    assert post("B", "edit", asset, content={"name": "Review", "body": "New rule"})[0] == 200
+    assert "New rule" not in str(items("A"))
+    assert post("B", "rollback", items("B")[0], version=1)[0] == 200
+    rolled = items("B")[0]
+    assert rolled["version"] == 3 and rolled["history"][2]["content"] == content
+    assert post("A", "duplicate", items("A")[0])[0] == 200
+    assert any(a["source"] == {"id": first["id"], "version": 1} for a in items("A"))
+    assert post("B", "deprecate", rolled)[0] == 200
+    assert post("A", "use", items("B")[0])[0] == 409
+    assert _save(call, q, [agent])[0] == 200
+    assert _save(call, q, [agent, {**agent, "nameInput": "Other"}])[0] == 409
+    agent["skills"][0]["body"] = "tampered"
+    assert _save(call, q, [agent])[0] == 409
+
+
+def test_library_personal_template(client):
+    call = call_as(client)
+    DB().rate_limits.delete_many({})
+    path = "/api/library"
+    data = {"name": "Support", "body": "Answer", "steps": ["Review"], "memory": "private", "permissions": {"calculate": "Allow"}}
+    post = lambda payload: call("POST", path, "A", payload)
+    assert post({"action": "create", "kind": "template", "content": data})[0] == 200
+    row = call("GET", path, "A", None)[1]["items"][0]
+    ref = {"id": row["id"], "revision": row["revision"]}
+    assert post({"action": "use", **ref})[1]["content"] == {k: data[k] for k in ("name", "body", "steps")}
+    assert post({"action": "customize", **ref, "content": {**data, "name": "Feedback"}})[0] == 200
+    assert post({"action": "edit", **ref, "content": {**data, "body": "Bearer abcdefghijklmnopqrstuvwxyz"}})[0] == 400
+    assert call("GET", path, "B", None)[1]["items"] == []
