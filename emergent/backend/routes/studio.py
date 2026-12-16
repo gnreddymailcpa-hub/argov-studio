@@ -235,7 +235,7 @@ async def workspace(request: Request, ident: Identity = Depends(limited)):
     if not isinstance(version, str) or not isinstance(data, dict) or not isinstance(data.get("agents"), list) or not all(isinstance(a, dict) for a in data["agents"]):
         return j({"error": "Invalid workspace."}, 400)
     new, notices, revisions = await commit_workspace(wid, version, data, ident, "Owner", "person", payload.get("chatVersions", {}), owner_id=ident.user_id)
-    return j({"version": new, "ids": [a["agentId"] for a in data["agents"]], "notices": notices, "chatVersions": revisions}) if new else j({"error": "Another tab saved changes. Download your edits before reloading."}, 409)
+    return j({"version": new, "ids": [a["agentId"] for a in data["agents"]], "notices": notices, **({"chatVersions": revisions} if revisions else {})}) if new else j({"error": "Another tab saved changes. Download your edits before reloading."}, 409)
 
 
 async def org_workspace(request, ident, oid):
@@ -267,7 +267,7 @@ async def org_workspace(request, ident, oid):
     if member["role"] != "Owner" and (org.get("governance") or {}).get("ownerPublish") and snap(d) != snap(data):
         return j({"error": "Only an owner can change published snapshots."}, 403)
     new, notices, revisions = await commit_workspace(wid, ws["version"], d, ident, member["role"], "org", body.get("chatVersions", {}), org_id=oid)
-    return j({"version": new, "ids": [a["agentId"] for a in d["agents"]], "notices": notices, "chatVersions": revisions}) if new else j({"error": "Workspace changed. Back up your edits and reload."}, 409)
+    return j({"version": new, "ids": [a["agentId"] for a in d["agents"]], "notices": notices, **({"chatVersions": revisions} if revisions else {})}) if new else j({"error": "Workspace changed. Back up your edits and reload."}, 409)
 
 
 async def commit_workspace(wid, version, data, ident, role, scope_type, expected, **owner):

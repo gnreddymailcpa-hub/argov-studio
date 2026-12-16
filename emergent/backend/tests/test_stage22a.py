@@ -117,12 +117,12 @@ def test_origin_and_validation(client):
     assert call("GET", "/api/billing", "A", None)[0] == 501
 
 
-def test_staging_allowlist_and_budget(client):
+def test_staging_allowlist_and_budget(client, monkeypatch):
     from pymongo import MongoClient as MC
     MC(os.environ["MONGO_URL"])["argov_pytest_22a"].users.insert_one({"user_id": "user_x", "email": "stranger@example.com", "email_verified": True, "env": "preview", "platform_role": "user", "created_at": "x"})
     USERS["X"] = ("user_x", "stranger@example.com")
     assert call_as(client)("GET", "/api/workspace", "X", None)[0] == 403
-    MC(os.environ["MONGO_URL"])["argov_pytest_22a"].platform_settings.update_one({"key": "ai_budget"}, {"$set": {"value.reserved": 5 * 10**9}}, upsert=True)
+    monkeypatch.setenv("STAGING_AI_BUDGET_USD", "0")  # exercise configured cap, independent of rebuildable cache
     st, body = call_as(client)("POST", "/api/run", "A", {"input": "hi", "kind": "Builder", "agent": "Draft"})
     assert st == 402 and "budget" in body["error"]
 
@@ -567,7 +567,7 @@ def test_m3_financial_integrity(client, fake_llm, monkeypatch):
     assert all(e["input"] == 100 and e["output"] == 20 and e["state"] == "Completed" for e in ev)
     led = db.usage_ledgers.find_one({"scope": scope})
     assert led["pending"] == {} and led["periods"][next(iter(led["periods"]))]["calls"] == ok
-    assert reserved() == sum(e["cost"] for e in ev)  # started from 0 for this test
+    assert reserved() == sum(e["cost"] for e in db.usage_events.find({}))  # platform cap spans all tenants
     assert db.execution_audit.count_documents({"tenant_id": scope, "outcome": "completed"}) == ok
     assert db.organizations.find_one({"org_id": oid})["used"] == ok
     from core import db as dbm, meter
@@ -1066,7 +1066,7 @@ def test_m3d_restore_and_repo(client):
     assert r.returncode == 0 and idb.agents.count_documents({}) == 0 and idb.restore_journal.find_one({"state": "rolled_back"})
     MongoClient(os.environ["MONGO_URL"]).drop_database(iso)
     # INC-01: backups can never be committed
-    gi = Path("/app/.gitignore").read_text()
+    gi = (Path(__file__).resolve().parents[2] / ".gitignore").read_text()
     assert "backups/" in gi and "*.json.gz" in gi
     assert "/app/" not in (cwd / "scripts" / "backup.py").read_text().split("default=")[1].split(")")[0]
 
@@ -1265,7 +1265,43 @@ def test_closure_mediums(client, fake_llm):
     assert call("PUT", f"/api/conversations{q}", "V", {"agents": [{"agentId": aid, "draftChat": []}]})[0] == 403
     assert call("PUT", f"/api/conversations{q}", "C", {"agents": [{"agentId": aid, "draftChat": []}]})[0] == 403
     assert "ws_user" in db.conversations.index_information()
-    gi = Path("/app/.gitignore").read_text()
+    gi = (Path(__file__).resolve().parents[2] / ".gitignore").read_text()
     assert all(p in gi for p in ("data/", "secrets/", "*.bson", "*.dump", "backups/", "*.json.gz"))
-    tracked = subprocess.run(["git", "ls-files", "frontend/yarn.lock"], cwd="/app", capture_output=True, text=True).stdout
+    tracked = subprocess.run(["git", "ls-files", "frontend/yarn.lock"], cwd=Path(__file__).resolve().parents[2], capture_output=True, text=True).stdout
     assert "frontend/yarn.lock" in tracked
+
+
+def test_candidate_private_revision_and_maintenance(client):
+    call = call_as(client)
+    db = DB()
+    db.rate_limits.delete_many({})
+    _, q = _setup_org(call, "Private revisions", editor="B")
+    _, out = _save(call, q, [{"nameInput": "R", "goal": "g", "steps": ["s"]}])
+    aid = out["ids"][0]
+
+    def save(text, rev):
+        return call("PUT", f"/api/conversations{q}", "B", {
+            "agents": [{"agentId": aid, "draftChat": [{"role": "user", "content": text}]}],
+            "chatVersions": rev})
+
+    status, first = save("first", {})
+    assert status == 200
+    stale = call("GET", f"/api/workspace{q}", "B", None)[1]
+    assert save("second", first["chatVersions"])[0] == 200
+    assert save("stale", first["chatVersions"])[0] == 409
+    assert call("PUT", f"/api/workspace{q}", "B", {**stale, "chatVersions": first["chatVersions"]})[0] == 409
+    assert call("GET", f"/api/workspace{q}", "B", None)[1]["data"]["agents"][0]["draftChat"][0]["content"] == "second"
+    assert "second" not in json.dumps(call("GET", f"/api/workspace{q}", "A", None)[1])
+
+    from core import gate
+    from core.db import db as live
+    client.portal.call(gate.lock, live, "integration test")
+    try:
+        assert call("GET", f"/api/workspace{q}", "B", None)[0] == 503
+        assert call("GET", "/api/admin-security/status", "ADMIN", None)[0] == 503
+        assert call("POST", "/api/admin-security/verify", "ADMIN", {"code": "000000"})[0] == 503
+    finally:
+        assert client.portal.call(gate.unlock, live)
+    correction = {"event_id": "example", "code": "000000", "input_tokens": 1, "output_tokens": 2}
+    assert call("POST", "/api/admin-security/usage-correction", "B", correction)[0] == 403
+    assert call("POST", "/api/admin-security/usage-correction", "ADMIN", {**correction, "operator": "other"})[0] == 422

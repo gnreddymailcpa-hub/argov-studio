@@ -9,7 +9,8 @@ try:
 except ImportError as exc:
     raise unittest.SkipTest("Install mongomock-motor==0.0.36 for isolated release tests") from exc
 
-with patch.dict(os.environ, MONGO_URL="mongodb://localhost:27017", DB_NAME="argov_offline"):
+with patch.dict(os.environ, MONGO_URL=os.getenv("MONGO_URL", "mongodb://localhost:27017"),
+                DB_NAME=os.getenv("DB_NAME", "argov_offline")):
     from core import db as storage, gate, meter, private_history, safe
 
 

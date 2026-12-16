@@ -108,7 +108,7 @@ async def swap(client, tmp, target, only=None):
     """Copies the validated collections into the target (same collections, so no new storage files), then empties
     target collections absent from the restored set. An interruption here is recoverable with --rollback."""
     t, dst = client[tmp], client[target]
-    names = [n for n in await t.list_collection_names() if not n.startswith("system.") and (only is None or n in only)]
+    names = [n for n in await t.list_collection_names() if n != "restore_journal" and not n.startswith("system.") and (only is None or n in only)]
     existing = set(await dst.list_collection_names())
     for n in names:
         if n not in existing:  # a fresh target gets the same validators and indexes as the validated copy
