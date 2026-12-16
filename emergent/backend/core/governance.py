@@ -223,8 +223,9 @@ async def backfill_inventory():
         for c in cfgs:  # committed snapshots already passed the publishing gate (it runs before the commit)
             a, snap = live.get(c["agentId"]), c.get("published")
             h = assets.fingerprint(snap) if isinstance(snap, dict) and snap else None
-            # never publish an unauthorized snapshot: the hash must have passed the gate (or a migrated record already live)
-            authorized = h is None or ((a or {}).get("publish_intent") or {}).get("hash") == h or \
-                bool(a and a.get("migrated_from") and a["lifecycle_status"] == "published" and not a.get("published_hash"))
+            # A consumed approval belongs to one live commit. Never replay it on restart.
+            intent = (a or {}).get("publish_intent") or {}
+            authorized = h is None or (intent.get("hash") == h and "grant_id" in intent and intent["grant_id"] is None) or (
+                not intent and a and a.get("migrated_from") and a["lifecycle_status"] == "published" and not a.get("published_hash"))
             if a and h != a.get("published_hash") and authorized and not (h and a.get("republish_required")):
                 await assets.set_published(a["asset_id"], h, "system:reconcile")

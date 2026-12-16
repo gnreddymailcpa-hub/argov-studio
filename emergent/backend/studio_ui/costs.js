@@ -40,6 +40,7 @@ async function costsPage(){
  const rate=settings.active?.rates||report.pricing
  modelPanel(wrap,settings,request)
  notice.textContent=report.month+' UTC · '+report.name+' · '+(settings.active?.model||'Route unavailable')
+ if(u.missing)el(wrap,'p',u.missing+' unconfirmed request(s). Estimated cost includes the maximum reserved amount pending reconciliation.','cost-alert')
  if(u.warnings.length)el(wrap,'section',u.warnings.join(' • '),'cost-alert')
  const metrics=el(wrap,'div','','cards')
  for(let [label,value] of [['Total tokens',(u.input+u.output).toLocaleString()],['Estimated provider cost',usd(u.managed+u.byok)],['Managed credits left',p.credits===null?'Unmetered balance':usd(p.credits-u.heldCredits)],['AI requests',String(u.calls)]]){

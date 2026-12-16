@@ -33,6 +33,7 @@ def totals(ledger, m=None):
     holds = list(ledger["pending"].values())
     active = [h for h in holds if h["month"] == m]
     held, held_tokens, held_credits = sum(h["cost"] for h in active), sum(h["tokens"] for h in active), sum(h["charge"] for h in holds)
+    held_credits += sum(ledger.get("unconfirmed_holds", {}).values())
     warnings = []
     for label, value, limit in [("Monthly spend", p["byok"] + p["managed"] + held, pol["budget"]), ("Monthly tokens", p["input"] + p["output"] + held_tokens, pol["tokens"])]:
         if limit is not None and value >= limit * pol["threshold"] / 100:
@@ -141,9 +142,9 @@ def _event(ticket, h, state, **extra):
 
 
 async def settle(ticket, usage, state):
-    """Journal first: the provider outcome is written onto the InFlight event (retried) before the ledger moves, so real
-    usage is never lost from cost history. state: Completed | Failed (definitely not charged) | Unconfirmed (provider
-    outcome uncertain, charged at the reserved maximum) | cancelled. reconcile() completes any interrupted step once."""
+    """Journal first: the provider outcome is written onto the InFlight event (retried) before the ledger moves, so journaled
+    usage survives ledger retries. state: Completed | Failed (definitely not charged) | Unconfirmed (provider
+    outcome uncertain, reserved pending review) | cancelled. reconcile() completes any interrupted step once."""
     for attempt in range(4):
         try:
             res = await db.usage_events.update_one({"event_id": ticket["id"], "state": "InFlight"},
@@ -174,7 +175,7 @@ def _final(h_cost, rates, usage, state):
         cost = price_of(rates, inp, cached, out)
         return {"state": "Completed", "input": inp, "output": out, "cached": cached, "cost": cost, "charge": 0 if rates.get("byok") else round(cost * (1 + rates["markup"] / 100))}
     return {"state": "Unconfirmed", "input": 0, "output": 0, "cached": 0, "cost": h_cost,  # uncertain: never release spend we cannot rule out
-            "charge": 0 if (rates or {}).get("byok") else round(h_cost * (1 + (rates or {}).get("markup", 0) / 100))}
+            "charge": 0}
 
 
 async def _apply(ticket, usage, state):
@@ -186,6 +187,9 @@ async def _apply(ticket, usage, state):
             return True
         del l["pending"][ticket["id"]]
         f = _final(h["cost"], h["rates"], usage, state)
+        if f["state"] == "Unconfirmed":
+            # Preserve purchasing power as a hold, not a finalized debit.
+            l.setdefault("unconfirmed_holds", {})[ticket["id"]] = h["charge"]
         if f["state"] != "Cancelled":
             p = l["periods"].setdefault(h["month"], new_period())
             p["calls"] += 1; p["input"] += f["input"]; p["cached"] += f["cached"]; p["output"] += f["output"]; p["charge"] += f["charge"]; p["byok" if h.get("byok") else "managed"] += f["cost"]
@@ -286,8 +290,9 @@ async def adjust_unconfirmed(event_id, input_tokens, output_tokens, cached, oper
         return None
     usage = {"input": input_tokens, "output": output_tokens, "cached": cached}
     f = _final(e["cost"], e["rates"], None if not_charged else usage, "Failed" if not_charged else "Completed")
-    if f["state"] == "Unconfirmed":
-        return None  # invalid token figures
+    # A correction may release the reservation but cannot increase the authorized spend.
+    if f["state"] == "Unconfirmed" or f["cost"] > e["cost"]:
+        return None
     adj = {**f, "prev_cost": e["cost"], "prev_charge": e["charge"], "operator": operator, "at": int(time.time() * 1000)}
     res = await db.usage_events.update_one({"event_id": event_id, "state": "Unconfirmed"}, {"$set": {"state": "Adjusting", "adjustment": adj}})
     if not res.modified_count:
@@ -306,6 +311,7 @@ async def _finish_adjustment(event_id):
         done = l.setdefault("adjusted", [])
         if event_id in done:
             return "already applied"
+        l.get("unconfirmed_holds", {}).pop(event_id, None)
         p = l["periods"].setdefault(mkey, new_period())
         p["byok" if e.get("byok") else "managed"] += a["cost"] - a["prev_cost"]; p["charge"] += a["charge"] - a["prev_charge"]; p["missing"] = max(0, p["missing"] - 1)
         p["input"] += a["input"]; p["output"] += a["output"]; p["cached"] += a["cached"]; p["errors"] += a["state"] == "Failed"

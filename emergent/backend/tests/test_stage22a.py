@@ -1142,6 +1142,11 @@ def test_closure_publish_approval(client):
     from core.governance import backfill_inventory
     client.portal.call(backfill_inventory)
     assert db.assets.find_one({"asset_id": aid})["lifecycle_status"] == "draft"
+    from core.assets import fingerprint
+    # A crash after writing the intent used to bypass expiry on startup.
+    db.assets.update_one({"asset_id":aid},{"$set":{"publish_intent":{"hash":fingerprint(snap),"grant_id":gid}}})
+    client.portal.call(backfill_inventory)
+    assert db.assets.find_one({"asset_id":aid})["lifecycle_status"]=="draft"
     # a fresh approval is consumed exactly once by the committing save
     st, o = putb(pub())
     g2 = o["notices"][0]["decision"]["approval_id"]
@@ -1180,6 +1185,11 @@ def test_closure_usage_journal(client, fake_llm, monkeypatch):
     client.portal.call(meter.reconcile, 0)
     unc = db.usage_events.find_one({"event_id": left["event_id"]})
     assert unc["state"] == "Unconfirmed" and unc["cost"] == left["hold_cost"]
+    assert unc["charge"] == 0
+    ledger = db.usage_ledgers.find_one({"scope":scope})
+    assert meter.totals(ledger)["heldCredits"] == left["charge"]
+    assert client.portal.call(meter.adjust_unconfirmed,unc["event_id"],1000000,50000,0,"ops@staging.argov.test") is None
+    assert db.usage_events.find_one({"event_id":unc["event_id"]})["state"]=="Unconfirmed"
     # operator adjustment interrupted after it was recorded: resumed exactly once, cached tokens included
     res0 = db.platform_settings.find_one({"key": "ai_budget"})["value"]["reserved"]
     before = db.usage_ledgers.find_one({"scope": scope})["periods"]
@@ -1196,6 +1206,7 @@ def test_closure_usage_journal(client, fake_llm, monkeypatch):
     fin = db.usage_events.find_one({"event_id": unc["event_id"]})
     m = next(iter(before))
     after = db.usage_ledgers.find_one({"scope": scope})["periods"][m]
+    assert meter.totals(db.usage_ledgers.find_one({"scope":scope}))["heldCredits"] == 0
     assert fin["state"] == "Completed" and fin["cached"] == 20 and after["cached"] == before[m]["cached"] + 20
     assert after["input"] == before[m]["input"] + 60 and after["missing"] == before[m]["missing"] - 1
     assert db.audit_log.count_documents({"event_id": "usage-adjust-" + unc["event_id"]}) == 1
@@ -1648,3 +1659,22 @@ def test_dead_worker_recovery(client):
     for tag in ("live","foreign"):
         assert store.leases.find_one({"key":"test:"+tag})["token"]=="holder"
     store.leases.delete_many({"key":{"$in":["test:live","test:dead","test:foreign"]}})
+
+
+def test_offline_recovery_and_boot_preferences(client):
+    from scripts.recover_workers import inspect, recover
+    from core.db import db
+    store = DB()
+    call = call_as(client)
+    store.rate_limits.delete_many({})
+    assert call("GET","/api/security?session","A",None)[1]["policy"]["idle"]==15
+    assert call("GET","/api/legal?preference","A",None)[1]=={"remember":False}
+    store.leases.insert_one({"key":"legacy:test","token":"old"})
+    plan,_ = client.portal.call(inspect,db)
+    store.leases.update_one({"key":"legacy:test"},{"$set":{"token":"changed"}})
+    with pytest.raises(RuntimeError):
+        client.portal.call(recover,db,plan)
+    plan,_ = client.portal.call(inspect,db)
+    client.portal.call(recover,db,plan)
+    assert store.leases.find_one({"key":"legacy:test"})["token"] is None
+    assert store.audit_log.find_one({"action":"offline_worker_recovery","detail":plan})

@@ -1,5 +1,5 @@
-async function policyRequest(data){
- const r=await fetch('/api/security',{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(15000)})
+async function policyRequest(data,sessionOnly=false){
+ const r=await fetch(sessionOnly?'/api/security?session':'/api/security',{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(15000)})
  const j=await r.json()
  if(!r.ok)throw Error(j.error||'Security service unavailable.')
  return j
@@ -11,7 +11,7 @@ function clearSession(){
 }
 function watchSession(){
  let last=Date.now(),minutes=15
- function refresh(){policyRequest().then(j=>minutes=j.policy.idle).catch(()=>{})}
+ function refresh(){policyRequest(null,true).then(j=>minutes=j.policy.idle).catch(()=>{})}
  function check(){
  if(Date.now()-last>=minutes*60000&&(key||tokens.size||sessionAccess.size)){
  clearSession();stopFlowSession();stopTeam()

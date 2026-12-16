@@ -1043,6 +1043,20 @@ async def documents(request: Request, ident: Identity = Depends(limited)):
     return j(await knowledge.manage(tenant,ident,data))
 
 
+@router.get("/security")
+async def session_preferences(request: Request, ident: Identity = Depends(limited)):
+    if "session" in request.query_params:
+        return j({"policy":{"idle":15}})
+    return j({"error":"Privacy administration is unavailable in this staging build."},501)
+
+
+@router.get("/legal")
+async def preference(request: Request, ident: Identity = Depends(limited)):
+    if "preference" in request.query_params:
+        return j({"remember":False})
+    return j({"error":"Legal document management is unavailable in this staging build."},501)
+
+
 @router.api_route("/{path:path}", methods=["GET", "POST", "PUT"])
 async def fallback(path: str, ident: Identity = Depends(current_identity)):
     if path in UNPORTED:
