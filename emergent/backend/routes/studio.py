@@ -8,7 +8,12 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
-from emergentintegrations.llm.chat import LlmChat
+try:
+    from emergentintegrations.llm.chat import LlmChat
+except ModuleNotFoundError as exc:
+    if exc.name != "emergentintegrations" or os.getenv("EMERGENT_LLM_KEY"):
+        raise
+    LlmChat = None  # Portable installations use provisioned model routes only.
 
 from core import routing, knowledge, models, assets, governance as gov, instructions as instr, meter, safe
 from core import private_history, workflow, team_runtime, schedules

@@ -125,6 +125,12 @@ def verify_session_token(token: str) -> dict:
 
 
 def require_user(request: Request) -> dict:
+    mode = os.getenv("ARGOV_IDENTITY", "clerk")
+    if mode == "gateway":
+        from core.gateway import session
+        return session(request.headers.get("x-argov-identity",""))
+    if mode != "clerk":
+        raise HTTPException(status_code=503, detail="Identity provider unavailable.")
     """FastAPI dependency: the signed-in user from `Authorization: Bearer`
     (frontend or app getToken()) or Clerk's `__session` cookie; user["user_id"] is stable."""
     if not _secret_key():

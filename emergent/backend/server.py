@@ -1,3 +1,4 @@
+import os
 import asyncio
 import logging
 import sys
@@ -53,7 +54,8 @@ class MaintenanceMiddleware:
 
 
 app.add_middleware(MaintenanceMiddleware)
-app.include_router(clerk_router)
+if os.getenv("ARGOV_IDENTITY", "clerk") == "clerk":
+    app.include_router(clerk_router)
 app.include_router(mfa_router)
 app.include_router(governance_router)
 app.include_router(studio_router)

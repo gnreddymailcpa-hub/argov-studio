@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 import re
+import os
+from core import models, sovereignty
 
 from core import assets
 from core import responsibility as rai
@@ -252,4 +254,25 @@ async def review_update(body: rai.Review, request: Request, ident: Identity = De
     if not await rai.record(t.tenant_id, body, ident.email):
         return deny("Review changed or action unavailable. Refresh and retry.",409)
     await Audit.log(t.tenant_id, ident.email, "review_"+body.action, body.subject)
+    return j({"saved":True})
+
+
+@router.get("/sovereignty")
+async def boundaries(request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident)
+    if err or (err := _owner(t, request)):
+        return err
+    scope = t.tenant_id
+    return j({"policy":await sovereignty.policy(scope), "profiles":list(models.catalog(scope).values()),
+              "active":await models.active(scope), "customerVault":bool(sovereignty.key_refs(scope)),
+              "identity":os.getenv("ARGOV_IDENTITY","clerk")})
+
+
+@router.post("/sovereignty")
+async def set_boundary(body: sovereignty.Boundary, request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident)
+    if err or (err := _owner(t, request, True)):
+        return err
+    if not await sovereignty.update(t.tenant_id, ident.email, body, models.catalog(t.tenant_id).values()):
+        return deny("Policy changed or no matching route. Refresh and check provisioned models.",409)
     return j({"saved":True})

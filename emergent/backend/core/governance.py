@@ -120,6 +120,8 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
     for p in matched:
         d.add(p["effect"], f"Policy: {p['name']}", p["policy_id"])
     ctx["policy_fingerprint"] = _hash(sorted((p["policy_id"], p["version"]) for p in matched))
+    if route.get("boundary"):
+        ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], "boundary", route["boundary"]])
     if route["revision"]:
         ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], route["revision"], ctx["model"], route["region"]])
     from core.responsibility import enforce

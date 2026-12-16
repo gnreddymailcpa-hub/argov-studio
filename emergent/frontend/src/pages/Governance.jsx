@@ -1,7 +1,7 @@
 import Reviews from "./Reviews";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { useAuth } from "@clerk/react";
+import { useAuth } from "@/components/auth/Identity";
 import { api } from "@/App";
 
 const STATUS = { pending: "Pending", approved: "Approved", rejected: "Rejected", expired: "Expired", used: "Approved · used", invalidated: "Invalidated" };

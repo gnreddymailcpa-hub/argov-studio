@@ -1868,3 +1868,75 @@ def test_stage28_responsible_ai(client, fake_llm):
     evidence = call("GET",path+"&evidence=true","A",None)[1]
     assert len(evidence["latestReviews"])==7 and evidence["latestExecutions"]
     assert "private sample" not in str(evidence)
+
+
+def test_stage29_boundaries(client, monkeypatch):
+    DB().rate_limits.delete_many({})
+    call = call_as(client)
+    oid,q = _setup_org(call,"Sovereignty",editor="B")
+    path = "/api/governance/sovereignty"+q
+    profile = dict(workspace="org-"+oid,id="local",provider="ollama",model="demo",billing="local",
+                   region="office",url="http://127.0.0.1:11434/v1/chat/completions",input=0,cached=0,output=0)
+    monkeypatch.setenv("ARGOV_MODELS",json.dumps([profile]))
+    rule = dict(provider="ollama",region="office",mode="local",revision=0)
+    assert call("POST",path,"B",rule)[0]==403
+    assert call("POST",path,"A",dict(rule,region="other"))[0]==409
+    assert call("POST",path,"A",rule)[0]==200
+    assert call("POST",path,"A",rule)[0]==409
+    assert call("GET",path,"A",None)[1]["active"] is None
+    assert call("GET","/api/governance/sovereignty","A",None)[1]["policy"]["revision"]==0
+    assert call("POST","/api/models"+q,"A",dict(id="default",region="unspecified",revision=0))[0]==409
+    local = call("GET",path,"A",None)[1]["profiles"][1]
+    cfg = dict(id="local",region="office",revision=0,fingerprint=local["fingerprint"])
+    assert call("POST","/api/models"+q,"A",cfg)[0]==200
+    assert call("GET",path,"A",None)[1]["active"]["loopback"]
+    monkeypatch.setenv("ARGOV_MODELS",json.dumps([dict(profile,url="https://remote.invalid/v1")]))
+    assert call("POST",path,"A",dict(rule,revision=1))[0]==409
+
+
+def test_stage29_keys_and_transfer(monkeypatch,tmp_path):
+    import pytest
+    from cryptography.fernet import Fernet, InvalidToken
+    from core.sovereignty import vault
+    from scripts.portable import transfer
+    for name in ("ARGOV_CMK_OLD","ARGOV_CMK_NEW","ARGOV_TRANSFER_KEY"):
+        monkeypatch.setenv(name,Fernet.generate_key().decode())
+    monkeypatch.setenv("ARGOV_VAULT_KEYS",json.dumps({"org-a":["ARGOV_CMK_OLD"],"org-b":["ARGOV_CMK_NEW"]}))
+    old=vault("org-a").encrypt(b"private")
+    with pytest.raises(InvalidToken):
+        vault("org-b").decrypt(old)
+    monkeypatch.setenv("ARGOV_VAULT_KEYS",json.dumps({"org-a":["ARGOV_CMK_NEW","ARGOV_CMK_OLD"]}))
+    assert vault("org-a").decrypt(old)==b"private"
+    assert Fernet(os.environ["ARGOV_CMK_NEW"].encode()).decrypt(vault("org-a").rotate(old))==b"private"
+    src=tmp_path/"src"
+    src.mkdir()
+    (src/"manifest.json").write_text(json.dumps({"collections":{"assets":{}}}))
+    (src/"assets.json.gz").write_bytes(b"synthetic transfer data")
+    transfer(src,tmp_path/"sealed",True)
+    transfer(tmp_path/"sealed",tmp_path/"restored",False)
+    assert (tmp_path/"restored/assets.json.gz").read_bytes()==b"synthetic transfer data"
+    (tmp_path/"sealed/assets.enc").write_bytes(b"invalid")
+    with pytest.raises(InvalidToken):
+        transfer(tmp_path/"sealed",tmp_path/"failed",False)
+
+
+def test_stage29_gateway(monkeypatch):
+    import jwt, time, pytest
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.hazmat.primitives import serialization
+    from fastapi import HTTPException
+    from core.gateway import session
+    key=rsa.generate_private_key(65537,2048)
+    public=key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo)
+    monkeypatch.setenv("ARGOV_GATEWAY_PUBLIC_KEY",public.decode())
+    monkeypatch.setenv("ARGOV_ISSUER","https://test.invalid")
+    monkeypatch.setenv("ARGOV_AUDIENCE","argov")
+    now=int(time.time())
+    claims=dict(iss="https://test.invalid",aud="argov",iat=now,exp=now+60,sub="a",sid="s",
+                email="tester@example.invalid",email_verified=True)
+    def resolve(**changes):
+        return session(jwt.encode(dict(claims,**changes),key,algorithm="RS256"))
+    assert resolve()["user_id"].startswith("gateway_") and resolve()["session_id"]=="s"
+    for invalid in [dict(aud="wrong"),dict(email_verified=False),dict(exp=now-30),dict(exp=now+600)]:
+        with pytest.raises(HTTPException):
+            resolve(**invalid)

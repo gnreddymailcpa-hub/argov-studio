@@ -10,7 +10,8 @@ import time
 from urllib.parse import urlencode, urlsplit
 
 import httpx
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import InvalidToken
+from core.sovereignty import vault
 from pymongo.errors import DuplicateKeyError
 
 from core import connectors
@@ -58,18 +59,14 @@ def profiles(scope):
     return result
 
 
-def vault():
-    return Fernet(os.environ["ARGOV_OAUTH_ENCRYPTION_KEY"].encode())
-
-
-def oauth_config(provider):
+def oauth_config(provider, scope):
     uri = os.environ["ARGOV_OAUTH_REDIRECT_URI"]
     parsed = urlsplit(uri)
     prefix = "ARGOV_"+provider.upper()
     client, secret = os.environ[prefix+"_CLIENT_ID"], os.environ[prefix+"_CLIENT_SECRET"]
     if not client or not secret or not parsed.hostname or parsed.scheme != "https" or parsed.path != "/api/connections/callback" or parsed.query or parsed.fragment:
         raise ValueError
-    vault()
+    vault(scope)
     return dict(client_id=client, redirect_uri=uri), secret
 
 
@@ -81,8 +78,8 @@ def ready(provider, d):
     if provider not in OAUTH:
         return bool(key_for(d))
     try:
-        oauth_config(provider)
-        return bool(d.get("token") and vault().decrypt(d["token"].encode()))
+        oauth_config(provider, d["scope"])
+        return bool(d.get("token") and vault(d["scope"]).decrypt(d["token"].encode()))
     except (KeyError, InvalidToken, ValueError):
         return False
 
@@ -116,11 +113,11 @@ async def listing(scope, aid=None):
 
 
 async def start(provider, d, uid):
-    config, _ = oauth_config(provider)
+    config, _ = oauth_config(provider, d["scope"])
     state_id, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     pending = dict(uid=uid, digest=hashlib.sha256(state_id.encode()).hexdigest(),
-                   verifier=vault().encrypt(verifier.encode()).decode(), until=time.time()+600)
+                   verifier=vault(d["scope"]).encrypt(verifier.encode()).decode(), until=time.time()+600)
     await save(d, pending=pending, agents=d["agents"])
     if provider == "google":
         config.update(access_type="offline", prompt="consent")
@@ -128,8 +125,8 @@ async def start(provider, d, uid):
                                               state=state_id, code_challenge=challenge, code_challenge_method="S256"))
 
 
-async def exchange_token(provider, params):
-    config, secret = oauth_config(provider)
+async def exchange_token(d, provider, params):
+    config, secret = oauth_config(provider, d["scope"])
     async with httpx.AsyncClient(trust_env=False, timeout=12) as client:
         reply = await client.post(OAUTH[provider][1], data=dict(config, client_secret=secret, **params))
         reply.raise_for_status()
@@ -138,31 +135,31 @@ async def exchange_token(provider, params):
         raise ValueError
     token = dict(access=data["access_token"], refresh=data.get("refresh_token") or params.get("refresh_token"),
                  expires=time.time()+int(data.get("expires_in", 3600)))
-    return vault().encrypt(json.dumps(token).encode()).decode()
+    return vault(d["scope"]).encrypt(json.dumps(token).encode()).decode()
 
 
 async def finish(d, code):
     provider, _, digest = profiles(d["scope"])[d["key"]]
     if digest != d["_id"] or not code:
         raise ValueError
-    verifier = vault().decrypt(d["pending"]["verifier"].encode()).decode()
-    token = await exchange_token(provider, dict(grant_type="authorization_code", code=code, code_verifier=verifier))
+    verifier = vault(d["scope"]).decrypt(d["pending"]["verifier"].encode()).decode()
+    token = await exchange_token(d, provider, dict(grant_type="authorization_code", code=code, code_verifier=verifier))
     await save(d, token=token, agents=[], binding=new_id(), check=None, pending=None)
 
 
 async def credential(provider, d):
     if provider not in OAUTH:
         return key_for(d)
-    t = json.loads(vault().decrypt(d["token"].encode()))
+    t = json.loads(vault(d["scope"]).decrypt(d["token"].encode()))
     if t["expires"] <= time.time()+60:
         if not t["refresh"]:
             raise ValueError
-        encrypted = await exchange_token(provider, dict(grant_type="refresh_token", refresh_token=t["refresh"]))
+        encrypted = await exchange_token(d, provider, dict(grant_type="refresh_token", refresh_token=t["refresh"]))
         result = await db.connection_vault.update_one({"_id":d["_id"], "rev":d["rev"], "token":d["token"]},
                                                         {"$set":{"token":encrypted}})
         if not result.matched_count:
             raise ValueError
-        t = json.loads(vault().decrypt(encrypted.encode()))
+        t = json.loads(vault(d["scope"]).decrypt(encrypted.encode()))
     return t["access"]
 
 

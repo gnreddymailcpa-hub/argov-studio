@@ -1,0 +1,13 @@
+FROM python:3.12-slim
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY requirements.txt .
+RUN grep -Ei '^(cryptography|fastapi|httpx|motor|pymongo|PyJWT|pyotp|qrcode|requests|python-dotenv|uvicorn|pypdf|python-docx|openpyxl|python-multipart|pillow|pydantic)==' requirements.txt > portable.txt && pip install --no-cache-dir -r portable.txt
+COPY server.py clerk_auth.py ./
+COPY core/ core/
+COPY routes/ routes/
+COPY studio_ui/ studio_ui/
+COPY scripts/ scripts/
+USER 65532:65532
+EXPOSE 8000
+CMD ["uvicorn","server:app","--host","0.0.0.0","--port","8000","--no-access-log"]

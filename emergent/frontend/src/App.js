@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from "react-router-dom";
-import { SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
-import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
+import { SignIn, SignUp, useAuth, useClerk } from "@/components/auth/Identity";
+import ClerkAuthProvider from "@/components/auth/Identity";
 import AdminSecurity from "@/pages/AdminSecurity";
 import Welcome from "@/pages/Welcome";
 import Support from "@/pages/Support";
