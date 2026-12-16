@@ -1,3 +1,4 @@
+import Operations from "@/pages/Operations";
 import { useEffect, useState } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate } from "react-router-dom";
@@ -114,6 +115,7 @@ function App() {
           <Route path="/sign-in/*" element={<AuthPage><SignIn routing="path" path="/sign-in" /></AuthPage>} />
           <Route path="/sign-up/*" element={<AuthPage><SignUp routing="path" path="/sign-up" /></AuthPage>} />
           <Route path="/admin-security" element={<AdminSecurity />} />
+          <Route path="/operations" element={<Operations api={api} />} />
           <Route path="/governance" element={<Governance />} />
           <Route path="/signout-with-chatgpt" element={<SignOut />} />
           <Route path="/welcome" element={window.location.hash === "#manage" ? <Support /> : <Welcome />} />

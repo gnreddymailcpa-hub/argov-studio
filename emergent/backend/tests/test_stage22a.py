@@ -1940,3 +1940,45 @@ def test_stage29_gateway(monkeypatch):
     for invalid in [dict(aud="wrong"),dict(email_verified=False),dict(exp=now-30),dict(exp=now+600)]:
         with pytest.raises(HTTPException):
             resolve(**invalid)
+
+
+def test_stage30_operations(client):
+    import time
+    from core.db import new_id, now_iso
+    call, db = call_as(client), DB()
+    db.rate_limits.delete_many({})
+    oid, q = _setup_org(call,"Operations",editor="B")
+    scope = "org-"+oid
+    base = "/api/governance/operations"
+    assert call("GET",base+q,"B",None)[0]==403
+    assert call("GET",base+q+"&days=0","A",None)[0]==400
+    assert call("GET",base+q,"A",None)[1]["success"] is None
+    settings = dict(success=95,latency=500,revision=0)
+    assert call("POST",base+"/targets"+q,"B",settings)[0]==403
+    assert call("POST",base+"/targets"+q,"A",settings)[0]==200
+    assert call("POST",base+"/targets"+q,"A",settings)[0]==409
+    flow = {"input":"Private content","nodes":[{"type":"text","value":"Route {{input}}"}]}
+    _, saved = _save(call,q,[dict(nameInput="Sort",goal="Sort",steps=[],flows=[flow])])
+    aid = saved["ids"][0]
+    body = dict(agentId=aid,version=saved["version"],index=0,minutes=5)
+    _,job = call("POST","/api/schedules"+q,"A",body)
+    db.schedules.update_one({"id":job["id"]},{"$set":{"status":"paused","started":123}})
+    now = int(time.time()*1000)
+    for state,stamp in [("Completed",now),("Failed",now),("Unconfirmed",now),("Completed",now-9*86400000)]:
+        db.usage_events.insert_one(dict(scope=scope,event_id=new_id(),state=state,time=stamp,cost=5,model="demo"))
+    db.execution_audit.insert_one(dict(tenant_id=scope,agent_id=aid,user_id="x",event_id=new_id(),execution_id=new_id(),
+                                        step="decision",outcome="denied",decision={"effect":"DENY","raw":"Private content"},timestamp=now_iso()))
+    db.routing_runs.insert_one(dict(scope=scope,runId=new_id(),started=now_iso(),status="completed",elapsedMs=501))
+    time.sleep(.01)
+    data = call("GET",base+q+"&export=true","A",None)[1]
+    assert data["success"]==50 and data["models"][0]["cost"]==15
+    assert data["agents"][0]["denied"]==1 and data["routes"]["slow"]==1 and len(data["alerts"])==4
+    assert data["events"] and "Private content" not in str(data)
+    assert not call("GET",base,"A",None)[1]["jobs"]
+    resume = dict(id=job["id"],started=123)
+    assert call("POST",base+"/resume"+q,"B",resume)[0]==403
+    assert call("POST",base+"/resume"+q,"A",dict(resume,started=124))[0]==409
+    assert call("POST",base+"/resume"+q,"A",resume)[0]==200
+    assert call("POST",base+"/resume"+q,"A",resume)[0]==409
+    assert db.schedules.find_one({"id":job["id"]})["due"]>time.time()
+    call("POST","/api/schedules"+q,"A",dict(action="stop",id=job["id"]))

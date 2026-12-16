@@ -1,0 +1,11 @@
+.ops{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px);overflow-wrap:anywhere;color:#17203b;background:#f6f7fc;line-height:1.5}
+.ops h1{letter-spacing:-.04em;margin:.5em 0}.ops h2{font-size:1.15rem;margin:0 0 12px}
+.ops-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px}
+.ops article,.ops section{background:white;border:1px solid #dfe4f0;border-radius:16px;padding:18px}
+.ops section,.ops section article{margin-top:16px}.ops p{color:#505978;font-size:.92rem}
+.ops strong{display:block;font-size:1.55rem;color:#5833cc;margin:6px 0}
+.ops .ops-alert,.ops [role=alert]{border-left:4px solid #cf7300;background:#fff5dc;color:#743907;padding:12px}
+.ops-bar{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+.ops label{display:grid;gap:6px;max-width:100%}
+.ops input,.ops select,.ops button{font:inherit;border-radius:10px;border:1px solid #ced5e5;padding:10px 14px;background:white;color:#18213c;max-width:100%;box-sizing:border-box}
+.ops button{background:#6038e8;color:white;cursor:pointer;border-color:transparent}.ops button:disabled{opacity:.55}

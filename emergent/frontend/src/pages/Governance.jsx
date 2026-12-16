@@ -150,6 +150,7 @@ export default function Governance() {
   return (
     <div className="admin-sec gov" data-testid="governance-page">
       <h1>Governance</h1>
+      <a className="button" href={`/operations${scope}`}>Operations dashboard</a>
       <p>Govern pillar · agent inventory, suspension and approvals. Enforcement happens on the server for every run.</p>
       <label htmlFor="gov-scope">Workspace</label>
       <select id="gov-scope" value={scope} onChange={(e) => setScope(e.target.value)} data-testid="governance-workspace-select">

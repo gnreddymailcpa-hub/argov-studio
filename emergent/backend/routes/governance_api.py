@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 import re
 import os
-from core import models, sovereignty
+from core import models, sovereignty, operations
 
 from core import assets
 from core import responsibility as rai
@@ -276,3 +276,47 @@ async def set_boundary(body: sovereignty.Boundary, request: Request, ident: Iden
     if not await sovereignty.update(t.tenant_id, ident.email, body, models.catalog(t.tenant_id).values()):
         return deny("Policy changed or no matching route. Refresh and check provisioned models.",409)
     return j({"saved":True})
+
+
+@router.get("/operations")
+async def operations_summary(request: Request, days: int = 7, export: bool = False, ident: Identity = Depends(limited)):
+    t, err = await resolve(request,ident)
+    if err or (err := _owner(t,request)):
+        return err
+    if days not in (1,7,30):
+        return deny("Choose 1, 7 or 30 days.",400)
+    data = await operations.dashboard(t.tenant_id,ident.user_id,days,export)
+    if export:
+        await Audit.log(t.tenant_id,ident.email,"operations_export",str(days))
+    return j(data)
+
+
+class Targets(BaseModel):
+    revision: int = Field(strict=True,ge=0,le=2147483647)
+    success: int = Field(strict=True,ge=1,le=100)
+    latency: int = Field(strict=True,ge=1,le=600000)
+
+
+@router.post("/operations/targets")
+async def set_targets(body: Targets, request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request,ident)
+    if err or (err := _owner(t,request,True)):
+        return err
+    if not await operations.configure(t.tenant_id,ident.email,body.revision,body.success,body.latency):
+        return deny("Targets changed. Refresh and retry.",409)
+    return j({"saved":True})
+
+
+class Resume(BaseModel):
+    id: str = Field(max_length=64)
+    started: int = Field(strict=True, ge=0)
+
+
+@router.post("/operations/resume")
+async def resume_job(body: Resume, request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request,ident)
+    if err or (err := _owner(t,request,True)):
+        return err
+    if not await operations.resume(t.tenant_id,ident,body.id,body.started):
+        return deny("Cannot resume. Check the original owner, schedule, saved workflow and routing policy.",409)
+    return j({"scheduled":True})
