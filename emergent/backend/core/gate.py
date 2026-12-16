@@ -13,7 +13,7 @@ def pending():
     return {"$or": [{"expires_at": None}, {"expires_at": {"$gt": _now()}}]}
 
 # every versioned workspace collection: a restore brings these back together, never a subset (restore checklist)
-RESTORE_CONTENT = ["workspaces", "agents", "knowledge_docs", "teams", "custom_skills", "activity_events", "tool_logs"]
+RESTORE_CONTENT = ["workspaces", "agents", "knowledge_docs", "teams", "custom_skills", "activity_events", "tool_logs", "workspace_activity"]
 
 
 class Locked(Exception):

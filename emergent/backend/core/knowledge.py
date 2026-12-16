@@ -1,15 +1,11 @@
 """Scoped document revisions and server-side retrieval over approved pins."""
 import asyncio
-import base64
 from collections import Counter
-import json
 import math
-from pathlib import Path
 import re
-import subprocess
-import sys
 
 from core.db import db
+from core.document_import import parse
 from core.library import change, clean, project, require
 
 READERS = asyncio.Semaphore(2)
@@ -24,24 +20,6 @@ CONCEPTS = {word: group.split()[0] for group in (
     "revenue sales turnover", "duration deadline window timeframe period",
     "cancel cancellation terminate termination", "invoice invoices bill billing",
     "salary wages pay compensation", "support assistance help") for word in group.split()}
-
-
-def parse(name, encoded):
-    try:
-        raw = base64.b64decode(encoded, validate=True)
-        if not 0 < len(raw) <= 2000000:
-            raise ValueError()
-        result = subprocess.run([sys.executable,"-I",str(Path(__file__).with_name("document_reader.py")),name.split(".")[-1].lower()],
-                                input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10,
-                                env={"OPENBLAS_NUM_THREADS":"1","PYTHONDONTWRITEBYTECODE":"1"}, check=True)
-        passages = json.loads(result.stdout)
-    except (ValueError, TypeError, subprocess.SubprocessError, OSError):
-        require(False,"Check the format and limits. Use a readable file under 2 MB, 100,000 characters and 1,500 passages.")
-    require(passages,"No readable text found. Scanned PDFs need OCR before import.")
-    for label, value in passages:
-        clean(label,150)
-        clean(value,1000)
-    return passages
 
 
 def tokens(text):

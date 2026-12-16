@@ -1226,7 +1226,12 @@ def test_closure_recovery_gate(client):
     data = {"agents": [{"nameInput": "G", "goal": "g", "steps": ["s"]}], "custom": [{"name": "Skill v1", "body": "b"}], "events": [{"t": "e1"}], "logs": [{"tool": "x"}]}
     _, ws = call("GET", f"/api/workspace{q}", "A", None)
     assert call("PUT", f"/api/workspace{q}", "A", {"version": ws["version"], "data": data})[0] == 200
+    skill = call("POST","/api/library"+q,"A",dict(action="create",kind="skill",content=dict(name="Policy",body="First")))[1]["id"]
+    doc = call("POST","/api/knowledge"+q,"A",dict(action="create",name="policy.txt",file="Rmlyc3Q="))[1]["id"]
     folder = json.loads(sh("scripts/backup.py", "--out", "/tmp/argov-pytest-backups").stdout.strip().splitlines()[-1])["backup"]
+    assert call("POST","/api/library"+q,"A",dict(action="edit",id=skill,revision=1,content=dict(name="Policy",body="Second")))[0]==200
+    assert call("POST","/api/knowledge"+q,"A",dict(action="edit",id=doc,revision=1,name="policy.txt",file="U2Vjb25k"))[0]==200
+    db.assets.update_one({"asset_id":skill},{"$set":{"shares":[],"approved_versions":[2],"released":2}})
     _, ws = call("GET", f"/api/workspace{q}", "A", None)
     assert call("PUT", f"/api/workspace{q}", "A", {"version": ws["version"], "data": {**ws["data"], "custom": [{"name": "Skill v2", "body": "b"}], "events": []}})[0] == 200
     # a request still running: the restore does not start, changes nothing, and releases the lock
@@ -1240,6 +1245,11 @@ def test_closure_recovery_gate(client):
     assert r.returncode == 0, r.stderr + r.stdout
     d = call("GET", f"/api/workspace{q}", "A", None)[1]["data"]
     assert d["custom"][0]["name"] == "Skill v1" and d["events"] == [{"t": "e1"}] and d["logs"] == [{"tool": "x"}]
+    restored = db.assets.find_one({"asset_id":skill})
+    assert [v["content"]["body"] for v in restored["revisions"]]==["First","Second","First"]
+    assert restored["released"]==2 and restored["approved_versions"]==[2]
+    document = db.assets.find_one({"asset_id":doc})
+    assert [v["content"]["passages"][0][1] for v in document["revisions"]]==["First","Second","First"]
     # 121: an applying journal keeps maintenance on (unlock refused) until rollback completes
     from core import gate
     from core.db import db as live
@@ -1678,3 +1688,23 @@ def test_offline_recovery_and_boot_preferences(client):
     client.portal.call(recover,db,plan)
     assert store.leases.find_one({"key":"legacy:test"})["token"] is None
     assert store.audit_log.find_one({"action":"offline_worker_recovery","detail":plan})
+
+
+def test_org_activity_and_chat_survive_colleague_edit(client):
+    call = call_as(client)
+    DB().rate_limits.delete_many({})
+    _,q = _setup_org(call,"Separate activity",editor="B")
+    agent = {"nameInput":"Chat","goal":"g","steps":["step"]}
+    _,saved = _save(call,q,[agent])
+    aid = saved["ids"][0]
+    _,new = _save(call,q,[dict(agent,agentId=aid,goal="changed")])
+    activity = {"events":[{"type":"Chat","time":100}],"logs":[{"tool":"calculate","time":101}]}
+    payload = {"agents":[{"agentId":aid,"draftChat":[{"role":"user","content":"private"}]}],"activity":activity}
+    assert call("PUT","/api/conversations"+q,"B",payload)[0]==200
+    user = call("GET","/api/workspace"+q,"B",None)[1]
+    assert user["version"]==new["version"] and user["data"]["agents"][0]["goal"]=="changed"
+    assert user["data"]["agents"][0]["draftChat"][0]["content"]=="private"
+    assert all(user["data"][k]==activity[k] for k in activity)
+    owner = call("GET","/api/workspace"+q,"A",None)[1]["data"]
+    assert "private" not in json.dumps(owner) and not owner.get("logs")
+    assert call("GET","/api/security","B",None)[1]["limited"] is True

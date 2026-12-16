@@ -243,6 +243,17 @@ async def workspace(request: Request, ident: Identity = Depends(limited)):
     return j({"version": new, "ids": [a["agentId"] for a in data["agents"]], "notices": notices, **({"chatVersions": revisions} if revisions else {})}) if new else j({"error": "Another tab saved changes. Download your edits before reloading."}, 409)
 
 
+async def save_activity(wid, uid, data):
+    if not isinstance(data,dict) or not any(k in data for k in ("events","logs")):
+        return
+    fields = {k:[item for item in data[k][:500] if isinstance(item,dict)]
+              for k in ("events","logs") if isinstance(data.get(k),list)}
+    if fields:
+        missing = {k:[] for k in ("events","logs") if k not in fields}
+        await db.workspace_activity.update_one({"workspace_id":wid,"user_id":uid},
+            {"$set":fields, **({"$setOnInsert":missing} if missing else {})},upsert=True)
+
+
 async def org_workspace(request, ident, oid):
     org, member, err = await load_org(oid, ident)
     if err:
@@ -256,6 +267,10 @@ async def org_workspace(request, ident, oid):
     viewer = member["role"] == "Viewer"
     if request.method == "GET":
         publish_status = await present(wid, ident.user_id, data)
+        if not viewer:
+            activity = await db.workspace_activity.find_one({"workspace_id":wid,"user_id":ident.user_id})
+            if activity:
+                data.update(events=activity["events"],logs=activity["logs"])
         shown = {"agents": [{"nameInput": a.get("nameInput"), "published": bool(a.get("published"))} for a in data["agents"]]} if viewer else data
         return j({"publishStatus": {} if viewer else publish_status, "account": ident.email, "organization": org_info(org, member, members, invites), "version": ws["version"], "data": shown})
     if not same_origin(request) or not is_json(request) or viewer:
@@ -287,11 +302,19 @@ async def commit_workspace(wid, version, data, ident, role, scope_type, expected
             if not await private_history.validate(db.conversations, wid, ident.user_id, convos, expected):
                 return None, [], {}
             notices, changes = await publish_gate(wid, data["agents"], ident, role)
+            activity = {}
+            if scope_type=="org":
+                activity = {k:data.pop(k) for k in ("events","logs") if k in data}
+                # Preserve pre-upgrade shared history without copying a member's new activity into it.
+                _,previous = await Workspaces.load(wid)
+                data.update({k:previous[k] for k in ("events","logs") if k in (previous or {})})
             new = await Workspaces.save(wid, version, data, scope_type, **owner)
             if not new:
                 return None, notices, {}
             notices += await commit_assets(wid, data["agents"], changes, ident, new)
             revisions = await save_convos(wid, ident.user_id, convos)
+            if activity:
+                await save_activity(wid,ident.user_id,activity)
             return new, notices, revisions
     except safe.Busy:
         return None, [], {}
@@ -940,6 +963,8 @@ async def conversations(request: Request, ident: Identity = Depends(limited)):
             if not await private_history.validate(db.conversations, wid, ident.user_id, convos, body.get("chatVersions", {})):
                 return j({"error": "Chat changed in another tab. Back up your edits and reload."}, 409)
             versions = await save_convos(wid, ident.user_id, convos)
+            if oid is not None:
+                await save_activity(wid,ident.user_id,body.get("activity"))
             return j({"ok": True, "saved": len(convos), "chatVersions": versions})
     except safe.Busy:
         return j({"error": "Workspace busy. Retry shortly."}, 503)
@@ -1047,7 +1072,7 @@ async def documents(request: Request, ident: Identity = Depends(limited)):
 async def session_preferences(request: Request, ident: Identity = Depends(limited)):
     if "session" in request.query_params:
         return j({"policy":{"idle":15}})
-    return j({"error":"Privacy administration is unavailable in this staging build."},501)
+    return j({"policy":{"idle":15},"limited":True,"admin":False,"scope":"staging"})
 
 
 @router.get("/legal")

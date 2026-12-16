@@ -5,7 +5,7 @@ from docx import Document
 from openpyxl import Workbook
 from pypdf import PdfWriter
 from pypdf.generic import DictionaryObject, NameObject, DecodedStreamObject
-from core.knowledge import parse
+from core.document_import import parse
 
 
 def test_formats():

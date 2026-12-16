@@ -74,7 +74,7 @@ async function flush(){
  if(r.ok&&!j.version)throw Error('Missing cloud save confirmation.')
  if(!r.ok){cloud.conflict=r.status===409;throw Error(j.error)}
  Object.assign(cloud.chatVersions,j.chatVersions)
- cloud.version=j.version;cloud.saving=false;cloud.lastShared=sentKey
+ cloud.version=j.version;cloud.saving=false;cloud.lastShared=cloud.pending?sentKey:sharedKey()
  if(blocked.length){cloud.notice=blocked.map(n=>(n.name||x0(n.agentId)||'Agent')+': '+n.error).join(' ');for(const n of blocked)cloud.publishStatus[n.agentId]=n.decision?.effect==='REQUIRE_APPROVAL'?'pending':'blocked';if(typeof render==='function')render()}
  if(cloud.pending)return flush()
  syncText(cloud.notice?cloud.notice+' · Cloud saved':'Cloud saved · '+cloud.account)
@@ -86,11 +86,11 @@ async function flush(){
  }
 }
 const CONVO=['recall','draftChat','liveChat']
-// Activity and tool records are versioned workspace data. Only conversation fields use the private endpoint.
-function sharedKey(){return JSON.stringify({...snapshot(),agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>!CONVO.includes(k))))})}
+// Organization activity follows the signed-in member, independent of shared workspace edits.
+function sharedKey(){return JSON.stringify({...snapshot(),...(orgId?{events:undefined,logs:undefined}:{}),agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>!CONVO.includes(k))))})}
 async function saveConversations(){
  // chat history is private per user and saved without the shared workspace version, so colleagues never conflict
- let r=await fetch(scopedPath('/api/conversations'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({chatVersions:cloud.chatVersions,agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>k==='agentId'||CONVO.includes(k))))})})
+ let r=await fetch(scopedPath('/api/conversations'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({activity:orgId?{events,logs}:undefined,chatVersions:cloud.chatVersions,agents:agents.map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>k==='agentId'||CONVO.includes(k))))})})
  let j=await r.json().catch(()=>({}))
  if(r.status===409)cloud.conflict=true
  if(r.ok)Object.assign(cloud.chatVersions,j.chatVersions)
