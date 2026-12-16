@@ -62,3 +62,22 @@ def run(nodes, initial):
                 raise ValueError("This workflow needs an interactive step.")
         return value
     return {"output": walk(nodes, initial, 0), "trace": trace}
+
+
+def schedulable(flow):
+    remaining = 100
+
+    def valid(nodes, depth=0):
+        nonlocal remaining
+        if not isinstance(nodes, list) or depth > 8:
+            return False
+        for node in nodes:
+            remaining -= 1
+            if remaining < 0 or not isinstance(node, dict) or not isinstance(node.get("value"), str):
+                return False
+            if node.get("type") == "text":
+                continue
+            if node.get("type") != "branch" or not node["value"].strip() or not all(valid(node.get(k), depth+1) for k in ("yes", "no")):
+                return False
+        return True
+    return bool(flow.get("nodes")) and valid(flow["nodes"])

@@ -30,6 +30,9 @@ ITEM = (["workspace_id", "position", "payload"], {"workspace_id": S, "position":
 
 # name -> (validator, indexes)
 COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
+    "schedules": (_schema(["scope", "aid", "index", "uid", "id", "status", "due", "minutes", "digest"], {"scope": S, "aid": S, "id": S, "uid": S}),
+                  [IndexModel([("scope", 1), ("aid", 1), ("index", 1)], unique=True, name="one_schedule"),
+                   IndexModel([("status", 1), ("due", 1)], name="next_job"), IndexModel([("id", 1)], unique=True, name="job_id")]),
     "support_requests": (_schema(["id", "owner", "text", "created"], {"id": S, "owner": S, "text": S, "created": S}),
                          [IndexModel([("id", ASCENDING)], unique=True, name="ticket_id"),
                           IndexModel([("owner", ASCENDING), ("created", DESCENDING)], name="user_recent")]),

@@ -84,7 +84,7 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
             d.add("DENY", f"Model {ctx['model']} is not approved for this agent.")
             return d, agent
         if ctx.get("tool"):
-            if ctx["tool"] not in assets.LOCAL_TOOLS:
+            if ctx["tool"] not in assets.LOCAL_TOOLS and ctx.get("managed_connector") != ctx["tool"]:
                 d.add("DENY", "External tool actions are disabled in staging until secure server-side execution is available.")
                 return d, agent
             perms = ctx.get("tool_permissions", agent.get("tool_permissions", {}))

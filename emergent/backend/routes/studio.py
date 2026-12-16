@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from emergentintegrations.llm.chat import LlmChat
 
 from core import assets, governance as gov, instructions as instr, meter, safe
-from core import private_history, workflow
+from core import private_history, workflow, team_runtime, schedules
 from core.publication_status import request_status
 from core.authz import UUID, load_org
 from core.admin_mfa import mfa_elevated
@@ -519,6 +519,125 @@ async def tool_authorize(request: Request, ident: Identity = Depends(limited)):
     return j({"ok": True})
 
 
+@router.api_route("/connectors", methods=["GET", "POST"])
+async def connectors_api(request: Request, ident: Identity = Depends(limited)):
+    from core import connectors
+    import httpx
+    info, err = await run_scope(request, ident)
+    if err:
+        return err
+    _, member, scope, _, _ = info
+    aid = request.query_params.get("agentId")
+    if not aid or not await assets.get(aid, scope):
+        return j({"error": "Save this agent before connecting tools."}, 404)
+    catalog = connectors.catalog(scope, aid)
+    if request.method == "GET":
+        return j({"tools": list(catalog.values())})
+    if not same_origin(request) or not is_json(request):
+        return j({"error": "Invalid request."}, 403)
+    body, err = await body_json(request, 20000)
+    if err:
+        return err
+    if not isinstance(body, dict) or not isinstance(body.get("id"), str) or not isinstance(body.get("args"), dict):
+        return j({"error": "Choose a connector and enter JSON arguments."}, 400)
+    row = catalog.get(body["id"])
+    if not row or body.get("confirmed") is not True or row != body.get("reviewed"):
+        return j({"error": "Connector unavailable or changed. Review the saved destination again."}, 403)
+    ws = await Workspaces.meta(scope)
+    agent_row = await db.agents.find_one({"workspace_id": scope, "version": (ws or {}).get("version"), "config.agentId": aid})
+    saved = (agent_row or {}).get("config", {}).get("connections") or []
+    if not isinstance(saved, list) or not any(isinstance(c, dict) and c.get("enabled") is True and
+                                             all(c.get(k) == v for k, v in row.items()) for c in saved):
+        return j({"error": "Enable this connector and save the agent first."}, 403)
+    tool = "connector_" + row["id"]
+    ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email,
+           "role": member["role"], "kind": "Tool", "asset_id": aid, "model": ":".join(MODEL), "mode": "draft",
+           "tool": tool, "tool_args": body["args"], "confirmed": True, "managed_connector": tool,
+           "tool_permissions": {tool: "Ask first"}, "input_hash": gov._hash([row, body["args"]])}
+    decision, agent = await gov.evaluate(ctx)
+    eid = new_id()
+    if decision.effect in ("DENY", "REQUIRE_APPROVAL"):
+        await gov.audit(eid, ctx, agent, "tool", decision, "denied" if decision.effect == "DENY" else "pending_approval")
+        return j({"error": decision.reasons[-1], "decision": decision.as_dict()}, 403)
+    await gov.audit(eid, ctx, agent, "tool", decision, "released")
+    try:
+        output = await connectors.invoke(row, body["args"])
+    except (httpx.HTTPError, ValueError, TypeError, TimeoutError, RecursionError):
+        await gov.audit(eid, ctx, agent, "tool", decision, "failed")
+        return j({"error": "No confirmed result. Check the provider before retrying."}, 502)
+    await gov.audit(eid, ctx, agent, "tool", decision, "completed")
+    return j({"output": output})
+
+
+@router.api_route("/schedules", methods=["GET", "POST"])
+async def schedules_api(request: Request, ident: Identity = Depends(limited)):
+    info, err = await run_scope(request, ident)
+    if err:
+        return err
+    scope = info[2]
+    if info[1]["role"] != "Owner":
+        return j({"error": "Only owners manage background schedules."}, 403)
+    if request.method == "GET":
+        rows = await db.schedules.find({"scope": scope}, {"_id": 0, "uid": 0, "digest": 0}).to_list(100)
+        return j({"jobs": rows, "enabled": await schedules.enabled()})
+    if not same_origin(request) or not is_json(request):
+        return j({"error": "Invalid request."}, 403)
+    body, err = await body_json(request, 2048)
+    if err:
+        return err
+    if not isinstance(body, dict):
+        return j({"error": "Invalid schedule."}, 400)
+    if body.get("action") == "stop" and isinstance(body.get("id"), str):
+        removed = await db.schedules.delete_one({"scope": scope, "id": body["id"]})
+        if removed.deleted_count:
+            await Audit.log(scope, ident.email, "schedule_stopped", subject=body["id"])
+        return j({"ok": True})
+    if not await schedules.enabled():
+        return j({"error": "Background runs paused by the administrator."}, 409)
+    aid, index, minutes = body.get("agentId"), body.get("index"), body.get("minutes")
+    if not isinstance(aid, str) or type(index) is not int or type(minutes) is not int or minutes not in (1, 5, 15, 60):
+        return j({"error": "Choose a saved workflow and an interval."}, 400)
+    ws = await Workspaces.meta(scope)
+    if not ws or ws.get("version") != body.get("version"):
+        return j({"error": "Reload the saved workspace."}, 409)
+    row = await db.agents.find_one({"workspace_id": scope, "version": ws["version"], "config.agentId": aid})
+    flows = (row or {}).get("config", {}).get("flows", [])
+    if not isinstance(flows, list) or not 0 <= index < len(flows) or not isinstance(flows[index], dict):
+        return j({"error": "Select a saved workflow."}, 400)
+    flow = flows[index]
+    if not workflow.schedulable(flow):
+        return j({"error": "Use only text and branch steps for background schedules."}, 400)
+    key = {"scope": scope, "aid": aid, "index": index}
+    job = {**key, "id": new_id(), "uid": ident.user_id, "minutes": minutes, "due": schedules.now()+minutes*60,
+           "status": "scheduled", "label": str(flow.get("name", "Workflow"))[:100],
+           "digest": gov._hash([index, flow.get("nodes"), flow.get("input")])}
+    from pymongo.errors import DuplicateKeyError
+    try:
+        await db.schedules.insert_one(job)
+    except DuplicateKeyError:
+        return j({"error": "Stop the existing schedule first."}, 409)
+    await Audit.log(scope, ident.email, "schedule_created", subject=job["id"])
+    return j({"id": job["id"]})
+
+
+@router.api_route("/runtime-settings", methods=["GET", "POST"])
+async def runtime_settings(request: Request, ident: Identity = Depends(limited)):
+    if not await mfa_elevated(request, ident):
+        return j({"error": "Verify Super Admin access."}, 403)
+    if request.method == "POST":
+        if not same_origin(request) or not is_json(request):
+            return j({"error": "Invalid request."}, 403)
+        body, err = await body_json(request, 512)
+        if err:
+            return err
+        if not isinstance(body, dict) or type(body.get("enabled")) is not bool:
+            return j({"error": "Choose a valid setting."}, 400)
+        await db.platform_settings.update_one({"key": "background_runs"}, {"$set": {"value": {"enabled": body["enabled"]}}}, upsert=True)
+        await Audit.log("platform", ident.email, "background_runs_enabled" if body["enabled"] else "background_runs_paused")
+    return j({"enabled": await schedules.enabled(), "scheduled": await db.schedules.count_documents({"status": "scheduled"}),
+              "paused": await db.schedules.count_documents({"status": "paused"})})
+
+
 @router.post("/workflows/run")
 async def run_workflow(request: Request, ident: Identity = Depends(limited)):
     if not same_origin(request) or not is_json(request):
@@ -532,6 +651,10 @@ async def run_workflow(request: Request, ident: Identity = Depends(limited)):
     if err:
         return err
     _, member, scope, _, _ = info
+    return await execute_routing(ident, scope, member["role"], body)
+
+
+async def execute_routing(ident, scope, role, body, digest=None):
     ws = await db.workspaces.find_one({"workspace_id": scope, "saved": True})
     if not ws or ws["version"] != body.get("version"):
         return j({"error": "Workspace changed. Reload before running."}, 409)
@@ -542,8 +665,10 @@ async def run_workflow(request: Request, ident: Identity = Depends(limited)):
         return j({"error": "Saved workflow unavailable."}, 404)
     flow = flows[index]
     ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email,
-           "role": member["role"], "kind": "Workflow", "asset_id": body["agentId"], "model": ":".join(MODEL),
+           "role": role, "kind": "Workflow", "asset_id": body["agentId"], "model": ":".join(MODEL),
            "input_hash": gov._hash([index, flow.get("nodes"), flow.get("input")]), "mode": "draft"}
+    if digest is not None and (digest != ctx["input_hash"] or not workflow.schedulable(flow)):
+        return j({"error": "Workflow changed. Recreate the schedule."}, 409)
     decision, agent = await gov.evaluate(ctx)
     eid = new_id()
     if decision.effect in ("DENY", "REQUIRE_APPROVAL"):
@@ -569,6 +694,44 @@ async def run(request: Request, ident: Identity = Depends(limited)):
         body = json.loads(raw)
     except Exception:
         return j({"error": "Invalid JSON."}, 400)
+    return await execute_agent(request, ident, body)
+
+
+@router.post("/teams/run")
+async def team_run(request: Request, ident: Identity = Depends(limited)):
+    if not same_origin(request) or not is_json(request):
+        return j({"error": "Invalid request."}, 403)
+    body, err = await body_json(request, 60000)
+    if err:
+        return err
+    info, err = await run_scope(request, ident)
+    if err:
+        return err
+    scope = info[2]
+    ws, data = await Workspaces.load(scope)
+    if not isinstance(body, dict) or not data or body.get("version") != ws["version"]:
+        return j({"error": "Save the team and reload before running."}, 409)
+    teams = [t for t in data.get("teams", []) if isinstance(t, dict) and t.get("id") == body.get("teamId")]
+    if len(teams) != 1 or not isinstance(body.get("teamId"), str):
+        return j({"error": "Choose a saved team."}, 400)
+    agents = {a["agentId"]: a for a in data["agents"] if a.get("agentId")}
+
+    async def call(payload):
+        if await request.is_disconnected() or not await db.workspaces.find_one({"workspace_id": scope, "version": ws["version"]}):
+            raise team_runtime.TeamError("Team stopped because the connection or workspace changed.")
+        response = await execute_agent(request, ident, payload)
+        result = json.loads(response.body)
+        if response.status_code != 200 or not result.get("text"):
+            raise team_runtime.TeamError(result.get("error") or "Agent returned no text.")
+        return result["text"]
+
+    try:
+        return j(await team_runtime.execute(teams[0], body.get("objective"), agents, call))
+    except team_runtime.TeamError as exc:
+        return j({"error": str(exc)}, 409)
+
+
+async def execute_agent(request, ident, body):
     body = body if isinstance(body, dict) else {}
     inp, instructions, key, tools = body.get("input"), body.get("instructions"), body.get("key"), body.get("tools") or []
     if not valid_input(inp) or not isinstance(tools, list) or len(tools) > 32 or any(not isinstance(t, dict) or t.get("type") != "function" or not isinstance(t.get("name"), str) for t in tools) \

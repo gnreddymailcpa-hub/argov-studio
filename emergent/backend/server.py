@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import sys
 from pathlib import Path
@@ -74,11 +75,19 @@ async def startup():
             await ensure_schema()
             await backfill_inventory()
             await reconcile(rebuild=True)
+            await db.schedules.update_many({"status": "running"}, {"$set": {"status": "paused", "reason": "Interrupted. Restart this schedule."}})
     except gate.Locked as e:
         logging.warning("Startup reconciliation skipped: %s", e)
+    from core.schedules import worker
+    from routes.studio import execute_routing
+    app.state.stop_jobs = asyncio.Event()
+    app.state.jobs = asyncio.create_task(worker(app.state.stop_jobs, execute_routing))
 
 
 
 @app.on_event("shutdown")
 async def shutdown():
+    if hasattr(app.state, "jobs"):
+        app.state.stop_jobs.set()
+        await app.state.jobs
     client.close()
