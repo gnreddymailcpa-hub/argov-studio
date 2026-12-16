@@ -117,7 +117,8 @@ function Approvals({ scope, getToken, path = "/governance/approvals" }) {
             <b>{r.agent_name} · v{r.agent_version}</b><span className={`badge ${r.status}`} data-testid={`approval-status-${r.approval_id}`}>{STATUS[r.status]}</span>
             <small>Action: {r.action}{r.tool ? ` (${r.tool})` : ""} · risk {r.risk_class || "—"} · requested by {r.requested_email} · {when(r.created_at)} · expires {when(r.expires_at)}</small>
             <small>Why: {(r.reasons || []).join(" · ")}</small>
-            {r.decided_by && <small>{STATUS[r.status]} by {r.decided_by} · {when(r.decided_at)}{r.decision_reason ? ` · ${r.decision_reason}` : ""}</small>}
+            {r.decided_by && <small>{r.status === "rejected" ? "Rejected" : "Approved"} by {r.decided_by} · {when(r.decided_at)}{r.decision_reason ? ` · ${r.decision_reason}` : ""}</small>}
+            {r.status === "used" && <small>{r.used_by ? `Used by ${r.used_by}` : "Used"} · {when(r.used_at)}</small>}
           </div>
           {r.can_decide && (
             <div className="gov-actions">

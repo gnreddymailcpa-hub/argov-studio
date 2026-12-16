@@ -1743,6 +1743,12 @@ def test_stage26_server_routing(client,monkeypatch):
     monkeypatch.setattr(workflow,"run",transient)
     st,result = run("second")
     assert st==200 and result["output"]=="Review Priority request" and len(tries)==2
+    approvals = call("GET", "/api/governance/approvals"+q, "A", None)[1]["approvals"]
+    record = next(r for r in approvals if r["approval_id"] == grant)
+    assert record["decided_by"] == USERS["A"][1]
+    assert record["used_by"] == USERS["B"][1] and record["used_by_id"] == USERS["B"][0]
+    assert record["used_at"] and record["status"] == "used"
+    assert "Saved workflow" in str(record["reasons"]) and "Draft test run" not in str(record["reasons"])
     assert run("second")[0]==409 and len(tries)==2
     rows = call("GET",control,"B",None)[1]["runs"]
     assert rows[0]["attempts"]==2 and rows[0]["costNanoUsd"]==0 and "Priority request" not in str(rows)
