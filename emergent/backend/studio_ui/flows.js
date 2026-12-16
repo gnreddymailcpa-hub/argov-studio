@@ -2,7 +2,7 @@ let flowSession=null,flowIndex=0
 function stopFlowSession(){
  if(flowSession){flowSession.cancelled=true;clearTimeout(flowSession.timer);flowSession=null}
 }
-const kinds={team:'Run team',text:'Format text',branch:'If contains',approval:'Human approval',ai:'Ask agent',local:'Local tool',remote:'REST or MCP'}
+const kinds={team:'Run team',text:'Format text',branch:'Condition',review:'Owner review',approval:'Confirm in this tab',ai:'Ask agent',local:'Local tool',remote:'REST or MCP'}
 function newNode(type){
  return {type,value:type==='text'?'{{value}}':'',...(type==='branch'?{yes:[],no:[]}:{})}
 }
@@ -26,14 +26,23 @@ async function flowAI(x,prompt,s,retries){
  }
 }
 async function runSavedFlow(f,s){
- const simple=nodes=>Array.isArray(nodes)&&nodes.every(n=>n.type==='text'||(n.type==='branch'&&simple(n.yes)&&simple(n.no)))
- if(!simple(f.nodes))return walkFlow(f.nodes,s.input,s)
+ const simple=nodes=>Array.isArray(nodes)&&nodes.every(n=>['text','review'].includes(n.type)||(n.type==='branch'&&simple(n.yes)&&simple(n.no)))
+ if(!simple(f.nodes)){
+  const review=nodes=>nodes.some(n=>n.type==='review'||(n.type==='branch'&&(review(n.yes)||review(n.no))))
+  if(review(f.nodes))throw Error('Owner review requires a server route. Use only conditions and text with this step.')
+  return walkFlow(f.nodes,s.input,s)
+ }
+ s.serverRoute=true
  if(cloud.pending&&!cloud.saving)await flush()
  checkSession(s)
  if(cloud.saving||cloud.pending||cloud.conflict||!s.agent.agentId)throw Error('Wait for the workflow to save and run again.')
- const res=await fetch(scopedPath('/api/workflows/run'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:cloud.version,agentId:s.agent.agentId,index:s.agent.flows.indexOf(f)})})
+ const res=await fetch(scopedPath('/api/workflows/run'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:crypto.randomUUID(),version:cloud.version,agentId:s.agent.agentId,index:s.agent.flows.indexOf(f)})})
  const data=await res.json()
  checkSession(s)
+ if(data.decision?.effect==='REQUIRE_APPROVAL'){
+  s.waiting=true
+  throw Error('Waiting for an independent owner in Governance. After approval, run this unchanged workflow again.')
+ }
  if(!res.ok)throw Error(data.error||'Workflow unavailable.')
  data.trace.forEach(s.note)
  return data.output
@@ -48,7 +57,8 @@ async function walkFlow(nodes,value,s){
  case 'text':value=interpolate(n.value,value,s.input);break
  case 'branch':{
  if(!n.value.trim())throw Error('Enter a condition.')
- const yes=value.toLowerCase().includes(n.value.toLowerCase())
+ const left=value.toLowerCase(),right=n.value.toLowerCase()
+ const yes={contains:left.includes(right),starts:left.startsWith(right),ends:left.endsWith(right),equals:left===right}[n.op||'contains']
  s.note(yes?'Matched':'No match')
  value=await walkFlow(yes?n.yes:n.no,value,s);break}
  case 'approval':
@@ -99,6 +109,28 @@ function flowPage(){
  if(flows.length)pick(bar,flows.map((f,i)=>[i,f.name]),flowIndex,v=>{flowIndex=+v;render()})
  action(bar,'＋ New workflow',()=>addFlow({name:'Workflow '+(flows.length+1),input:'',nodes:[],runs:[]}),true)
  action(bar,'Try priority routing',()=>addFlow(sampleFlow()))
+ const sources=[]
+ const reusable=nodes=>Array.isArray(nodes)&&nodes.every(n=>n.type==='text'||n.type==='review'||(n.type==='branch'&&reusable(n.yes)&&reusable(n.no)))
+ agents.forEach(agent=>(agent.flows||[]).forEach(flow=>{
+  if(flow.nodes?.length&&reusable(flow.nodes))sources.push([agent.nameInput+' · '+flow.name,flow])
+ }))
+ if(sources.length){
+  const reuse=el(page,'details');el(reuse,'summary','Reuse saved steps')
+  el(reuse,'p','Copy a route or one of its steps. The copy is independent. Trigger inputs, history and agent permissions stay behind.')
+  const src=pick(reuse,sources.map(([label],i)=>[i,label]),0,()=>choices())
+  src.setAttribute('aria-label','Source workflow');src.style.maxWidth='100%'
+  const choice=el(reuse,'div')
+  function choices(){
+   choice.replaceChildren()
+   const source=sources[Number(src.value)][1]
+   const copy=nodes=>nodes.map(n=>n.type==='branch'?{type:n.type,value:n.value,op:n.op||'contains',yes:copy(n.yes),no:copy(n.no)}:{type:n.type,value:n.value})
+   action(choice,'Copy as new workflow',()=>addFlow({name:source.name+' (copy)',nodes:copy(source.nodes),input:'',runs:[]}))
+   if(flows.length)source.nodes.forEach((node,i)=>action(choice,'Append '+(i+1)+' · '+kinds[node.type],()=>{
+    flows[flowIndex].nodes.push(...copy([node]));saveFlow();render()
+   }))
+  }
+  choices()
+ }
  if(!flows.length){let c=el(page,'section','','hero');c.style.marginTop='22px';el(c,'h2','Route a request without an API key');el(c,'p','Try priority routing, run the example, then remove “Urgent” from the input and run it again to compare both paths.');return}
  const f=flows[flowIndex],grid=el(page,'div','','grid');grid.style.marginTop='18px'
  const editor=el(grid,'section'),monitor=el(grid,'section')
@@ -125,9 +157,12 @@ function flowPage(){
  card.ondrop=e=>{e.stopPropagation();e.preventDefault();if(dragged?.nodes===nodes)move(dragged.i,i);dragged=null}
  action(r,'↑',()=>move(i,i-1));action(r,'↓',()=>move(i,i+1));action(r,'×',()=>{if(n.type==='branch'&&!confirm('Remove this condition and both paths?'))return;nodes.splice(i,1);saveFlow();draw()})
  if(n.type==='branch'){
- field(card,'Contains this text · ignores case',n,'value')
+ pick(card,[['contains','Contains'],['equals','Equals'],['starts','Starts with'],['ends','Ends with']],n.op||'contains',op=>{n.op=op;saveFlow()}).setAttribute('aria-label','Condition operator')
+ field(card,'Compare text · ignores case',n,'value')
  for(let k of ['yes','no']){let path=el(card,'div');path.style.cssText='margin:10px 0;border-left:2px solid #dcd1fb;padding-left:9px';el(path,'b',k==='yes'?'Yes ↓':'No ↓');lane(path,n[k],depth+1)}
  el(card,'small','Both paths rejoin below.')
+ }else if(n.type==='review'){
+ el(card,'p','When this path matches, a different owner must approve the saved route in Governance before results are released. Text and condition steps only.')
  }else if(n.type==='team'){
  pick(card,[['','Choose a team'],...teams.map(t=>[t.id,t.name])],n.team,v=>{n.team=v;saveFlow()})
  if(!teams.length)action(card,'Create a team',()=>go('p14'))
@@ -191,7 +226,42 @@ function flowPage(){
  action(section,'Refresh schedules',()=>refreshJobs())
  refreshJobs()
  }
- el(monitor,'h2','Recent runs')
+ const panel=el(monitor,'section')
+ let controlSequence=0
+ async function updateControl(body){
+  const sequence=++controlSequence
+  panel.inert=true
+  try{
+   const res=await fetch(scopedPath('/api/workflows/control'),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+   const data=await res.json()
+   if(sequence!==controlSequence)return
+   if(!res.ok)throw Error(data.error)
+   panel.replaceChildren()
+   if(body)el(panel,'p','Routing policy saved').setAttribute('role','status')
+   el(panel,'h2','Server routing')
+   el(panel,'small','Applies to saved text and condition routes in this workspace. AI, teams and connected tools run interactively under separate permissions.')
+   const policy=data.policy
+   if(data.owner){
+    const mode=pick(panel,[['scheduled','Manual and scheduled'],['manual','Manual only'],['review','Owner approval for every run'],['paused','Pause server routing']],policy.mode,()=>{})
+    mode.setAttribute('aria-label','Server routing policy')
+    const retries=pick(panel,[[0,'No automatic retries'],[1,'Retry once'],[2,'Retry twice']],policy.retries,()=>{})
+    retries.setAttribute('aria-label','Routing retries')
+    action(panel,'Apply routing policy',()=>{if(confirm('Apply to all server routes in this workspace? Blocked schedules must be recreated.'))updateControl({mode:mode.value,retries:Number(retries.value),revision:policy.revision})})
+   }else el(panel,'p','Policy · '+policy.mode)
+   action(panel,'Refresh run history',()=>updateControl())
+   el(panel,'small','Latest 30 server runs · No AI charges for routing')
+   for(const row of data.runs){
+    const d=el(panel,'details')
+    el(d,'summary',row.status.replaceAll('_',' ')+(row.approvalStatus?' · '+row.approvalStatus:'')+' · '+new Date(row.started).toLocaleString())
+    el(d,'p',(row.scheduled?'Scheduled':'Manual')+' · '+row.attempts+' attempts · '+(row.elapsedMs??0)+' ms')
+    el(d,'small','Agent '+row.agentId+' · Run '+row.runId).style.overflowWrap='anywhere'
+    if(row.trace)el(d,'p',row.trace.join(' → '))
+   }
+  }catch(e){if(sequence===controlSequence)panel.textContent=e.message}
+  finally{if(sequence===controlSequence)panel.inert=locked}
+ }
+ updateControl()
+ el(monitor,'h2','Interactive runs')
  let past=el(monitor,'div')
  function historyView(){
  past.replaceChildren()
@@ -201,7 +271,7 @@ function flowPage(){
  if(!f.runs.length)el(past,'small','Run details appear here. Input and output are excluded.')
  }
  historyView()
- function lock(v){locked=v;editor.inert=bar.inert=run.disabled=schedule.disabled=interval.disabled=v;stop.disabled=!v}
+ function lock(v){locked=v;panel.inert=v;editor.inert=bar.inert=run.disabled=schedule.disabled=interval.disabled=v;stop.disabled=!v}
  function finish(msg){status.textContent=msg;lock(false);flowSession=null}
  function begin(minutes){
  if(locked||!f.nodes.length){status.textContent='Add a step first';return}
@@ -214,12 +284,12 @@ function flowPage(){
  }
  async function tick(){
  if(s.cancelled)return
- s.running=true;trace.replaceChildren();out.textContent=''
+ s.waiting=false;s.serverRoute=false;s.running=true;trace.replaceChildren();out.textContent=''
  let log={time:Date.now(),trigger:minutes?'Scheduled':'Manual',steps:[],state:'Completed'}
  s.warning=false;s.note=t=>{status.textContent=t;log.steps.push(t);el(trace,'p',t)}
  try{out.textContent=await runSavedFlow(f,s);if(s.warning)log.state='Completed with warnings'}
- catch(e){log.state=s.cancelled?'Stopped':/declined|cancelled/i.test(e.message)?'Declined':'Failed';out.textContent=e.message}
- s.running=false;log.ms=Date.now()-log.time;f.runs.unshift(log);f.runs.length=Math.min(30,f.runs.length);saveFlow();historyView()
+ catch(e){log.state=s.waiting?'Awaiting approval':s.cancelled?'Stopped':/declined|cancelled/i.test(e.message)?'Declined':'Failed';out.textContent=e.message}
+ s.running=false;log.ms=Date.now()-log.time;if(s.serverRoute)await updateControl();else{f.runs.unshift(log);f.runs.length=Math.min(30,f.runs.length);saveFlow();historyView()}
  if(flowSession!==s)return
  if(minutes&&!s.cancelled&&log.state==='Completed')wait();else finish(log.state)
  }

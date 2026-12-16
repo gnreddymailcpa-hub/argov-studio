@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from emergentintegrations.llm.chat import LlmChat
 
-from core import knowledge, models, assets, governance as gov, instructions as instr, meter, safe
+from core import routing, knowledge, models, assets, governance as gov, instructions as instr, meter, safe
 from core import private_history, workflow, team_runtime, schedules
 from core.publication_status import request_status
 from core.authz import UUID, load_org
@@ -643,6 +643,8 @@ async def schedules_api(request: Request, ident: Identity = Depends(limited)):
     if not isinstance(flows, list) or not 0 <= index < len(flows) or not isinstance(flows[index], dict):
         return j({"error": "Select a saved workflow."}, 400)
     flow = flows[index]
+    if (await routing.policy(scope))["mode"]!="scheduled":
+        return j({"error":"Workspace policy disables background routing."},403)
     if not workflow.schedulable(flow):
         return j({"error": "Use only text and branch steps for background schedules."}, 400)
     key = {"scope": scope, "aid": aid, "index": index}
@@ -707,18 +709,30 @@ async def execute_routing(ident, scope, role, body, digest=None):
            "input_hash": gov._hash([index, flow.get("nodes"), flow.get("input")]), "mode": "draft"}
     if digest is not None and (digest != ctx["input_hash"] or not workflow.schedulable(flow)):
         return j({"error": "Workflow changed. Recreate the schedule."}, 409)
-    decision, agent = await gov.evaluate(ctx)
-    eid = new_id()
-    if decision.effect in ("DENY", "REQUIRE_APPROVAL"):
-        await gov.audit(eid, ctx, agent, "workflow", decision, "denied" if decision.effect == "DENY" else "pending_approval")
-        return j({"error": decision.reasons[-1], "decision": decision.as_dict()}, 403)
-    try:
-        result = workflow.run(flow.get("nodes"), flow.get("input", ""))
-    except ValueError as exc:
-        await gov.audit(eid, ctx, agent, "workflow", decision, "failed")
-        return j({"error": str(exc)}, 400)
-    await gov.audit(eid, ctx, agent, "workflow", decision, "completed")
-    return j({**result, "runId": eid})
+    request_id = body.get("requestId",new_id())
+    if not isinstance(request_id,str) or not 1<=len(request_id)<=100:
+        return j({"error":"Invalid request ID."},400)
+    ctx["workspace_version"] = ws["version"]
+    payload,code = await routing.dispatch(ctx,flow,request_id,digest is not None)
+    return j(payload,code)
+
+
+@router.api_route("/workflows/control", methods=["GET","POST"])
+async def routing_control(request: Request, ident: Identity = Depends(limited)):
+    info,err = await run_scope(request,ident)
+    if err:
+        return err
+    _,member,scope,_,_ = info
+    owner = member["role"]=="Owner"
+    if request.method=="POST":
+        if not owner or not same_origin(request) or not is_json(request):
+            return j({"error":"Workspace owner required."},403)
+        body,err = await body_json(request,2048)
+        if err:
+            return err
+        if not isinstance(body,dict) or not await routing.configure(scope,ident.email,body):
+            return j({"error":"Invalid or outdated policy. Refresh and retry."},409)
+    return j(await routing.history(scope,ident.user_id,owner))
 
 
 @router.post("/run")

@@ -48,9 +48,15 @@ def run(nodes, initial):
                 raise ValueError("Invalid workflow or step limit reached.")
             text = step["value"]
             if step.get("type") == "branch" and text.strip():
-                yes = text.casefold() in value.casefold()
+                op = step.get("op","contains")
+                a,b = value.casefold(),text.casefold()
+                if op not in ("contains","equals","starts","ends"):
+                    raise ValueError("Unknown condition.")
+                yes = {"contains":b in a,"equals":a==b,"starts":a.startswith(b),"ends":a.endswith(b)}[op]
                 trace.append("Matched" if yes else "No match")
                 value = walk(step.get("yes" if yes else "no"), value, depth+1)
+            elif step.get("type") == "review":
+                trace.append("Owner review")
             elif step.get("type") == "text":
                 trace.append("Format text")
                 chunks = re.split(r"(\{\{(?:value|input)\}\})", text)
@@ -64,7 +70,7 @@ def run(nodes, initial):
     return {"output": walk(nodes, initial, 0), "trace": trace}
 
 
-def schedulable(flow):
+def schedulable(flow, allow_review=False):
     remaining = 100
 
     def valid(nodes, depth=0):
@@ -75,7 +81,7 @@ def schedulable(flow):
             remaining -= 1
             if remaining < 0 or not isinstance(node, dict) or not isinstance(node.get("value"), str):
                 return False
-            if node.get("type") == "text":
+            if node.get("type") == "text" or (allow_review and node.get("type")=="review"):
                 continue
             if node.get("type") != "branch" or not node["value"].strip() or not all(valid(node.get(k), depth+1) for k in ("yes", "no")):
                 return False

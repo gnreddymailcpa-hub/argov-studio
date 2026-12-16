@@ -1708,3 +1708,51 @@ def test_org_activity_and_chat_survive_colleague_edit(client):
     owner = call("GET","/api/workspace"+q,"A",None)[1]["data"]
     assert "private" not in json.dumps(owner) and not owner.get("logs")
     assert call("GET","/api/security","B",None)[1]["limited"] is True
+
+
+def test_stage26_server_routing(client,monkeypatch):
+    from core import workflow
+    db = DB()
+    db.rate_limits.delete_many({})
+    call = call_as(client)
+    _,q = _setup_org(call,"Routing",editor="B")
+    path = "/api/workflows/run"+q
+    control = "/api/workflows/control"+q
+    node = dict(type="branch",op="starts",value="priority",yes=[
+        dict(type="review",value=""),dict(type="text",value="Review {{input}}")],no=[dict(type="text",value="Normal")])
+    flow = dict(nodes=[node],input="Priority request")
+    _,saved = _save(call,q,[dict(nameInput="Router",goal="Route",steps=["Route"],flows=[flow])])
+    body = dict(agentId=saved["ids"][0],version=saved["version"],index=0)
+    def run(key):
+        return call("POST",path,"B",dict(body,requestId=key))
+    st,pending = run("first")
+    assert st==403 and "output" not in pending
+    grant = pending["decision"]["approval_id"]
+    assert run("first")[0]==409
+    assert call("POST","/api/schedules"+q,"A",dict(body,minutes=1))[0]==400
+    review = "/api/governance/approvals/"+grant+q
+    assert call("POST",review,"B",dict(decision="approve"))[0]==403
+    assert call("POST",review,"A",dict(decision="approve"))[0]==200
+    original = workflow.run
+    tries = []
+    def transient(*args):
+        tries.append(1)
+        if len(tries)==1:
+            raise TimeoutError()
+        return original(*args)
+    monkeypatch.setattr(workflow,"run",transient)
+    st,result = run("second")
+    assert st==200 and result["output"]=="Review Priority request" and len(tries)==2
+    assert run("second")[0]==409 and len(tries)==2
+    rows = call("GET",control,"B",None)[1]["runs"]
+    assert rows[0]["attempts"]==2 and rows[0]["costNanoUsd"]==0 and "Priority request" not in str(rows)
+    assert run("third")[0]==403
+    rule = dict(mode="paused",revision=0,retries=0)
+    assert call("POST",control,"B",rule)[0]==403
+    assert call("POST",control,"A",rule)[0]==200
+    assert call("POST",control,"A",rule)[0]==409
+    assert run("fourth")[0]==403
+    assert call("POST","/api/schedules"+q,"A",dict(body,minutes=1))[0]==403
+    assert original([node],"Not priority")["output"]=="Normal"
+    for op,value in [("equals","Priority"),("ends","Low priority"),("contains","x PRIORITY y")]:
+        assert "Owner review" in original([dict(node,op=op)],value)["trace"]
