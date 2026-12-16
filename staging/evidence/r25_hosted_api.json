@@ -1,11 +1,11 @@
 {
  "candidate": "15fe960",
- "org": "abc618ee-8a9f-4d32-b3c8-e589e8d6a6e9",
+ "org": "0c8597e1-2edc-4ef1-8297-7df54840808e",
  "results": [
   {
    "check": "Owner creates organization",
    "result": "PASS",
-   "detail": "abc618ee-8a9f-4d32-b3c8-e589e8d6a6e9"
+   "detail": "0c8597e1-2edc-4ef1-8297-7df54840808e"
   },
   {
    "check": "Editor joins with invite code",
@@ -15,7 +15,7 @@
   {
    "check": "Owner saves agent",
    "result": "PASS",
-   "detail": "ca5b56e2-c15c-4602-9b87-d9b8ff535ac0"
+   "detail": "41139c1b-f7e6-480a-b79d-eb37589343fc"
   },
   {
    "check": "Owner publishes v1",
@@ -45,7 +45,7 @@
   {
    "check": "After reload: Editor sees pending, not Published",
    "result": "PASS",
-   "detail": "{'ca5b56e2-c15c-4602-9b87-d9b8ff535ac0': 'pending'}"
+   "detail": "{'41139c1b-f7e6-480a-b79d-eb37589343fc': 'pending'}"
   },
   {
    "check": "After reload: published v1 still live",
@@ -60,7 +60,7 @@
   {
    "check": "After reject + reload: not shown as Published v2",
    "result": "PASS",
-   "detail": "{'ca5b56e2-c15c-4602-9b87-d9b8ff535ac0': 'rejected'}"
+   "detail": "{'41139c1b-f7e6-480a-b79d-eb37589343fc': 'rejected'}"
   },
   {
    "check": "Owner saves shared edit",
@@ -95,12 +95,12 @@
   {
    "check": "Owner creates 1-minute schedule",
    "result": "PASS",
-   "detail": "{'id': '338845d7-b198-445a-892f-cdaa9933d9ce'}"
+   "detail": "{'id': '7dafbfb2-52cf-4431-9bcb-1b47a45ff553'}"
   },
   {
    "check": "Schedule executed after due time",
    "result": "PASS",
-   "detail": "{'started': 1797407464, 'finished': '2026-12-16T07:51:04.626359+00:00', 'runId': 'a05b2a88-858f-4571-bdfc-1e0fb56118be', 'trace': ['Format text'], 'status': 'scheduled', 'due': 1797407524}"
+   "detail": "{'started': 1797409424, 'finished': '2026-12-16T08:23:44.481940+00:00', 'runId': '2e6bd949-3139-4e3f-b2ce-edda06e0d4d8', 'trace': ['Format text'], 'status': 'scheduled', 'due': 1797409484}"
   },
   {
    "check": "Owner stops schedule",

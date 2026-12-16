@@ -107,6 +107,8 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
                 return d, agent
         if ctx["kind"] == "Publish" and agent["risk_class"] == "high":
             d.add("REQUIRE_APPROVAL", "High-risk agents need approval before publishing.")
+    if ctx.get("route_review"):
+        d.add("REQUIRE_APPROVAL","Independent owner approval required for this saved route.")
     model = await db.model_registry.find_one({"model_id": ctx["model"]})
     if not model or model["status"] != "approved":
         d.add("DENY", f"Model {ctx['model']} is not approved on this platform.")

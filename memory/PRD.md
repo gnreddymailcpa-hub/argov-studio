@@ -114,3 +114,10 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - Browser screens captured.
 - Matrix: 15 PASS, 1 PARTIAL, 3 BLOCKED (live team run, knowledge upload, admin MFA, DB limit).
 - Report: staging/STAGE25_RETEST_ACCEPTANCE_15fe960.md
+
+## 2026-12-16 — Candidate 9c980f1 (Stages 26-27) hosted acceptance
+- Imported.
+- Tests: 50 passed.
+- Hosted checks: r25 regression 24/24, r27 23/23.
+- Matrix: 14 PASS, 2 BLOCKED (OAuth providers, admin MFA), 1 not run hosted.
+- Report: staging/STAGE27_ACCEPTANCE_9c980f1.md

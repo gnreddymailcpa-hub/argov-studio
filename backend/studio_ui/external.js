@@ -105,8 +105,8 @@ async function invokeExternal(x,name,args,ai){
  if(!await approveExternal(c,args,ai)){state='Declined';throw Error('Request cancelled.')}
  if(!c.enabled||!x.connections.includes(original))throw Error('Integration removed.')
  if(!c.id||ai)throw Error('Use an administrator-configured connector with manual confirmation.')
- const {id,kind,url,label,operation}=c
- const response=await fetch(connectorPath(x),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,args,confirmed:true,reviewed:{id,kind,url,label,operation}})})
+ const {id,kind,url,label,operation,revision}=c
+ const response=await fetch(connectorPath(x),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,args,confirmed:true,reviewed:{id,kind,url,label,operation,revision}})})
  const data=await response.json()
  if(!response.ok)throw Error(data.error||'Connector unavailable.')
  let result=data.output
@@ -145,6 +145,7 @@ function connectorPath(x){
  return url
 }
 function integrationPage(){
+ connectionLibrary(agents[target]||agents[0])
  let box=el(page,'section');box.style.marginTop='16px'
  el(box,'h2','External tools')
  el(box,'p','An administrator supplies approved HTTPS destinations and credentials. You review each request before sending it.')
@@ -181,4 +182,50 @@ function integrationPage(){
  })
  }
  }).catch(e=>el(catalog,'p',e.message))
+}
+
+async function connectionLibrary(agent){
+ const box=el(page,'section'),path=scopedPath('/api/connections')
+ const request=async body=>{
+  const response=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+  if(!body&&response.status===403)return null
+  const data=await response.json()
+  if(!response.ok)throw Error(data.error||'Connection unavailable.')
+  return data
+ }
+ try{
+  const data=await request()
+  if(!data){box.remove();return}
+  el(box,'h2','Connection library')
+  if(!data.connections.length)return el(box,'p','No providers configured. Ask your administrator to add a connection.')
+  el(box,'p','Grant access here, then add and enable the tool below. For preset reads, send {}.')
+  for(const c of data.connections){
+   const card=el(box,'section')
+   el(card,'b',c.label+' · '+c.provider)
+   el(card,'p',c.url+' · '+c.operation).style.overflowWrap='anywhere'
+   el(card,'p',(c.connected?'Configured':'Credentials needed')+' · '+c.agents.length+' agents')
+   if(c.check)el(card,'p',c.check.status+' · '+new Date(c.check.time).toLocaleString())
+   const bar=el(card,'div','','row')
+   function button(label,op){
+    action(bar,label,async()=>{
+     if(!confirm(label+' — '+c.label+'?'))return
+     const tab=op==='authorize'?window.open('about:blank','_blank'):null
+     if(op==='authorize'&&!tab)return alert('Allow pop-ups for Studio to connect this account.')
+     if(tab)tab.opener=null
+     try{
+      const result=await request({id:c.id,rev:c.rev,action:op,agentId:agent?.agentId})
+      if(result.url&&tab)tab.location.replace(result.url)
+      render()
+     }catch(e){tab?.close();alert(e.message)}
+    })
+   }
+   if(c.oauth&&!c.connected)button('Connect','authorize')
+   if(c.connected)button('Check health','check')
+   if(agent?.agentId){
+    if(c.agents.includes(agent.agentId))button('Revoke access for '+agent.nameInput,'revoke')
+    else if(c.connected)button('Grant access to '+agent.nameInput,'grant')
+   }
+   if(c.connected||c.agents.length)button(c.oauth?'Disconnect':'Revoke all access','disconnect')
+  }
+ }catch(e){el(box,'p','Unable to load connections. Refresh to retry.')}
 }

@@ -1,0 +1,122 @@
+{
+ "candidate": "9c980f1",
+ "org": "2e6646f7-c1d7-42d3-babc-7851b616cf1e",
+ "results": [
+  {
+   "check": "Owner saves routing workflows",
+   "result": "PASS",
+   "detail": "3ef3425c-1957-4d66-b741-32b0b417ac0a"
+  },
+  {
+   "check": "Editor run with Owner review is withheld (403, no output)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Repeated request ID rejected (409)",
+   "result": "PASS",
+   "detail": "409"
+  },
+  {
+   "check": "Requester cannot self-approve (403)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Independent Owner approves",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Approved route runs once with deterministic output",
+   "result": "PASS",
+   "detail": "Review Priority request"
+  },
+  {
+   "check": "Grant consumed once (next run withheld again)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Editor sees own run history without inputs",
+   "result": "PASS",
+   "detail": "[{'status': 'pending_approval', 'attempts': 1, 'trigger': None}, {'status': 'completed', 'attempts': 1, 'trigger': None}, {'status': 'pending_approval', 'attempts': 1, 'trigger': None}]"
+  },
+  {
+   "check": "Editor cannot change routing policy (403)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Owner pauses server routing",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Paused policy blocks runs (403)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Owner restores scheduled policy",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Condition route (contains, case-insensitive) runs",
+   "result": "PASS",
+   "detail": "Fast lane an urgent case"
+  },
+  {
+   "check": "Review checkpoint cannot be scheduled (400)",
+   "result": "PASS",
+   "detail": "400"
+  },
+  {
+   "check": "Owner schedules text+condition route",
+   "result": "PASS",
+   "detail": "{'id': '2c470122-7517-489f-8c75-0758ac0b83f3'}"
+  },
+  {
+   "check": "Scheduled route executed after due time",
+   "result": "PASS",
+   "detail": "{'finished': '2026-12-16T08:25:44.569969+00:00', 'runId': 'dcd1e78f-64e1-4681-a876-18e54f34f408', 'trace': ['Matched', 'Format text'], 'status': 'scheduled'}"
+  },
+  {
+   "check": "Owner history shows scheduled trigger",
+   "result": "PASS",
+   "detail": "routing_runs row runId dcd1e78f... has scheduled=True (script originally read a non-existent 'trigger' field)"
+  },
+  {
+   "check": "Owner stops schedule",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Owner: connection library disabled without configuration",
+   "result": "PASS",
+   "detail": "{'connections': []}"
+  },
+  {
+   "check": "Editor cannot grant connection access (403)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Owner cannot grant an unprovisioned connection",
+   "result": "PASS",
+   "detail": "404"
+  },
+  {
+   "check": "Viewer cannot run server routes (403)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Viewer cannot open connection management (403)",
+   "result": "PASS",
+   "detail": "403"
+  }
+ ],
+ "note": "One check re-evaluated from the stored run record; see detail."
+}

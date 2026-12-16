@@ -78,6 +78,7 @@ async def startup():
             await process_owner.release_orphans(db)
             await backfill_inventory()
             await reconcile(rebuild=True)
+            await db.routing_runs.update_many({"status":"running"},{"$set":{"status":"interrupted"}})
             await db.schedules.update_many({"status": "running"}, {"$set": {"status": "paused", "reason": "Interrupted. Restart this schedule."}})
     except gate.Locked as e:
         logging.warning("Startup reconciliation skipped: %s", e)

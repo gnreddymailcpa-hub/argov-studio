@@ -48,7 +48,7 @@ async def tick(execute):
             ws = await db.workspaces.find_one({"workspace_id": scope, "saved": True})
             if not ws:
                 return True
-            body = {"version": ws["version"], "agentId": job["aid"], "index": job["index"]}
+            body = {"requestId":job["id"]+":"+str(job["due"]), "version": ws["version"], "agentId": job["aid"], "index": job["index"]}
             if not await db.schedules.find_one({"id": job["id"], "status": "running", "claim":claim}):
                 return True
             if not await enabled():
