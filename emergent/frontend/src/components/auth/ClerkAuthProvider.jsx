@@ -43,7 +43,7 @@ export default function ClerkAuthProvider({ children }) {
       signInUrl="/sign-in"
       signUpUrl="/sign-up"
       signInFallbackRedirectUrl="/"
-      signUpFallbackRedirectUrl="/"
+      signUpFallbackRedirectUrl="/welcome#access"
       afterSignOutUrl="/"
     >
       {children}

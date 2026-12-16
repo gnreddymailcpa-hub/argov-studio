@@ -30,6 +30,9 @@ ITEM = (["workspace_id", "position", "payload"], {"workspace_id": S, "position":
 
 # name -> (validator, indexes)
 COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
+    "support_requests": (_schema(["id", "owner", "text", "created"], {"id": S, "owner": S, "text": S, "created": S}),
+                         [IndexModel([("id", ASCENDING)], unique=True, name="ticket_id"),
+                          IndexModel([("owner", ASCENDING), ("created", DESCENDING)], name="user_recent")]),
     "users": (_schema(["user_id", "email", "env", "created_at"], {"user_id": S, "email": S, "email_verified": B, "env": {"enum": ["preview", "live"]}, "platform_role": {"enum": ["user", "super_admin"]}}),
               [IndexModel([("user_id", ASCENDING)], unique=True, name="user_id"), IndexModel([("email", ASCENDING)], name="email")]),
     "organizations": (_schema(["org_id", "name", "plan", "limit", "seats", "month", "used"], {"org_id": S, "name": {"bsonType": "string", "minLength": 1, "maxLength": 80}, "limit": I, "seats": I, "used": I, "suspended": B}),

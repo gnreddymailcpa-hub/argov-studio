@@ -30,14 +30,14 @@ function execute(x,k,v,pre){
  }
 }
 function toolCards(parent,x){
- el(parent,'p','Permissions apply to the selected draft. Publish again to update its runnable copy. Tools run locally. In AI chat, results return to OpenAI.')
+ el(parent,'p','Permissions apply to the selected draft. Publish again to update its runnable copy. Manual and workflow tests run on the server. In AI chat, results return to OpenAI.')
  if(!x)return
  let cards=el(parent,'div','','cards')
  for(let [k,[label,desc]] of Object.entries(kit)){
  let c=el(cards,'section');el(c,'h2',label);el(c,'p',desc)
  let select=el(c,'select');select.setAttribute('aria-label',label+' permission')
  for(let mode of ['Disabled','Ask first','Allow'])select.add(new Option(mode,mode,false,mode===(x.permissions?.[k]||'Disabled')))
- let test=btn('Test locally',()=>manual(x,k));test.disabled=!allowed(x).includes(k)
+ let test=btn('Test tool',()=>manual(x,k));test.disabled=!allowed(x).includes(k)
  select.onchange=()=>{x.permissions??={};x.permissions[k]=select.value;save();test.disabled=!allowed(x).includes(k)}
  el(c,'div','','row').append(test)
  }
@@ -63,10 +63,12 @@ function logPage(){
 async function runTool(x,k,v,source){
  let ok=x.permissions?.[k]!=='Ask first'||confirm(x.nameInput+' · '+kit[k][0]+'\nAllow this input?\n'+v)
  if(!ok)throw Error('Tool declined')
- let r=await fetch(scopedPath('/api/tool-authorize'),{method:'POST',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},body:JSON.stringify({agentId:x.agentId,tool:k,value:String(v??''),confirmed:x.permissions?.[k]==='Ask first',source})})
+ let r=await fetch(scopedPath('/api/tool-authorize'),{method:'POST',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},body:JSON.stringify({execute:true,agentId:x.agentId,tool:k,value:String(v??''),confirmed:x.permissions?.[k]==='Ask first',source})})
  let j=await r.json().catch(()=>({}))
  if(!r.ok)throw Error(j.error||'Tool not authorized · HTTP '+r.status)
- return execute(x,k,v,true)
+ if(typeof j.output!=='string')throw Error('Server did not return a tool result.')
+ logs.unshift({agent:x.nameInput,tool:kit[k][0],state:'Completed',time:Date.now()});logs.length=Math.min(logs.length,500);persist('toolHistory',logs)
+ return j.output
 }
 var chatSession=''
 function promptConfig(x,memory){return {nameInput:x.nameInput,goal:x.goal,tone:x.tone,steps:x.steps,review:x.review,notes:x.notes,skills:x.skills,memory}}

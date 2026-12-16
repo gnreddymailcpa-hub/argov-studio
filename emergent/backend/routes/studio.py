@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from emergentintegrations.llm.chat import LlmChat
 
 from core import assets, governance as gov, instructions as instr, meter, safe
-from core import private_history
+from core import private_history, workflow
 from core.publication_status import request_status
 from core.authz import UUID, load_org
 from core.admin_mfa import mfa_elevated
@@ -502,8 +502,60 @@ async def tool_authorize(request: Request, ident: Identity = Depends(limited)):
         await gov.audit(eid, ctx, agent, "tool", decision, "denied" if decision.effect == "DENY" else "pending_approval")
         msg = ("Tool blocked by governance: " + decision.reasons[-1]) if decision.effect == "DENY" else f"Approval required before the {tool} tool can run. " + decision.reasons[-1] + "."
         return j({"error": msg, "decision": decision.as_dict()}, 403)
+    if body.get("execute") is True:
+        notes = ""
+        if tool == "search_notes":
+            ws = await db.workspaces.find_one({"workspace_id": scope, "saved": True})
+            row = await db.agents.find_one({"workspace_id": scope, "version": (ws or {}).get("version"), "config.agentId": ctx["asset_id"]})
+            notes = (row or {}).get("config", {}).get("notes") or ""
+        try:
+            output = workflow.tool(tool, value, notes if isinstance(notes, str) else "")
+        except (ValueError, ArithmeticError, RecursionError):
+            await gov.audit(eid, ctx, agent, "tool", decision, "failed")
+            return j({"error": "Check the tool input and output size."}, 400)
+        await gov.audit(eid, ctx, agent, "tool", decision, "completed")
+        return j({"ok": True, "output": output})
     await gov.audit(eid, ctx, agent, "tool", decision, "released")
     return j({"ok": True})
+
+
+@router.post("/workflows/run")
+async def run_workflow(request: Request, ident: Identity = Depends(limited)):
+    if not same_origin(request) or not is_json(request):
+        return j({"error": "Invalid request."}, 403)
+    body, err = await body_json(request, 2048)
+    if err:
+        return err
+    if not isinstance(body, dict) or type(body.get("index")) is not int or not isinstance(body.get("agentId"), str):
+        return j({"error": "Select a saved workflow."}, 400)
+    info, err = await run_scope(request, ident)
+    if err:
+        return err
+    _, member, scope, _, _ = info
+    ws = await db.workspaces.find_one({"workspace_id": scope, "saved": True})
+    if not ws or ws["version"] != body.get("version"):
+        return j({"error": "Workspace changed. Reload before running."}, 409)
+    row = await db.agents.find_one({"workspace_id": scope, "version": ws["version"], "config.agentId": body["agentId"]})
+    flows = (row or {}).get("config", {}).get("flows", [])
+    index = body["index"]
+    if not isinstance(flows, list) or not 0 <= index < len(flows) or not isinstance(flows[index], dict):
+        return j({"error": "Saved workflow unavailable."}, 404)
+    flow = flows[index]
+    ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email,
+           "role": member["role"], "kind": "Workflow", "asset_id": body["agentId"], "model": ":".join(MODEL),
+           "input_hash": gov._hash([index, flow.get("nodes"), flow.get("input")]), "mode": "draft"}
+    decision, agent = await gov.evaluate(ctx)
+    eid = new_id()
+    if decision.effect in ("DENY", "REQUIRE_APPROVAL"):
+        await gov.audit(eid, ctx, agent, "workflow", decision, "denied" if decision.effect == "DENY" else "pending_approval")
+        return j({"error": decision.reasons[-1], "decision": decision.as_dict()}, 403)
+    try:
+        result = workflow.run(flow.get("nodes"), flow.get("input", ""))
+    except ValueError as exc:
+        await gov.audit(eid, ctx, agent, "workflow", decision, "failed")
+        return j({"error": str(exc)}, 400)
+    await gov.audit(eid, ctx, agent, "workflow", decision, "completed")
+    return j({**result, "runId": eid})
 
 
 @router.post("/run")
@@ -702,6 +754,38 @@ async def costs(request: Request, ident: Identity = Depends(limited)):
     if err or not member or member["role"] == "Viewer":
         return j({"error": "Access denied."}, 403)
     return j(await meter.report("org-" + oid, org["name"], (await mfa_elevated(request, ident))))
+
+
+@router.api_route("/support", methods=["GET", "POST"])
+async def support(request: Request, queue: bool = False, ident: Identity = Depends(limited)):
+    if queue and not await mfa_elevated(request, ident):
+        return j({"error": "Verify Super Admin access to view the support queue."}, 403)
+    rows = db.support_requests
+    visible = {"_id": 0, "owner": 0}
+    if request.method == "GET":
+        query = {} if queue else {"owner": ident.user_id}
+        return j({"tickets": await rows.find(query, visible).sort("created", -1).to_list(100)})
+    if not same_origin(request) or not is_json(request):
+        return j({"error": "Invalid request."}, 403)
+    data, err = await body_json(request, 16000)
+    if err:
+        return err
+    text = data.get("text") if isinstance(data, dict) else None
+    if not isinstance(text, str) or not 1 <= len(text.strip()) <= 2000:
+        return j({"error": "Enter a message of up to 2,000 characters."}, 400)
+    if queue:
+        tid = data.get("id")
+        if not isinstance(tid, str):
+            return j({"error": "Select a request."}, 400)
+        result = await rows.update_one({"id": tid, "reply": {"$exists": False}},
+                                       {"$set": {"reply": text.strip(), "answered": now_iso()}})
+        if not result.modified_count:
+            return j({"error": "Request unavailable or already answered."}, 409)
+    else:
+        tid = new_id()
+        await rows.insert_one({"id": tid, "owner": ident.user_id, "text": text.strip(), "created": now_iso()})
+    await Audit.log("platform", ident.email, "support_reply" if queue else "support_open", subject=tid)
+    return j({"ticket": await rows.find_one({"id": tid}, visible)})
 
 
 @router.api_route("/{path:path}", methods=["GET", "POST", "PUT"])

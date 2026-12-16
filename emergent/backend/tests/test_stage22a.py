@@ -1305,3 +1305,45 @@ def test_candidate_private_revision_and_maintenance(client):
     correction = {"event_id": "example", "code": "000000", "input_tokens": 1, "output_tokens": 2}
     assert call("POST", "/api/admin-security/usage-correction", "B", correction)[0] == 403
     assert call("POST", "/api/admin-security/usage-correction", "ADMIN", {**correction, "operator": "other"})[0] == 422
+
+
+def test_support_isolation(client, monkeypatch):
+    import routes.studio as studio
+    call = call_as(client)
+    st, result = call("POST", "/api/support", "A", {"text": "Demo request", "owner": "user_b"})
+    assert st == 200
+    ticket = result["ticket"]
+    assert "owner" not in ticket and "reply" not in ticket
+    assert not call("GET", "/api/support", "B", None)[1]["tickets"]
+    assert call("GET", "/api/support?queue=true", "B", None)[0] == 403
+    async def verified(request, ident):
+        return ident.user_id == "user_admin"
+    monkeypatch.setattr(studio, "mfa_elevated", verified)
+    body = {"id": ticket["id"], "text": "Check the organization switcher"}
+    assert call("POST", "/api/support?queue=true", "ADMIN", body)[0] == 200
+    assert call("POST", "/api/support?queue=true", "ADMIN", body)[0] == 409
+    assert call("GET", "/api/support", "A", None)[1]["tickets"][0]["reply"] == body["text"]
+
+
+def test_saved_workflow_and_tools(client):
+    call = call_as(client)
+    DB().rate_limits.delete_many({})
+    _, q = _setup_org(call, "Workflow tests", editor="B")
+    _join(call, q, "V", "Viewer")
+    flow = {"input": "Urgent request", "nodes": [{"type": "branch", "value": "urgent",
+            "yes": [{"type": "text", "value": "Priority · {{value}}"}], "no": []}]}
+    st, out = _save(call, q, [{"nameInput": "Route", "goal": "Route", "steps": ["Route"], "flows": [flow],
+                              "permissions": {"calculate": "Ask first", "search_notes": "Allow"}, "notes": "Test note"}])
+    assert st == 200
+    body = {"version": out["version"], "agentId": out["ids"][0], "index": 0, "input": "ignored"}
+    path = "/api/workflows/run" + q
+    assert call("POST", path, "V", body)[0] == 403
+    assert call("POST", path, "B", {**body, "version": "stale"})[0] == 409
+    st, result = call("POST", path, "B", body)
+    assert st == 200 and result["output"] == "Priority · Urgent request"
+    path = "/api/tool-authorize" + q
+    payload = {"agentId": body["agentId"], "execute": True, "tool": "calculate", "value": "7 * 9"}
+    assert call("POST", path, "B", payload)[0] == 403
+    assert call("POST", path, "B", {**payload, "confirmed": True})[1]["output"] == "63"
+    assert call("POST", path, "B", {**payload, "tool": "search_notes", "value": "test"})[1]["output"] == "Test note"
+    assert call("POST", path, "B", {**payload, "tool": "external_0"})[0] == 403
