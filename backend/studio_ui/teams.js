@@ -38,7 +38,7 @@ async function orchestrate(t,objective,s,preview){
  checkSession(s)
  if(!r.ok)throw Error(result.error||'Team stopped.')
  result.roles.forEach(role=>s.note('Done · '+role))
- return result.text
+ return 'Plan\n'+(result.plan||[]).map((p,i)=>(i+1)+'. '+p).join('\n')+'\n\nSpecialist results\n'+(result.results||[]).map(x=>x.role+': '+x.output).join('\n\n')+'\n\nFinal review\n'+result.text
  }
  let shared={objective,context:t.context}
  let plan=await teamCall(t.manager,{...shared,specialists:t.members.map(({role,task})=>({role,task}))},'plan',s,preview)

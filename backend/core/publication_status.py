@@ -10,7 +10,7 @@ async def request_status(collection, wid, user_id, agents, fingerprint):
             continue
         # Mirror the snapshot created by Studio, including older clients without IDs.
         draft = {k: v for k, v in agent.items()
-                 if k not in ("published", "flows", "draftChat", "liveChat", "recall")}
+                 if k not in ("published", "flows", "draftChat", "liveChat", "recall", "chatRevision")}
         hashes = {fingerprint(draft)}
         draft.pop("agentId", None)
         hashes.add(fingerprint(draft))

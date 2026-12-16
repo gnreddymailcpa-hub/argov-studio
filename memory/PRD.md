@@ -94,3 +94,9 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - Copied emergent/ into the workspace; auth, database, .env and data unchanged.
 - Backend and frontend rebuilt. Tests: 30 passed, 1 skipped. Production build OK.
 - Verified: Dashboard "Explore Argov Studio" opens /welcome onboarding with exactly 1 visible STAGING banner (evidence staging/evidence/s22_*.jpeg).
+
+## 2026-12-16 — Stage 22B (826f5fa) imported
+- Imported via the GitHub connector; tests 33 passed, 1 skipped.
+- Fixed R-BUG-128, 151 and 147.
+- Verdict FAIL: browser acceptance for teams/schedules/admin/integrations not done; 7 HIGH review findings open. Report: staging/STAGE22B_ACCEPTANCE.md.
+- Preview mongod needs prlimit 65536, which resets when mongod restarts.

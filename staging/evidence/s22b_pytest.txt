@@ -36,4 +36,4 @@ tests/test_stage22a.py::test_contract_parity_with_node
     @app.on_event("shutdown")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-33 passed, 1 skipped, 5 warnings in 44.79s
+33 passed, 1 skipped, 5 warnings in 48.32s
