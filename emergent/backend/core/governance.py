@@ -122,6 +122,10 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
     ctx["policy_fingerprint"] = _hash(sorted((p["policy_id"], p["version"]) for p in matched))
     if route["revision"]:
         ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], route["revision"], ctx["model"], route["region"]])
+    from core.responsibility import enforce
+    revisions = await enforce(ctx, agent, route, d)
+    if revisions:
+        ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], revisions])
     if d.effect == "REQUIRE_APPROVAL":
         await _approval_gate(d, ctx, agent, consume)
     return d, agent

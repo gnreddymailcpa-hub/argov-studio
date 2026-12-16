@@ -1829,3 +1829,42 @@ def test_stage27_library(client, monkeypatch):
         assert update(i,"check")[1]["status"]=="Healthy"
     assert "secret-oauth" not in str(rows())+str(list(DB().connection_vault.find()))
     assert update(1,"disconnect")[0]==200 and not rows()[1]["connected"]
+
+
+def test_stage28_responsible_ai(client, fake_llm):
+    call = call_as(client)
+    DB().rate_limits.delete_many({})
+    _, q = _setup_org(call, "Responsibility", editor="B")
+    _, saved = _save(call, q, [dict(nameInput="Reviewed",goal="Check",steps=["Check"])])
+    aid = saved["ids"][0]
+    path = "/api/governance/reviews"+q
+    def items():
+        return call("GET",path,"A",None)[1]["items"]
+    agent = next(r for r in items() if r["subject"]=="agent:"+aid)
+    model = next(r for r in items() if r["subject"]=="model:default")
+    def review(item, rev, action="assess", **changes):
+        return dict(dict(subject=item["subject"], version=item["version"], revision=rev, action=action,
+                         accuracy=90,safety=90,relevance=90,reason="Synthetic case"), **changes)
+    def run():
+        return call("POST","/api/run"+q,"B",dict(agentId=aid,agent="Reviewed",kind="Chat",
+                    input=[dict(role="user",content="private sample")],instructions="Check",session="s-28"))
+    data = review(agent,0,accuracy=0)
+    assert call("POST",path,"B",data)[0]==403
+    assert call("POST","/api/governance/reviews","A",data)[0]==409
+    assert call("POST",path,"A",data)[0]==200
+    assert call("POST",path,"A",data)[0]==409
+    assert run()[0]==403 and items()[0]["assessment"]["score"]==60
+    assert call("POST",path,"A",review(agent,1,risk="high"))[0]==200
+    st, pending = run()
+    assert st==403 and pending["decision"]["approval_id"]
+    assert call("POST",path,"A",review(agent,2))[0]==200
+    assert run()[0]==200
+    for i, action in enumerate(["open","escalate","resolve"]):
+        assert call("POST",path,"A",review(model,i,action))[0]==200
+        assert run()[0]==(200 if action=="resolve" else 403)
+    assert call("POST",path,"A",review(model,3,risk="prohibited"))[0]==200
+    assert run()[0]==403
+    assert call("GET",path+"&evidence=true","B",None)[0]==403
+    evidence = call("GET",path+"&evidence=true","A",None)[1]
+    assert len(evidence["latestReviews"])==7 and evidence["latestExecutions"]
+    assert "private sample" not in str(evidence)

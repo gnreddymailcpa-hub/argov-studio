@@ -1,3 +1,4 @@
+import Reviews from "./Reviews";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@clerk/react";
@@ -155,6 +156,7 @@ export default function Governance() {
         <option value="">Personal workspace</option>
         {orgs.map((o) => <option key={o.id} value={`?org=${o.id}`}>{o.name}</option>)}
       </select>
+      <Reviews key={scope} scope={scope} getToken={getToken} api={api} />
       <Inventory scope={scope} getToken={getToken} />
       <Approvals scope={scope} getToken={getToken} />
       {me?.elevated && <Approvals scope="" getToken={getToken} path="/governance/fallback-approvals" />}

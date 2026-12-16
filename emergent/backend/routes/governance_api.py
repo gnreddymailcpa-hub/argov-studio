@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 import re
 
 from core import assets
+from core import responsibility as rai
 from core.governance import expire_approvals
 from core.authz import deny, fallback_orgs, resolve
 from core.db import Audit, db, new_id, now_iso
@@ -213,3 +214,42 @@ async def execution_audit(request: Request, ident: Identity = Depends(limited)):
     if err or (err := _owner(t, request)):
         return err
     return j({"events": await db.execution_audit.find({"tenant_id": t.tenant_id}, {"_id": 0}).sort("timestamp", -1).to_list(200)})
+
+
+
+
+@router.get("/reviews")
+async def reviews(request: Request, evidence: bool = False, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident)
+    if err:
+        return err
+    if t.role != "Owner":
+        return j({"owner":False}) if not evidence else deny("Owner access required.")
+    query = {"tenant_id":t.tenant_id}
+    if evidence:
+        events = await db.ai_reviews.find(query, {"_id":0}).sort("time",-1).to_list(500)
+        runs = await db.execution_audit.find(query, {"_id":0,"event_id":1,"timestamp":1,"agent_id":1,
+            "agent_version":1,"model":1,"decision.effect":1,"outcome":1}).sort("timestamp",-1).to_list(500)
+        return j({"workspace":t.tenant_id,"generated":now_iso(),"latestReviews":events,"latestExecutions":runs})
+    pipeline = [{"$match":query},{"$sort":{"subject":1,"revision":-1}},
+                {"$group":{"_id":"$subject","row":{"$first":"$$ROOT"}}}]
+    records = {r["_id"]:r["row"] async for r in db.ai_reviews.aggregate(pipeline)}
+    items = []
+    for subject,(name,version) in (await rai.targets(t.tenant_id)).items():
+        row = records.get(subject,{})
+        status, reason = rai.outcome(row,version)
+        items.append(dict(subject=subject,name=name,version=version,status=status,reason=reason,
+                          revision=row.get("revision",0),incident=row.get("incident"),assessment=row.get("assessment"),
+                          lastReason=row.get("reason"),actor=row.get("actor"),time=row.get("time")))
+    return j({"owner":True,"items":items})
+
+
+@router.post("/reviews")
+async def review_update(body: rai.Review, request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident)
+    if err or (err := _owner(t,request,True)):
+        return err
+    if not await rai.record(t.tenant_id, body, ident.email):
+        return deny("Review changed or action unavailable. Refresh and retry.",409)
+    await Audit.log(t.tenant_id, ident.email, "review_"+body.action, body.subject)
+    return j({"saved":True})
