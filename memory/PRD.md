@@ -100,3 +100,9 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - Fixed R-BUG-128, 151 and 147.
 - Verdict FAIL: browser acceptance for teams/schedules/admin/integrations not done; 7 HIGH review findings open. Report: staging/STAGE22B_ACCEPTANCE.md.
 - Preview mongod needs prlimit 65536, which resets when mongod restarts.
+
+## 2026-12-16 — Candidate 4c18413 (Stages 22B-25) imported
+- Workspace matches 4c18413; deps pypdf/python-docx/openpyxl installed.
+- Tests: 39 passed + 1 skipped, plus 1 passed for document formats (run separately).
+- Hosted acceptance BLOCKED: the iteration 8 run was review-only. Report: staging/STAGE25_ACCEPTANCE_4c18413.md.
+- Stopped near the 25-credit ceiling.
