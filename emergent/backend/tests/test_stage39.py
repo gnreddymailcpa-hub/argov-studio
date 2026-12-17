@@ -26,9 +26,9 @@ def workbook():
 
 def test_dataset_flow(app35, monkeypatch):
     from mongomock_motor import AsyncMongoMockClient
-    from core import datasets, library, db
+    from core import datasets, library, db, safe
     store = AsyncMongoMockClient().pilot
-    for module in (db, library, datasets):
+    for module in (db, library, datasets, safe):
         monkeypatch.setattr(module, "db", store)
 
     async def inline(fn, *args):

@@ -1,9 +1,16 @@
-async function datasetPage(wrap,message=''){
+async function datasetPage(wrap,message='',selectedAgent=idx,match=null){
  wrap.replaceChildren()
  const url=scopedPath('/api/datasets')
- const status=el(wrap,'p',message)
+ const status=el(wrap,'p',match?'Loading dataset…':message)
  status.setAttribute('role','status')
  let busy=false
+ function reveal(node){
+  node.tabIndex=-1
+  node.focus({preventScroll:true})
+  node.scrollIntoView({block:'center'})
+ }
+ function date(value){return value?new Date(value).toLocaleString():''}
+ function tag(id){return '#'+id.slice(0,8)}
  async function api(body){
   const res=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
   const result=await res.json()
@@ -38,7 +45,7 @@ async function datasetPage(wrap,message=''){
   }
   return ()=>selection.filter(x=>x.input.checked).map(x=>x.name)
  }
- function upload(box,item){
+ function upload(box,target,item){
   const file=el(box,'input')
   file.type='file'
   file.accept='.xlsx,.csv'
@@ -62,12 +69,35 @@ async function datasetPage(wrap,message=''){
    if(f!==file.files[0])return
    el(preview,'p','Choose sheets to save')
    const selected=profile(preview,data.profile,true)
-   run(preview,'Import selected sheets',async()=>{
+   const choices=document.createElement('div')
+   preview.onchange=()=>choices.replaceChildren()
+   async function commit(existing,separate=false){
     const sheets=selected()
     if(!sheets.length)throw Error('Select at least one sheet.')
-    await api({...payload,action:item?'edit':'create',id:item?.id,revision:item?.revision,sheets})
-    await datasetPage(wrap,'Saved '+f.name+' privately.')
-   },true)
+    if(existing?.review&&!confirm('Saving a new version cancels the pending review. Continue?')){
+     status.textContent='Import cancelled.'
+     return
+    }
+    const result=await api({...payload,action:existing?'edit':'create',id:existing?.id,
+                            revision:existing?.revision,sheets,separate})
+    if(result.chooseVersion){
+     status.textContent=''
+     choices.replaceChildren()
+     const warning=el(choices,'p','You already have a dataset with this name. The selected data differs. Choose where to save it. Existing links keep their current versions.')
+     for(const option of result.chooseVersion){
+      run(choices,'Save as v'+(option.version+1)+' · '+tag(option.id)+' · created '+date(option.created),
+          ()=>commit(option),true)
+     }
+     run(choices,'Create separate dataset',()=>commit(null,true))
+     action(choices,'Cancel',()=>choices.replaceChildren())
+     reveal(warning)
+     return
+    }
+    const note=result.duplicate?'Already imported. No copy was created.':'Saved '+f.name+' privately.'
+    await datasetPage(wrap,note,target.value,result)
+   }
+   run(preview,'Import selected sheets',()=>commit(item),true)
+   preview.append(choices)
    preview.scrollIntoView({block:'nearest'})
   },true)
   box.append(preview)
@@ -78,18 +108,27 @@ async function datasetPage(wrap,message=''){
  el(wrap,'p','Link a version, then use Ask dataset below. Calculations run on the workspace server without sending rows to an AI provider.')
  try{
   const data=await api()
-  upload(wrap)
+  const target=document.createElement('select')
+  upload(wrap,target)
   if(!data.personal)el(wrap,'p','Submit a version for review. Another Owner must approve it before linking.')
-  const target=el(wrap,'select')
+  wrap.append(target)
   target.setAttribute('aria-label','Target agent')
   target.style.maxWidth='100%'
   agents.forEach((agent,i)=>target.add(new Option(agent.nameInput||'Untitled agent',i)))
-  target.value=idx
+  target.value=selectedAgent
   const list=el(wrap,'div')
-  function draw(){
+  function draw(openId){
    list.replaceChildren()
    const agent=agents[target.value]
    const refs=agent?.datasetRefs||[]
+   const panels=new Map()
+   function openQuestions(id){
+    const panel=panels.get(id)
+    if(panel){
+     panel.open=true
+     reveal(panel.querySelector('summary'))
+    }
+   }
    function link(id,version){
     const next=refs.filter(r=>r.id!==id)
     if(version)next.push({id,version})
@@ -97,13 +136,14 @@ async function datasetPage(wrap,message=''){
     agent.datasetRefs=next
     save()
     status.textContent='Draft link updated. Check cloud save before publishing.'
-    draw()
+    draw(version?id:null)
    }
    function ask(ref,mode){
     const version=data.items.find(x=>x.id===ref.id&&!x.deprecated)?.history.find(h=>h.number===ref.version)
     if(!version)return
     const panel=el(list,'details')
-    el(panel,'summary','Ask dataset · '+mode+' · '+version.name+' v'+ref.version)
+    if(mode==='draft')panels.set(ref.id,panel)
+    el(panel,'summary','Ask dataset · '+mode+' · '+version.name+' v'+ref.version+' · '+tag(ref.id))
     const sheet=version.profile[0].sheet
     const examples=['Summary','Missing values in '+sheet,'How many rows in '+sheet+'?','Count distinct '+version.profile[0].columns[0].name+' in '+sheet]
     const names=version.profile.map(p=>p.sheet)
@@ -143,7 +183,7 @@ async function datasetPage(wrap,message=''){
    for(const ref of refs){
     ask(ref,'draft')
     const v=data.items.find(x=>x.id===ref.id)?.history.find(h=>h.number===ref.version)
-    run(list,'Unlink '+(v?.name||'unavailable dataset')+' v'+ref.version,()=>link(ref.id))
+    run(list,'Unlink '+(v?.name||'unavailable dataset')+' v'+ref.version+' · '+tag(ref.id),()=>link(ref.id))
    }
    if(!data.items.length)el(list,'p','No datasets yet.')
    for(const item of data.items){
@@ -151,36 +191,53 @@ async function datasetPage(wrap,message=''){
     box.style.overflowWrap='anywhere'
     const change=(label,action,version)=>run(box,label,async()=>{
      await api({action,id:item.id,revision:item.revision,version})
-     await datasetPage(wrap,'Dataset updated.')
+     await datasetPage(wrap,'Dataset updated.',target.value)
     })
     el(box,'h3',item.history.at(-1).name)
-    el(box,'p',item.owner)
+    el(box,'p',item.owner+' · '+tag(item.id))
     if(item.deprecated){el(box,'p','Withdrawn');continue}
     for(const h of [...item.history].reverse()){
      const v=h.number
      const details=el(box,'details')
-     details.open=v===item.version
+     const found=match?.id===item.id&&(match.version||item.version)===v
+     const linked=refs.some(r=>r.id===item.id&&r.version===v)
+     const published=agent?.published?.datasetRefs?.some(r=>r.id===item.id&&r.version===v)
+     details.open=found||v===item.version||linked||published
      el(details,'summary','v'+v+' · '+(item.released===v?'Approved':item.review===v?'Awaiting review':item.mine?'Private or previous version':'Previous version'))
+     if(found){
+      const notice=el(details,'p',message)
+      status.textContent=''
+      match=null
+      reveal(notice)
+     }
+     if(h.uploadedAt)el(details,'p','Uploaded '+date(h.uploadedAt))
+     if(linked){
+      el(details,'p','Already linked to '+(agent.nameInput||'Untitled agent')+' · draft')
+      action(details,'Ask dataset',()=>openQuestions(item.id),true)
+     }
+     if(published)el(details,'p','Linked to published agent')
      profile(details,h.profile)
-     if(agent&&(data.personal||item.released===v))run(details,'Link v'+v+' to draft',()=>link(item.id,v),true)
+     if(agent&&!linked&&(data.personal||item.released===v))run(details,'Link v'+v+' to draft',()=>link(item.id,v),true)
     }
     if(item.mine){
      if(!data.personal&&!item.review&&item.released!==item.version)change('Submit for approval','submit',item.version)
      const replace=el(box,'details')
      el(replace,'summary','Upload new version')
-     upload(replace,item)
+     upload(replace,target,item)
      run(box,'Withdraw dataset',async()=>{
       if(!confirm('Withdraw this dataset and disable its links?')){status.textContent='';return}
       await api({action:'deprecate',id:item.id,revision:item.revision})
-      await datasetPage(wrap,'Dataset withdrawn.')
+      await datasetPage(wrap,'Dataset withdrawn.',target.value)
      })
     }else if(item.review&&data.role==='Owner'){
      change('Approve v'+item.review,'approve',item.review)
      change('Reject v'+item.review,'reject',item.review)
     }
    }
+   if(openId)openQuestions(openId)
   }
-  target.onchange=draw
+  target.onchange=()=>draw()
   draw()
+  if(match)status.textContent='The dataset is unavailable. Refresh the library.'
  }catch(e){status.textContent=e.message}
 }

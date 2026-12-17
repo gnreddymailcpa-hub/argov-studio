@@ -129,3 +129,68 @@ def test_capability_defaults(app35):
         decision = governance.Decision()
         actions.apply({"capability":key,"role":role,"resource":{"format":"csv","selected":1,"run":"test"}}, decision)
         assert decision.effect == expected
+
+
+def test_import_identity(app35, monkeypatch):
+    """Retries, version decisions and author boundaries use only synthetic data."""
+    import base64
+    from types import SimpleNamespace
+    import pytest
+    from fastapi import HTTPException
+    from core import datasets, db, library, safe
+
+    store = AsyncMongoMockClient().imports
+    for module in (db, library, datasets, safe):
+        monkeypatch.setattr(module, "db", store)
+
+    async def inline(fn, *args):
+        return fn(*args)
+    monkeypatch.setattr(asyncio, "to_thread", inline)
+
+    async def exercise():
+        await store.leases.create_index("key", unique=True)
+
+        async def send(action="create", name="Sample.csv", value="001", scope="org-test", user="alice", **kwargs):
+            tenant = SimpleNamespace(tenant_id=scope, personal=False, role="Editor")
+            ident = SimpleNamespace(user_id=user, email=user+"@example.invalid")
+            file = base64.b64encode(f"code,value\n{value},A\n".encode()).decode()
+            return await datasets.manage(tenant, ident, dict(action=action, name=name, file=file,
+                                                             sheets=["CSV"], **kwargs))
+
+        # Force actual contention at the insert, even with an in-memory driver.
+        original = store.assets.insert_one
+
+        async def delayed(*args, **kwargs):
+            await asyncio.sleep(0.02)
+            return await original(*args, **kwargs)
+        monkeypatch.setattr(store.assets, "insert_one", delayed)
+        results = await asyncio.gather(send(), send(), send())
+        assert sum(bool(r.get("duplicate")) for r in results) == 2
+        aid = results[0]["id"]
+        assert all(r["id"] == aid for r in results)
+        assert await store.assets.count_documents({}) == 1
+        same = dict(id=aid, duplicate=True, version=1)
+        assert await send(name="renamed.csv", separate=True) == same
+        assert await send("edit", id=aid, revision=1) == same
+        assert await store.assets.count_documents({"revision": 1, "version": 1}) == 1
+        assert (await send(user="bob"))["id"] != aid
+        assert (await send(scope="org-other"))["id"] != aid
+        # Same counts, headers, filename and data types, different cell.
+        choice = (await send(name="sample.CSV", value="002"))["chooseVersion"]
+        assert len(choice) == 1 and choice[0]["id"] == aid
+        assert choice[0]["version"] == 1 and choice[0]["created"]
+        assert await store.assets.count_documents({}) == 3
+        await send("edit", id=aid, revision=choice[0]["revision"], value="002")
+        assert await send() == same
+        assert await send(value="002") == dict(same, version=2)
+        with pytest.raises(HTTPException) as stale:
+            await send("edit", id=aid, revision=1, value="003")
+        assert stale.value.status_code == 409
+        history = (await send("list"))["items"][0]["history"]
+        assert [r["number"] for r in history] == [1, 2]
+        assert all(r["uploadedAt"] and "tables" not in r for r in history)
+        assert (await send(value="003", separate=True))["id"] != aid
+        await send("deprecate", id=aid, revision=2)
+        assert (await send(name="new.csv"))["id"] != aid
+        assert not await store.leases.count_documents({"token": {"$ne": None}})
+    asyncio.run(exercise())
