@@ -1,0 +1,70 @@
+{
+ "candidate": "8f670eb",
+ "results": [
+  {
+   "check": "Browser chat wrote published dataset.calculate audit records",
+   "result": "PASS",
+   "detail": "[{'agent_version': 1, 'mode': 'published', 'tool_name': 'dataset.calculate', 'outcome': 'refused'}, {'agent_version': 1, 'mode': 'published', 'tool_name': 'dataset.calculate', 'outcome': 'completed'}]"
+  },
+  {
+   "check": "Editor published answer: mean 30.5, v1 source",
+   "result": "PASS",
+   "detail": "ADSL.AGE \u00b7 mean\nmean 30.5\n20 populated of 20 rows \u00b7 0 missing\nSource \u00b7 Argov-41-synthetic.xlsx v1"
+  },
+  {
+   "check": "Unsupported question returns guidance, no model request",
+   "result": "PASS",
+   "detail": "(400, '{\"error\": \"Try How many rows in ADSL? Average AGE in ADSL, Count distinct USUBJID in ADAE, or Match ADSL and ADAE on USUBJID. Use exact sheet and column names.\"')"
+  },
+  {
+   "check": "Editor report from published chat needs independent review",
+   "result": "PASS",
+   "detail": "Download pending. Ask another Owner to approve in Governance. Keep this tab open and retry with the same settings."
+  },
+  {
+   "check": "Other Owner approves; retry returns file",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Second dataset linked to draft only",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Published agent cannot use draft-only link (409)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Published answer still uses v1 after approved v2 added to draft",
+   "result": "PASS",
+   "detail": "ADSL.AGE \u00b7 mean\nmean 30.5\n20 populated of 20 rows \u00b7 0 missing\nSource \u00b7 Argov-41-"
+  },
+  {
+   "check": "Multiple published datasets require explicit selection",
+   "result": "FAIL",
+   "detail": "(200, None)"
+  },
+  {
+   "check": "Calculate block denies published chat, no AI fallback",
+   "result": "FAIL",
+   "detail": "Blocked by governance: Policy: S42c block calculate"
+  },
+  {
+   "check": "Withdrawn published dataset refused, no AI fallback",
+   "result": "FAIL",
+   "detail": "Remove or replace the unavailable dataset version."
+  },
+  {
+   "check": "Dataset answers not stored in remembered chat",
+   "result": "PASS",
+   "detail": "2"
+  },
+  {
+   "check": "Zero AI usage across the run",
+   "result": "FAIL",
+   "detail": ""
+  }
+ ]
+}

@@ -55,13 +55,18 @@ async def main():
         key = response.json()["id"]
         for role, action, revision in [("Editor", "submit", 1), ("Owner", "approve", 2)]:
             (await post("datasets", role, dict(action=action, revision=revision, id=key))).raise_for_status()
-        config = dict(agentId=agent, datasetRefs=[dict(id=key, version=1)])
+        published = dict(nameInput="Synthetic analyst", goal="Summarize data", steps=["Calculate"],
+                         tone="Direct", notes="Synthetic data", memory="Use the approved source",
+                         skills=[dict(name="Review", body="Verify the totals")],
+                         datasetRefs=[dict(id=key, version=1)])
+        config = dict(**published, agentId=agent, published=published)
         await store.workspaces.insert_one(dict(workspace_id=scope, version=1, saved=True))
         await store.agents.insert_one(dict(workspace_id=scope, version=1, config=config))
         await store.assets.insert_one(dict(workspace_id=scope, asset_id=agent, asset_type="agent", name="Test",
-                                           risk_class="limited", autonomy_level=1, lifecycle_status="draft", version=1,
+                                           risk_class="limited", autonomy_level=1, lifecycle_status="published", version=1,
+                                           published_version=1, published_hash=assets.fingerprint(published),
                                            operational_status="active", approved_model_ids=[assets.DEFAULT_MODEL]))
-        print(json.dumps(dict(agentId=agent, file=encoded)), flush=True)
+        print(json.dumps(dict(agentId=agent, file=encoded, html=studio.HTML, config=config)), flush=True)
         for line in sys.stdin:
             result = await post(**json.loads(line))
             print(json.dumps(dict(body=result.json(), status=result.status_code)), flush=True)

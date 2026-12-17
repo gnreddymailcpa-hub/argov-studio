@@ -49,6 +49,8 @@ function manual(x,k){
 }
 function runner(){
  let box=$('runner');box.replaceChildren()
+ $('message').placeholder='Send a message to your agent…'
+ datasetChatSource(box)
  let r=el(box,'div','','row')
  for(let k of allowed(a))action(r,kit[k][0],()=>manual(a,k))
  for(let op of externalFunctions(a))action(r,op.label,()=>manualExternal(a,op))

@@ -48,7 +48,25 @@ function connection(){$('connect').textContent=key||server?'● AI settings':'�
 fetch('/api/status'+location.search,{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(x=>{server=x.ready;connection()}).catch(()=>{})
 $('connect').onclick=()=>openCosts()
 function show(){let c=$('chat');c.replaceChildren();for(let m of history){let d=document.createElement('div');d.className='bubble '+m.role;d.textContent=m.content;c.append(d)}c.scrollTop=c.scrollHeight}
-async function run(build){if(busy)return;if(!key&&!server)return $('connect').click();let m=$('message').value.trim(),v=revision;if(!a.goal.trim()||(!build&&!valid()))return $('check').click();if(!build&&!m)return $('message').focus();busy=true;$('send').disabled=$('generate').disabled=true;$('notice').textContent='Working…'
+async function run(build){
+ if(busy)return
+ const m=$('message').value.trim(),v=revision
+ if(!build&&!m)return $('message').focus()
+ const source=!build&&$('chatDataset')
+ if(source&&source.value!=='ai'){
+  busy=true
+  $('send').disabled=$('generate').disabled=true
+  $('notice').textContent='Checking dataset access…'
+  try{await datasetChat(source,m,v)}
+  catch(e){if(v===revision)$('notice').textContent=e.message}
+  finally{busy=false;$('send').disabled=$('generate').disabled=false}
+  return
+ }
+ if(!key&&!server)return $('connect').click()
+ if(!a.goal.trim()||(!build&&!valid()))return $('check').click()
+ busy=true
+ $('send').disabled=$('generate').disabled=true
+ $('notice').textContent='Working…'
 try{let input=build?a.goal:[...history.slice(-12),{role:'user',content:m}],j=await requestAI(input,build?'Convert the goal into 3 to 6 concise workflow instructions. Output only a JSON array of strings.':instructions(),build,v);if(build){let s=JSON.parse(j.text.replace(/^```(?:json)?|\s*```$/g,''));if(!Array.isArray(s)||!s.length||!s.every(x=>typeof x==='string'))throw Error('Try generating steps again.');a.steps=s;draw();save()}else{history.push({role:'user',content:m},{role:'assistant',content:j.text});show();remember();if($('message').value.trim()===m)$('message').value=''}$('notice').textContent=''}catch(e){$('notice').textContent=e.message}finally{busy=false;$('send').disabled=$('generate').disabled=false}}
 $('generate').onclick=()=>run(true);$('send').onclick=()=>run(false)
 <!--APP--></script></html>

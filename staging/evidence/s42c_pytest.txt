@@ -1,0 +1,137 @@
+.....................................................................F.. [ 88%]
+.........                                                                [100%]
+=================================== FAILURES ===================================
+______________________________ test_dataset_flow _______________________________
+
+app35 = <fastapi.applications.FastAPI object at 0xfbcffa37c450>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfbcf63a94050>
+
+    def test_dataset_flow(app35, monkeypatch):  # noqa: F811
+        from mongomock_motor import AsyncMongoMockClient
+        from core import datasets, library, db, safe
+        store = AsyncMongoMockClient().pilot
+        for module in (db, library, datasets, safe):
+            monkeypatch.setattr(module, "db", store)
+    
+        async def inline(fn, *args):
+            return fn(*args)
+        monkeypatch.setattr(asyncio, "to_thread", inline)
+    
+        async def flow():
+            async def send(role, action, **fields):
+                tenant = SimpleNamespace(role=role, tenant_id="org-one", personal=False)
+                actor = SimpleNamespace(user_id=role, email=role+"@example.invalid")
+                return await datasets.manage(tenant, actor, dict(action=action, **fields))
+            file = workbook()
+            result = await send("Editor", "preview", **file)
+            assert [p["sheet"] for p in result["profile"]] == ["Subjects", "Events"]
+            assert result["profile"][0]["columns"][1]["missing"] == 1
+            assert await store.assets.count_documents({}) == 0
+            with pytest.raises(HTTPException):
+                await send("Viewer", "create", **file, sheets=["Subjects"])
+            key = await send("Editor", "create", **file, sheets=["Subjects"])
+            row = await store.assets.find_one({})
+            assert json.loads(row["revisions"][0]["content"]["tables"]) == [[["001", 0], ["002", None]]]
+            assert not (await send("Owner", "list"))["items"]
+            pin = [{**key, "version": 1}]
+            with pytest.raises(HTTPException):
+                await datasets.check("org-one", pin)
+            await send("Editor", "submit", revision=1, **key)
+            review = await send("Owner", "list")
+            assert review["items"][0]["review"] == 1 and "001" not in json.dumps(review)
+            with pytest.raises(HTTPException):
+                await send("Editor", "approve", revision=2, **key)
+            await send("Owner", "approve", revision=2, **key)
+            await send("Editor", "edit", revision=3, sheets=["Events"], **key, **file)
+            await datasets.check("org-one", pin)
+            with pytest.raises(HTTPException):
+                await datasets.check("org-other", pin)
+            with pytest.raises(HTTPException):
+                await datasets.check("org-one", [{**key, "version": 2}])
+            await send("Editor", "deprecate", revision=4, **key)
+            await datasets.check("org-one", pin, existing=pin)
+            with pytest.raises(HTTPException):
+                await datasets.check("org-one", pin)
+>       asyncio.run(flow())
+
+tests/test_stage39.py:73: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/local/lib/python3.11/asyncio/runners.py:190: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/asyncio/base_events.py:654: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def flow():
+        async def send(role, action, **fields):
+            tenant = SimpleNamespace(role=role, tenant_id="org-one", personal=False)
+            actor = SimpleNamespace(user_id=role, email=role+"@example.invalid")
+            return await datasets.manage(tenant, actor, dict(action=action, **fields))
+        file = workbook()
+        result = await send("Editor", "preview", **file)
+        assert [p["sheet"] for p in result["profile"]] == ["Subjects", "Events"]
+        assert result["profile"][0]["columns"][1]["missing"] == 1
+        assert await store.assets.count_documents({}) == 0
+        with pytest.raises(HTTPException):
+            await send("Viewer", "create", **file, sheets=["Subjects"])
+        key = await send("Editor", "create", **file, sheets=["Subjects"])
+        row = await store.assets.find_one({})
+        assert json.loads(row["revisions"][0]["content"]["tables"]) == [[["001", 0], ["002", None]]]
+        assert not (await send("Owner", "list"))["items"]
+        pin = [{**key, "version": 1}]
+        with pytest.raises(HTTPException):
+            await datasets.check("org-one", pin)
+        await send("Editor", "submit", revision=1, **key)
+        review = await send("Owner", "list")
+>       assert review["items"][0]["review"] == 1 and "001" not in json.dumps(review)
+E       assert (1 == 1 and '001' not in '{"items": [...e": "Owner"}'
+E         
+E         '001' is contained here:
+E           {"items": [{"id": "c8210010-ce0c-42b4-b969-f3264271a74d", "kind": "dataset", "mine": false, "owner": "Editor@example.invalid", "sharedVersion": null, "shareCount": 0, "revision": 2, "released": null, "version": 1, "review": 1, "history": [{"number": 1, "name": "test.xlsx", "uploadedAt": "2026-12-17T13:32:35.055264+00:00", "profile": [{"sheet": "Subjects", "rows": 2, "columns": [{"name": "ID", "missing": 0, "distinct": 2}, {"name": "Count", "missing": 1, "distinct": 1}]}]}], "deprecated": false, "source": null}], "personal": false, "role": "Owner"}
+E         ?                       +++)
+
+tests/test_stage39.py:59: AssertionError
+=============================== warnings summary ===============================
+tests/test_stage22a.py::test_contract_parity_with_node
+  /app/backend/core/admin_mfa.py:158: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    class UsageCorrection(Code):
+
+tests/test_stage22a.py::test_contract_parity_with_node
+  /app/backend/server.py:116: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+tests/test_stage22a.py::test_contract_parity_with_node
+tests/test_stage22a.py::test_contract_parity_with_node
+  /root/.venv/lib/python3.11/site-packages/fastapi/applications.py:4681: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+tests/test_stage22a.py::test_contract_parity_with_node
+  /app/backend/server.py:147: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_stage39.py::test_dataset_flow - assert (1 == 1 and '001' no...
+1 failed, 80 passed, 5 warnings in 54.97s
+1 passed, 51 deselected, 5 warnings in 5.81s
+1 passed, 51 deselected, 5 warnings in 5.72s

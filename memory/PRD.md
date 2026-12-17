@@ -172,3 +172,9 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - 37 PASS, 1 minor FAIL (Editor empty-selection export creates approval), 1 observation (target agent resets on reload).
 - Tests: 80 passed.
 - Report: staging/STAGE42_ACCEPTANCE_9264c25.md. Files in /root/s42
+
+## 2026-12-17 — 8f670eb published agent chat verification
+- 13 PASS, 1 UI FAIL (message box shows "undefined" after reload).
+- One unplanned $0.00011 AI call (test request without dataset field).
+- Flaky test_stage39 "001"; Mongo restarted at 1024 again.
+- Report: staging/STAGE42_PUBLISHED_CHAT_8f670eb.md

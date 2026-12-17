@@ -1,0 +1,7 @@
+published refs [{'id': 'c001b22c-b3d9-4329-b698-9799a785ae9f', 'version': 2}, {'id': '5d2d3b15-1039-4435-a0fd-32c234a2b0b1', 'version': 1}] | draft refs [{'id': 'c001b22c-b3d9-4329-b698-9799a785ae9f', 'version': 2}, {'id': '5d2d3b15-1039-4435-a0fd-32c234a2b0b1', 'version': 1}]
+calculate block: 403 Blocked by governance: Policy: S42c block calculate 2 | AI usage added 0
+withdrawn published dataset: 409 Remove or replace the unavailable dataset version. | AI usage added 0
+selected v2 dataset still answers: 200 ADSL.AGE · mean
+mean 30.5
+20 populated of 20 rows · 0 missing
+Source · Argov-41-synthetic. | AI usage added 0

@@ -39,8 +39,18 @@ Use the fictional workbook in a new test organization. Leave all earlier dataset
 
 Matching uses the creator's active datasets in this workspace. It compares the parsed selected sheets, including their names, column headers, values, types and order. Formatting and excluded sheets do not affect the comparison. Upload new version checks only the chosen dataset's own history. A repeat import never edits a link or merges older duplicates.
 
+## Published agent chat
+
+Use only a fresh synthetic agent and the fictional workbook. Leave existing agents and datasets unchanged.
+
+1. Give the agent a goal, step and reference notes. Link the approved ADSL and ADAE selection to the draft. Publish this synthetic agent in the test workspace with any required approval. Wait for cloud save and reload.
+2. Open My Agents → Run. Under Answer from, verify the published dataset ID and version. Send `Average AGE in ADSL`. The generated workbook should yield mean 30.5 across 20 records. Send `How many subjects had adverse events by arm?` and verify 11 of 20, Pilot 6 of 10 and Reference 5 of 10. Verify the filename and version on both answers. Check the published dataset.calculate audit records and zero AI cost.
+3. Request the report as an Editor. Expect the same independent review as in Dataset Library. Unsupported questions must return guidance without a model request. Leave AI chat off during hosted testing.
+4. Verify a draft-only link cannot be used by the prior published agent. Add a new approved version to the draft and verify the published answer still uses v1. With multiple published datasets, require an explicit selection. Check governance denials and withdrawal without any AI fallback.
+5. Test at 390 pixels and desktop width. Dataset answers are transient. They should not enter remembered AI chat or reappear after reloading the page.
+
 ## Local checks and limits
 
 With Playwright, Chromium and the Python test dependencies available in a development checkout, run `node staging/pilot/dataset42.cjs` from the imported application directory. Set `CHROMIUM_PATH` for a system Chromium. This offline check uses a generated workbook, synthetic identities and an in-memory API. It seeds the server draft link, stubs cloud save and uses the Owner approval API directly. It checks the dataset and report components at 390 and 1280 pixels. No workbook is stored in the checkout.
 
-The local full suite passed 80 tests with a disposable MongoDB 7.0.14 instance and in-memory fixtures. Six concurrent imports against that MongoDB produced one asset and five duplicate responses. The Chromium check passed, including both download formats. Hosted sign-in, real cloud save, the Owner controls in a signed-in browser, restart and physical device checks still need hosted evidence.
+The local full suite passed 81 tests with a disposable MongoDB 7.0.14 instance and in-memory fixtures. Six concurrent imports against that MongoDB produced one asset and five duplicate responses. The Chromium check passed, including both download formats and published chat with synthetic notes, memory and skills. The MongoDB regression also covered publishing, reloading, draft changes, version pinning and withdrawal. Hosted sign-in, real cloud save, the Owner controls in a signed-in browser, restart and physical device checks still need hosted evidence.
