@@ -30,6 +30,10 @@ ITEM = (["workspace_id", "position", "payload"], {"workspace_id": S, "position":
 
 # name -> (validator, indexes)
 COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
+    "review_memory": (_schema(["user_id","generation","expires_at","count","status","seen"],
+                       {"user_id":S, "generation":S, "expires_at":{"bsonType":"date"}, "count":I, "status":S, "seen":A}),
+                      [IndexModel([("expires_at", 1)], expireAfterSeconds=0, name="review_expiry"),
+                       IndexModel([("user_id", 1)], name="private_reviews")]),
     "ai_reviews": (_schema(["tenant_id","subject","revision"], {"tenant_id":S,"subject":S,"revision":I}),
                    [IndexModel([("tenant_id",1),("subject",1),("revision",-1)], unique=True, name="review_revision")]),
     "connection_vault": (_schema(["scope", "rev"], {"scope": S, "rev": S}), [IndexModel([("scope",1)],name="connection_scope")]),

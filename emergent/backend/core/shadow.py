@@ -6,6 +6,7 @@ from decimal import Decimal, localcontext
 
 from core import analytics, postgres
 from core.content_validation import require
+from core.governance import _hash
 
 VERSION = 2
 AGE = "Average AGE in ADSL"
@@ -136,7 +137,7 @@ def compare(data, question, profile, trace, deadline):
             draft += f"\n{arm} · {count} of {size} ({rate}%)"
         if profile is not None:
             draft += "\nRates checked against the same approved SQL aggregates. No independent row recount."
-    return dict(baseline=baseline, draft=draft, checks=[CHECKS[c] for c in trace],
+    return dict(_outcome=_hash(candidate), baseline=baseline, draft=draft, checks=[CHECKS[c] for c in trace],
                 status="matched", maxChecks=MAX_CHECKS, plannerVersion=VERSION)
 
 

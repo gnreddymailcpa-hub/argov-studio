@@ -21,6 +21,54 @@ function shadowPanel(box,published){
  const goal=el(panel,'select')
  goal.setAttribute('aria-label','Review question')
  goal.style.cssText='width:100%;min-width:0;margin-bottom:10px'
+ const memory=el(panel,'div')
+ memory.style.cssText='padding:10px 12px;margin:4px 0 14px;border-left:3px solid #8a73ed;background:#8277db0d;border-radius:6px'
+ el(memory,'strong','Private consistency check')
+ el(memory,'p','Compare future reviews with your first verified result for this question and version. Keep a fingerprint and status for 7 days or 100 reviews. No rows or answers are saved here.')
+ const summary=el(memory,'small')
+ summary.setAttribute('aria-live','polite')
+ summary.style.display='block'
+ const manage=el(memory,'button','Enable for 7 days')
+ manage.type='button'
+ manage.style.marginTop='8px'
+ let requestNo=0,enabled=false
+ function showMemory(state){
+  requestNo++
+  enabled=state.enabled
+  manage.disabled=false
+  manage.textContent=enabled?'Forget and turn off':'Enable for 7 days'
+  if(!enabled){summary.textContent='Off · Only this review will run.';return}
+  const labels={waiting:'Waiting for the first review',first:'Reference saved',stable:'Matches the first review',changed:'Change detected · Ask an Owner to investigate'}
+  summary.textContent=labels[state.status]+' · '+state.count+' of 100 · Expires '+new Date(state.expiresAt).toLocaleString()
+ }
+ async function loadMemory(operation='status'){
+  if(!panel.open||!pin)return
+  const seq=++requestNo, endpoint=scopedPath('/api/shadow-memory')
+  const body={operation,agentId:agents[idx].agentId,mode:published?'published':'draft',dataset:pin,input:goal.value}
+  const current=()=>seq===requestNo&&panel.isConnected&&panel.open&&endpoint===scopedPath('/api/shadow-memory')&&agents[idx]?.agentId===body.agentId
+  manage.disabled=true
+  button.disabled=true
+  summary.textContent='Checking private settings…'
+  try{
+   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+    signal:AbortSignal.timeout(10000),body:JSON.stringify(body)})
+   const state=await response.json()
+   if(!current())return
+   if(!response.ok||typeof state.enabled!=='boolean')throw Error(state.error||state.detail||'Private settings unavailable.')
+   button.disabled=false
+   showMemory(state)
+  }catch(error){
+   if(current()){
+    summary.textContent=error.message+' Reopen the review to refresh.'
+    button.disabled=false
+   }
+  }
+ }
+ manage.onclick=()=>{
+  if(enabled&&!confirm('Delete this private reference and stop automatic comparisons?'))return
+  clear()
+  loadMemory(enabled?'forget':'enable')
+ }
  const button=el(panel,'button','Compare in shadow','primary')
  button.type='button'
  const output=el(panel,'div')
@@ -28,15 +76,18 @@ function shadowPanel(box,published){
  output.setAttribute('aria-live','polite')
  let pin,active
  function clear(){
+  requestNo++
+  summary.textContent=''
+  manage.disabled=true
   active?.abort()
   active=null
   output.replaceChildren()
   button.disabled=false
  }
- goal.onchange=clear
- panel.ontoggle=()=>{if(!panel.open)clear()}
+ goal.onchange=()=>{clear();loadMemory()}
+ panel.ontoggle=()=>{if(panel.open)loadMemory();else clear()}
  button.onclick=async()=>{
-  clear()
+  output.replaceChildren()
   const controller=active=new AbortController()
   const agentId=agents[idx].agentId, rev=revision, endpoint=scopedPath('/api/run')
   const mode=published?'published':'draft'
@@ -52,6 +103,7 @@ function shadowPanel(box,published){
    const data=await response.json()
    if(!current())return
    if(!response.ok||data.shadow?.status!=='matched')throw Error(data.error||data.detail||'Review unavailable.')
+   showMemory(data.memory)
    const review=data.shadow
    output.replaceChildren()
    el(output,'h4','Results match · Draft for human review')
@@ -69,6 +121,7 @@ function shadowPanel(box,published){
    for(const check of review.checks)el(list,'li',check)
    el(evidence,'small','Policy v'+review.plannerVersion+' · Run '+data.executionId)
   }catch(error){
+   if(current()&&enabled)await loadMemory()
    if(current())output.textContent='Review stopped. '+(controller.signal.aborted?'Time limit reached.':error.message)
   }finally{
    clearTimeout(timer)
@@ -87,6 +140,7 @@ function shadowPanel(box,published){
   if(!pin)return
   goal.add(new Option('Adverse events by arm',incidenceQuestion))
   if(!pin.id.startsWith('pg_'))goal.add(new Option('Mean age','Average AGE in ADSL'))
+  loadMemory()
  }
 }
 
