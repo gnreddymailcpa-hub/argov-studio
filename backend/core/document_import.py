@@ -7,16 +7,25 @@ from core.content_validation import require, clean
 
 
 def parse(name, encoded):
+    ext = name.split(".")[-1].lower()
     try:
         raw = base64.b64decode(encoded, validate=True)
-        if not 0 < len(raw) <= 2000000:
-            raise ValueError()
-        result = subprocess.run([sys.executable,"-I",str(Path(__file__).with_name("document_reader.py")),name.split(".")[-1].lower()],
+        require(0 < len(raw) <= 2000000, "Choose a non-empty file up to 2 MB.")
+        result = subprocess.run([sys.executable,"-I",str(Path(__file__).with_name("document_reader.py")),ext],
                                 input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10,
                                 env={"OPENBLAS_NUM_THREADS":"1","PYTHONDONTWRITEBYTECODE":"1"}, check=True)
         passages = json.loads(result.stdout)
-    except (ValueError, TypeError, subprocess.SubprocessError, OSError):
-        require(False,"Check the format and limits. Use a readable file under 2 MB, 100,000 characters and 1,500 passages.")
+    except subprocess.CalledProcessError as error:
+        limit = "250,000" if ext in ("xlsx", "csv") else "100,000"
+        if error.returncode == 20:
+            require(False, f"Extracted text exceeds {limit} characters. Split the file into smaller parts. Spreadsheet headers count on every row.")
+        if error.returncode == 21:
+            require(False, "More than 1,500 passages. Split the file into smaller parts.")
+        require(False, "Cannot read this document. Check the file type and remove password protection.")
+    except subprocess.TimeoutExpired:
+        require(False, "Import timed out. Try a smaller document.")
+    except (ValueError, TypeError, OSError):
+        require(False, "Could not load the document. Check the file and try again.")
     require(passages,"No readable text found. Scanned PDFs need OCR before import.")
     for label, value in passages:
         clean(label,150)

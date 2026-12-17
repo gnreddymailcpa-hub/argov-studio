@@ -152,3 +152,8 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - verify.py deep-route failure is a false negative (no Accept header).
 - Commercial hosted drill BLOCKED pending Super Admin MFA.
 - Report: staging/STAGE38_ACCEPTANCE_c081e3f.md
+
+## 2026-12-17 — e589c71 spreadsheet import fix imported
+- 6 files updated; test_stage37.py kept with the local noqa.
+- Document format tests 2/2.
+- Browser: Knowledge Base Import document with a 402-row xlsx -> "Imported returns_test.xlsx - 402 passages" (private version). Evidence: staging/evidence/kb_xlsx_*.jpeg

@@ -1,5 +1,6 @@
-async function knowledgePage(){
- const wrap=el(page,'section'), notice=el(wrap,'p','Loading documents…')
+async function knowledgePage(wrap=el(page,'section'),imported=null){
+ wrap.replaceChildren()
+ const notice=el(wrap,'p',imported?'Document saved. Refreshing library…':'Loading documents…')
  notice.setAttribute('role','status')
  const url=scopedPath('/api/knowledge')
  async function api(body){
@@ -16,23 +17,49 @@ async function knowledgePage(){
  }
  try{
   const data=await api(),agent=agents[idx],edit=data.role!=='Viewer'
-  notice.textContent=''
+  const saved=data.items.find(item=>item.id===imported)
+  notice.textContent=imported?'Document saved.':''
+  if(saved){
+   const h=saved.history.find(item=>item.number===saved.version)
+   notice.textContent='Imported '+h.name+' · '+h.count+' passages. '+(data.personal?'Select Link to draft below.':'Submit for approval before linking to your agent.')
+   notice.style.fontWeight='bold'
+   data.items=[saved,...data.items.filter(item=>item!==saved)]
+  }
   el(wrap,'h2','Document library')
   el(wrap,'p','Search your documents locally. Linked agents send matching passages to the workspace model. Published agents keep their versions until republished.')
   const upload=(box,doc)=>{
    const file=el(box,'input');file.type='file';file.accept='.pdf,.docx,.xlsx,.csv,.txt,.md';file.style.maxWidth='100%'
    file.setAttribute('aria-label',doc?'Replacement document':'New document')
-   run(box,doc?'Upload new version':'Import document',async()=>{
+   const label=doc?'Upload new version':'Import document'
+   const button=btn(label,async()=>{
+    if(button.disabled)return
     const f=file.files[0]
-    if(!f||f.size>2000000)throw Error('Choose a file up to 2 MB.')
-    const content=await new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>fail(Error('Cannot read file.'));r.readAsDataURL(f)})
-    notice.textContent='Extracting text…'
-    await api({action:doc?'edit':'create',id:doc?.id,revision:doc?.revision,name:f.name,file:content})
-    render()
-   },!doc)
+    button.disabled=file.disabled=true
+    try{
+     if(!f||!f.size||f.size>2000000)throw Error('Choose a non-empty file up to 2 MB.')
+     button.textContent='Importing…'
+     status.textContent='Reading '+f.name+'…'
+     const content=await new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=r.onabort=()=>fail(Error('Cannot read file.'));r.readAsDataURL(f)})
+     status.textContent='Extracting text from '+f.name+'…'
+     const result=await api({action:doc?'edit':'create',id:doc?.id,revision:doc?.revision,name:f.name,file:content})
+     if(wrap.isConnected)await knowledgePage(wrap,result.id)
+    }catch(e){
+     status.textContent='Import failed. '+e.message
+     status.scrollIntoView({block:'nearest'})
+    }finally{
+     button.disabled=file.disabled=false
+     button.textContent=label
+    }
+   })
+   if(!doc)button.className='primary'
+   box.append(button)
+   const status=el(box,'div')
+   status.setAttribute('role','status')
+   status.style.cssText='flex-basis:100%;font-weight:600;overflow-wrap:anywhere'
+   file.addEventListener('change',()=>{status.textContent=''})
   }
   if(edit){
-   el(wrap,'small','PDF, DOCX, XLSX, CSV, TXT or Markdown · 2 MB · 100,000 characters · 1,500 passages. Remove sensitive information before uploading.')
+   el(wrap,'small','PDF, DOCX, XLSX, CSV, TXT or Markdown · 2 MB · 250,000 extracted characters for XLSX/CSV, 100,000 for other files · 1,500 passages. Remove sensitive information before uploading.')
    upload(el(wrap,'div','','row'))
    const select=el(wrap,'select');select.setAttribute('aria-label','Target agent')
    agents.forEach((x,i)=>select.add(new Option(x.nameInput||'Untitled agent',i)))
@@ -89,5 +116,5 @@ async function knowledgePage(){
    }
    version.onchange=draw;draw()
   }
- }catch(e){notice.textContent=e.message}
+ }catch(e){notice.textContent=(imported?'Document saved. Reload the library. ':'')+e.message}
 }

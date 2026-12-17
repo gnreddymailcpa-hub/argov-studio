@@ -63,13 +63,14 @@ if __name__ == "__main__":
     resource.setrlimit(resource.RLIMIT_CPU, (7,7))
     passages = []
     size = 0
+    limit = 250000 if sys.argv[1] in ('xlsx', 'csv') else 100000
     for label, value in read(sys.stdin.buffer.read(), sys.argv[1]):
         value = value.strip()
         size += len(value)
-        if size > 100000:
-            raise ValueError()
+        if size > limit:
+            sys.exit(20)
         for i in range(0,len(value),1000):
             passages.append([label + (f" part {1+i//1000}" if len(value)>1000 else ""),value[i:i+1000]])
             if len(passages)>1500:
-                raise ValueError()
+                sys.exit(21)
     print(json.dumps(passages))
