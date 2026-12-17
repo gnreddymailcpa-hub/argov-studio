@@ -118,8 +118,11 @@ async def browser(profile):
     from core.identity import Identity
     from routes import studio
 
-    async def actor():
-        return Identity("Owner", "test", "test@example.invalid", True, "user")
+    from fastapi import Request
+
+    async def actor(request: Request):
+        role = request.headers["x-pilot"]
+        return Identity(role, "test", role+"@example.invalid", True, "user")
 
     server.app.dependency_overrides[studio.current_identity] = actor
     org, agent = str(uuid.uuid4()), str(uuid.uuid4())
@@ -128,7 +131,8 @@ async def browser(profile):
     profile.update(scope=scope, id="lib_demo", label="Safety", provider="postgres", version=1)
     os.environ.update(ARGOV_CONNECTIONS=json.dumps([profile]), ARGOV_KEY_LIB_DEMO="fixture")
     await store.organizations.insert_one(dict(org_id=org, name="Test", month=meter.month()))
-    await store.memberships.insert_one(dict(org_id=org, user_id="Owner", role="Owner"))
+    for role in ("Owner", "Editor"):
+        await store.memberships.insert_one(dict(org_id=org, user_id=role, role=role))
     await store.model_registry.insert_one(dict(model_id=assets.DEFAULT_MODEL, status="approved"))
     await store.workspaces.insert_one(dict(workspace_id=scope, version=1, saved=True))
     await store.assets.insert_one(dict(workspace_id=scope, asset_id=agent, asset_type="agent",
@@ -136,8 +140,9 @@ async def browser(profile):
         operational_status="active", approved_model_ids=[assets.DEFAULT_MODEL]))
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app), base_url="https://testserver",
                                  headers={"origin":"https://testserver"}) as client:
-        async def post(route, body):
-            return await client.post("/api/"+route+"?org="+org, json=body)
+        async def post(route, body=None, role="Owner"):
+            return await client.request("GET" if body is None else "POST", "/api/"+route+"?org="+org,
+                                        headers={"x-pilot":role}, json=body)
 
         grant = dict(id="lib_demo", action="grant", rev="", agentId=agent)
         (await post("connections", grant)).raise_for_status()
@@ -145,6 +150,8 @@ async def browser(profile):
         pin = dict(id=source["id"], version=1)
         snap = dict(nameInput="Analyst", goal="Report", steps=["Count"], datasetRefs=[pin])
         flow = dict(name="Count by arm", nodes=[dict(type="incidence", value="", dataset=pin)], input="", runs=[])
+        if "--review" in sys.argv:
+            flow["nodes"].insert(0, dict(type="review", value=""))
         config = dict(**snap, agentId=agent, published=snap, flows=[flow])
         await store.agents.insert_one(dict(workspace_id=scope, version=1, config=config))
         await store.assets.update_one({}, {"$set":dict(published_hash=assets.fingerprint(snap), published_version=1)})

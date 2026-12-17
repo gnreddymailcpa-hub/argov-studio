@@ -26,7 +26,7 @@ async def configure(scope, email, revision, success, latency):
 
 async def resume(scope, ident, job_id, started):
     # Never replay an interrupted request. Only the original owner can schedule the next interval.
-    query = {"scope":scope, "uid":ident.user_id, "id":job_id, "status":"paused", "started":started}
+    query = {"scope":scope, "uid":ident.user_id, "id":job_id, "status":"paused", "started":started, "restored":{"$ne":True}}
     job = await db.schedules.find_one(query)
     if not job or not await schedules.enabled() or (await routing.policy(scope))["mode"] != "scheduled":
         return False
@@ -97,7 +97,7 @@ async def dashboard(scope, uid, days, export):
     jobs = []
     async for job in db.schedules.find({"scope":scope,"status":"paused"}):
         jobs.append(dict(id=job["id"], label=job.get("label","Workflow"), started=job.get("started"),
-                         minutes=job["minutes"],mine=job["uid"]==uid))
+                         minutes=job["minutes"],mine=job["uid"]==uid and not job.get("restored")))
     alerts = []
     if rate is not None and rate < rules["success"]:
         alerts.append("AI success rate is below target. Review failed calls and model availability.")

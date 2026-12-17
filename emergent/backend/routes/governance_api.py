@@ -163,7 +163,7 @@ async def approvals(request: Request, ident: Identity = Depends(limited)):
     await expire_approvals(t.tenant_id)
     q = {"tenant_id": t.tenant_id} if t.role in ("Owner", "FallbackApprover") else {"tenant_id": t.tenant_id, "requested_by": ident.user_id}
     rows = await db.approval_requests.find(q, {"_id": 0}).sort("created_at", -1).to_list(300)
-    return j({"approvals": [{**_public(r), "can_decide": r["status"] == "pending" and r["requested_by"] != ident.user_id and (t.role == "Owner" or (not r.get("capability") and t.role == "FallbackApprover"))} for r in rows],
+    return j({"approvals": [{**_public(r), "can_decide": r["status"] == "pending" and r["requested_by"] != ident.user_id and (t.role == "Owner" or (not r.get("capability") and not r.get("owner_review") and t.role == "FallbackApprover"))} for r in rows],
               "role": t.role})
 
 
@@ -175,7 +175,7 @@ async def fallback_approvals(request: Request, ident: Identity = Depends(limited
         return deny("Super Admin MFA required.")
     orgs = ["org-" + o for o in fallback_orgs()]
     rows = await db.approval_requests.find({"tenant_id": {"$in": orgs}, "status": "pending"}, {"_id": 0}).sort("created_at", -1).to_list(300)
-    return j({"approvals": [{**_public(r), "org": r["tenant_id"][4:], "can_decide": r["requested_by"] != ident.user_id and not r.get("capability")} for r in rows]})
+    return j({"approvals": [{**_public(r), "org": r["tenant_id"][4:], "can_decide": r["requested_by"] != ident.user_id and not r.get("capability") and not r.get("owner_review")} for r in rows]})
 
 
 class DecisionIn(BaseModel):
@@ -197,8 +197,8 @@ async def decide(approval_id: str, body: DecisionIn, request: Request, ident: Id
     req = await db.approval_requests.find_one({"approval_id": approval_id, "tenant_id": t.tenant_id})
     if not req:
         return deny("Approval request not found.", 404)
-    if req.get("capability") and t.role != "Owner":
-        return deny("Dataset actions require an independent workspace owner.")
+    if (req.get("capability") or req.get("owner_review")) and t.role != "Owner":
+        return deny("This action requires an independent workspace owner.")
     if req["requested_by"] == ident.user_id:
         return deny("You cannot approve or reject your own request.")
     exp = req["expires_at"] if req["expires_at"].tzinfo else req["expires_at"].replace(tzinfo=timezone.utc)
@@ -206,7 +206,8 @@ async def decide(approval_id: str, body: DecisionIn, request: Request, ident: Id
         await db.approval_requests.update_one({"approval_id": approval_id, "status": "pending"}, {"$set": {"status": "expired"}})
         return deny("This request expired. The requester can run the agent again to create a new one.", 409)
     status = "approved" if body.decision == "approve" else "rejected"
-    res = await db.approval_requests.update_one({"approval_id": approval_id, "status": "pending"},
+    res = await db.approval_requests.update_one({"approval_id": approval_id, "tenant_id":t.tenant_id, "status": "pending",
+                                                 "expires_at":{"$gt":datetime.now(timezone.utc)}},
                                                 {"$set": {"status": status, "decided_by": ident.email, "decided_by_id": ident.user_id, "decision_reason": body.reason.strip(), "decided_at": now_iso(),
                                                           "decided_as": t.role}})
     if not res.modified_count:

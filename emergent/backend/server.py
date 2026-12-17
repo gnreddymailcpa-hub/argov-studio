@@ -132,7 +132,8 @@ async def startup():
             await process_owner.release_orphans(db)
             await backfill_inventory()
             await reconcile(rebuild=True)
-            await db.routing_runs.update_many({"status":"running"},{"$set":{"status":"interrupted"}})
+            from core import recovery
+            await recovery.interrupt(db)
             await db.schedules.update_many({"status": "running"}, {"$set": {"status": "paused", "reason": "Interrupted. Restart this schedule."}})
         app.state.reconciled = True
     except gate.Locked as e:

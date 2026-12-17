@@ -30,6 +30,7 @@ function hasIncidence(nodes){
 }
 async function runSavedFlow(f,s){
  const simple=nodes=>Array.isArray(nodes)&&nodes.every(n=>['text','review'].includes(n.type)||(n.type==='branch'&&simple(n.yes)&&simple(n.no)))
+ if(s.resume&&!simple(f.nodes)&&!hasIncidence(f.nodes))throw Error('Only saved server routes can resume.')
  if(hasIncidence(f.nodes)){
   if(f.nodes.at(-1)?.type!=='incidence'||!simple(f.nodes.slice(0,-1)))throw Error('Place the calculation last, after server routing steps only.')
   if(!f.nodes.at(-1).dataset)throw Error('Choose a linked dataset.')
@@ -42,12 +43,12 @@ async function runSavedFlow(f,s){
  if(cloud.pending&&!cloud.saving)await flush()
  checkSession(s)
  if(cloud.saving||cloud.pending||cloud.conflict||!s.agent.agentId)throw Error('Wait for the workflow to save and run again.')
- const res=await fetch(scopedPath('/api/workflows/run'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:crypto.randomUUID(),version:cloud.version,agentId:s.agent.agentId,index:s.agent.flows.indexOf(f)})})
+ const res=await fetch(scopedPath('/api/workflows/run'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(s.resume?{resume:s.resume}:{requestId:crypto.randomUUID()}),version:cloud.version,agentId:s.agent.agentId,index:s.agent.flows.indexOf(f)})})
  const data=await res.json()
  checkSession(s)
  if(data.decision?.effect==='REQUIRE_APPROVAL'){
   s.waiting=true
-  throw Error('Waiting for an independent owner in Governance. After approval, run this unchanged workflow again.')
+  throw Error('Waiting for an independent owner in Governance. After approval, refresh run history and choose Resume run.')
  }
  if(!res.ok)throw Error(data.error||'Workflow unavailable.')
  data.trace.forEach(s.note)
@@ -267,9 +268,34 @@ function flowPage(){
    for(const row of data.runs){
     const d=el(panel,'details')
     el(d,'summary',row.status.replaceAll('_',' ')+(row.approvalStatus?' · '+row.approvalStatus:'')+' · '+new Date(row.started).toLocaleString())
-    el(d,'p',(row.scheduled?'Scheduled':'Manual')+' · '+row.attempts+' attempts · '+(row.elapsedMs??0)+' ms')
+    el(d,'p',(row.scheduled?'Scheduled':'Manual')+' · '+row.attempts+' routing tries · '+(row.elapsedMs??0)+' ms')
     el(d,'small','Agent '+row.agentId+' · Run '+row.runId).style.overflowWrap='anywhere'
     if(row.trace)el(d,'p',row.trace.join(' → '))
+    if(row.timeline){
+     const timeline=el(d,'ol')
+     for(const step of row.timeline){
+      const attempt=step.claimNo?'Attempt '+step.claimNo+' · ':''
+      el(timeline,'li',attempt+step.phase.replaceAll('_',' ')+' · '+new Date(step.at).toLocaleString())
+     }
+    }
+    if(row.operator)el(d,'p','Next action · '+row.operator)
+    if(row.status==='restored')el(d,'p','Recovered from backup. Review this record before starting a new run.')
+    const ref={runId:row.runId,attemptId:row.attemptId}
+    if(row.canResume){
+     if(row.agentId===x.agentId&&row.index===x.flows.indexOf(f)){
+      action(d,'Resume run',()=>begin(0,ref))
+     }else el(d,'p','Select the original workflow to resume this run.')
+    }
+    if(row.canCancel)action(d,'Cancel run',async()=>{
+     if(locked||!confirm('Cancel this run and invalidate its unused approval?'))return
+     panel.inert=true
+     try{
+      const response=await fetch(scopedPath('/api/workflows/cancel'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ref)})
+      if(!response.ok)throw Error((await response.json()).error||'Refresh run history.')
+      status.textContent='Cancelled'
+     }catch(e){status.textContent=e.message}
+     finally{await updateControl()}
+    })
    }
   }catch(e){if(sequence===controlSequence)panel.textContent=e.message}
   finally{if(sequence===controlSequence)panel.inert=locked}
@@ -287,12 +313,12 @@ function flowPage(){
  historyView()
  function lock(v){locked=v;panel.inert=v;editor.inert=bar.inert=run.disabled=schedule.disabled=interval.disabled=v;stop.disabled=!v}
  function finish(msg){status.textContent=msg;lock(false);flowSession=null}
- function begin(minutes){
+ function begin(minutes,resume=null){
  if(locked||!f.nodes.length){status.textContent='Add a step first';return}
  if(minutes&&hasIncidence(f.nodes)){status.textContent='Run this calculation manually.';return}
  if(minutes&&!confirm('Run every '+minutes+' minutes while this page is open? AI runs may incur charges.'))return
  lock(true)
- let s=flowSession={agent:x,input:f.input,cancelled:false}
+ let s=flowSession={agent:x,input:f.input,cancelled:false,resume}
  function wait(){
  status.textContent='Next run · '+new Date(Date.now()+minutes*60000).toLocaleTimeString()
  s.timer=setTimeout(tick,minutes*60000)

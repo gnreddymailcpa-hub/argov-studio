@@ -834,12 +834,35 @@ async def execute_routing(ident, scope, role, body, digest=None):
            "input_hash": gov._hash([index, flow.get("nodes"), flow.get("input")]), "mode": "draft"}
     if digest is not None and (digest != ctx["input_hash"] or not workflow.schedulable(flow)):
         return j({"error": "Workflow changed. Recreate the schedule."}, 409)
+    if "resume" in body and (digest is not None or "requestId" in body or not isinstance(body["resume"], dict)):
+        return j({"error":"Invalid continuation."}, 400)
     request_id = body.get("requestId",new_id())
     if not isinstance(request_id,str) or not 1<=len(request_id)<=100:
         return j({"error":"Invalid request ID."},400)
     ctx["workspace_version"] = ws["version"]
-    payload,code = await routing.dispatch(ctx,flow,request_id,digest is not None)
+    ctx["flow_index"] = index
+    payload,code = await routing.dispatch(ctx,flow,request_id,digest is not None,body.get("resume"))
     return j(payload,code)
+
+
+@router.post("/workflows/cancel")
+async def cancel_route(request: Request, ident: Identity = Depends(limited)):
+    from core import recovery
+    if not same_origin(request) or not is_json(request):
+        return j({"error":"Invalid request."}, 403)
+    info, err = await run_scope(request, ident)
+    if err:
+        return err
+    body, err = await body_json(request, 1024)
+    if err:
+        return err
+    scope = info[2]
+    try:
+        await recovery.cancel(db, body, scope, ident.user_id)
+    except recovery.Conflict as exc:
+        return j({"error":str(exc)}, 409)
+    await Audit.log(scope, ident.email, "workflow_cancelled", subject=body["runId"])
+    return j({"ok":True})
 
 
 @router.api_route("/workflows/control", methods=["GET","POST"])
