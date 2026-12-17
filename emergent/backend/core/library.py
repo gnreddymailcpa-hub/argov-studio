@@ -10,6 +10,8 @@ KINDS = ("skill", "template")
 
 def content(kind, data):
     require(isinstance(data, dict), "Provide asset content.")
+    if kind == "dataset":
+        return {key: data[key] for key in ("name", "tables", "profile")}
     if kind == "knowledge":
         return {"name": clean(data["name"],100), "passages": data["passages"]}
     out = {"name": clean(data.get("name"), 100), "body": clean(data.get("body"), 16000)}
@@ -102,7 +104,7 @@ async def change(tenant, ident, data, kinds=KINDS):
             edits = {"updated_at": now, "updated_by": ident.email}
             update = {"$set": edits, "$inc": {"revision": 1}}
             if action in ("edit", "rollback"):
-                require(row["version"] < (10 if kind == "knowledge" else 50), "History full. Duplicate this asset to continue.", 409)
+                require(row["version"] < (10 if kind in ("knowledge", "dataset") else 50), "History full. Duplicate this asset to continue.", 409)
                 next_content = content(kind, data.get("content")) if action == "edit" else snapshot
                 edits.update(name=next_content["name"], review=None)
                 update["$inc"]["version"] = 1

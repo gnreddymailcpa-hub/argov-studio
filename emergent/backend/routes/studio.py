@@ -15,7 +15,7 @@ except ModuleNotFoundError as exc:
         raise
     LlmChat = None  # Portable installations use provisioned model routes only.
 
-from core import routing, knowledge, models, assets, governance as gov, instructions as instr, meter, safe
+from core import routing, datasets, knowledge, models, assets, governance as gov, instructions as instr, meter, safe
 from core import subscriptions, private_history, workflow, team_runtime, schedules
 from core.publication_status import request_status
 from core.authz import UUID, load_org
@@ -25,7 +25,7 @@ from core.identity import Identity, current_identity, same_origin
 
 router = APIRouter(prefix="/api")
 UI = Path(__file__).resolve().parent.parent / "studio_ui"
-SCRIPTS = ['studio.js', 'extensions.js', 'library.js', 'knowledge.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
+SCRIPTS = ['studio.js', 'extensions.js', 'library.js', 'knowledge.js', 'datasets.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
            'activation.js', 'catalog.js', 'provider-ui.js', 'costs.js', 'billing.js', 'market-schema.js', 'marketplace.js', 'privacy.js', 'legal.js']
 MODEL = ("openai", "gpt-4.1-mini")
 UNPORTED = {"billing", "market", "cost-admin", "providers", "admin", "deployment", "operations", "launch", "manual", "activation", "access", "support",
@@ -346,8 +346,10 @@ async def publish_gate(wid, agents_in, ident, role):
     changes, notices = [], []
     current = {a["asset_id"]: a for a in await assets.active(wid)}
     ws = await db.workspaces.find_one({"workspace_id": wid, "saved": True})
-    prev = {r["config"].get("agentId"): r["config"].get("published") for r in await db.agents.find({"workspace_id": wid, "version": ws["version"]}).to_list(None)} if ws else {}
+    previous_configs = {r["config"].get("agentId"): r["config"] for r in await db.agents.find({"workspace_id": wid, "version": ws["version"]}).to_list(None)} if ws else {}
+    prev = {aid: config.get("published") for aid, config in previous_configs.items()}
     for a in agents_in:
+        await datasets.check(wid, a.get("datasetRefs", []), previous_configs.get(a["agentId"], {}).get("datasetRefs", []))
         refs = a.get("knowledgeRefs",[])
         if not isinstance(refs,list) or len(refs)>5 or any(
             not isinstance(r,dict) or not isinstance(r.get("id"),str) or type(r.get("version")) is not int for r in refs
@@ -362,6 +364,8 @@ async def publish_gate(wid, agents_in, ident, role):
         if h is None:
             changes.append((a["agentId"], None, None, None))
             continue
+        if isinstance(snap, dict):
+            await datasets.check(wid, snap.get("datasetRefs", []))
         if isinstance(snap,dict) and "knowledgeRefs" in snap:
             await knowledge.resolve(wid,snap["knowledgeRefs"])
         decision = None
@@ -1182,6 +1186,7 @@ async def model_settings(request: Request, ident: Identity = Depends(limited)):
               "profiles":list(models.catalog(scope).values()),"active":await models.active(scope)})
 
 
+@router.api_route("/datasets",methods=["GET","POST"])
 @router.api_route("/knowledge",methods=["GET","POST"])
 async def documents(request: Request, ident: Identity = Depends(limited)):
     from core.authz import resolve
@@ -1195,6 +1200,8 @@ async def documents(request: Request, ident: Identity = Depends(limited)):
         data,err = await body_json(request,2700000)
         if err:
             return err
+    if request.url.path.endswith("/datasets"):
+        return j(await datasets.manage(tenant, ident, data))
     return j(await knowledge.manage(tenant,ident,data))
 
 

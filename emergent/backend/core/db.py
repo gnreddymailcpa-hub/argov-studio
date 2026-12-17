@@ -89,7 +89,7 @@ COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
                                 "autonomy_level": {"enum": ["L0", "L1", "L2", "L3"]}, "suspended": B, "approved_model_ids": A, "tool_permission_ids": A, "policy_ids": A}),
                        [IndexModel([("agent_id", ASCENDING)], unique=True, name="agent_id"), IndexModel([("workspace_id", ASCENDING), ("name", ASCENDING)], name="ws_name"), IndexModel([("tenant_id", ASCENDING)], name="tenant")]),
     "assets": (_schema(["asset_id", "asset_type", "tenant_id", "workspace_id", "name", "version", "business_owner", "risk_class", "lifecycle_status", "operational_status", "created_at", "updated_at"],
-                       {"asset_id": S, "asset_type": {"enum": ["agent", "team", "skill", "tool", "workflow", "prompt", "template", "knowledge", "connector", "mcp", "model_config", "guardrail", "policy", "approval_workflow", "evaluation", "solution"]},
+                       {"asset_id": S, "asset_type": {"enum": ["agent", "team", "skill", "tool", "workflow", "prompt", "template", "knowledge", "dataset", "connector", "mcp", "model_config", "guardrail", "policy", "approval_workflow", "evaluation", "solution"]},
                         "tenant_id": S, "workspace_id": S, "version": I, "risk_class": {"enum": ["minimal", "limited", "high", "prohibited"]},
                         "lifecycle_status": {"enum": ["draft", "in_review", "approved", "published", "deprecated", "retired"]}, "operational_status": {"enum": ["active", "suspended"]},
                         "autonomy_level": {"enum": ["L0", "L1", "L2", "L3"]}, "approved_model_ids": A, "tool_permissions": O, "policy_ids": A}),

@@ -25,6 +25,7 @@ async function knowledgePage(wrap=el(page,'section'),imported=null){
    notice.style.fontWeight='bold'
    data.items=[saved,...data.items.filter(item=>item!==saved)]
   }
+  if(edit)action(wrap,'Dataset Library · Excel and CSV',()=>datasetPage(wrap),true)
   el(wrap,'h2','Document library')
   el(wrap,'p','Search your documents locally. Linked agents send matching passages to the workspace model. Published agents keep their versions until republished.')
   const upload=(box,doc)=>{
