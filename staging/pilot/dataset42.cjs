@@ -119,6 +119,7 @@ async function testChat(browser,input,call){
   const config=input.config
   const pin=config.published.datasetRefs[0]
   config.datasetRefs=[{...pin,version:2}]
+  let holdReview
   const runs=[]
   await page.route('**/*',async route=>{
     const req=route.request()
@@ -134,6 +135,7 @@ async function testChat(browser,input,call){
       runs.push(payload)
       if(!payload.dataset)return route.fulfill({json:{text:'Mock model response'}})
       const data=await call('run','Editor',payload)
+      if(payload.shadow&&holdReview)await holdReview()
       return route.fulfill({status:data.status,json:data.body})
     }
     return route.fulfill({json:{ready:true,policy:{idle:15}}})
@@ -156,7 +158,23 @@ async function testChat(browser,input,call){
   await send('List all records')
   await page.locator('#notice').getByText(/Try How many rows/).waitFor()
   assert.equal(runs.length,3)
+  await page.getByText('Shadow review',{exact:true}).click()
+  const compare=page.getByRole('button',{name:'Compare in shadow'})
+  await compare.click()
+  const draft=page.locator('#runner [role=status]')
+  await draft.getByText(/11 of 20 subjects/).first().waitFor()
+  await draft.getByText(/Fixed result and checks .5 of 5/).click()
+  await draft.getByText(/Repeated events found/).waitFor()
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await page.getByLabel('Review question').selectOption(age)
+  assert.equal(await draft.innerText(),'')
+  await compare.click()
+  await draft.getByText(/Mean AGE was 30.5/).waitFor()
+  assert.deepStrictEqual(runs.at(-1),{...runs[0],shadow:true})
+  assert.equal(await page.locator('#chat').getByText(/Mean AGE was/).count(),0)
+  console.log('Shadow workbook, published pin, changed goal, isolated draft, 390px PASS')
   await source.selectOption('ai')
+  assert(await compare.isHidden())
   await send('Hello')
   await page.locator('#chat').getByText('Mock model response').waitFor()
   assert.deepStrictEqual(runs.at(-1).input,[{role:'user',content:'Hello'}])
@@ -173,6 +191,20 @@ async function testChat(browser,input,call){
   assert.equal(request.action,'report.export')
   assert.deepStrictEqual(request.dataset,pin)
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await page.getByText('Shadow review',{exact:true}).click()
+  await compare.click()
+  await draft.getByText(/11 of 20 subjects/).first().waitFor()
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  let release,started
+  const waiting=new Promise(resolve=>{started=resolve})
+  holdReview=()=>new Promise(resolve=>{release=resolve;started()})
+  await compare.click()
+  await waiting
+  await page.getByLabel('Review question').selectOption(age)
+  release()
+  await page.waitForFunction(()=>document.querySelector('#runner [role=status]').textContent==='')
+  assert(await compare.isEnabled())
+  console.log('Shadow desktop, in-flight change clears draft PASS')
   const total=runs.length
   config.published.datasetRefs=[pin,{id:'different',version:1}]
   await page.reload()

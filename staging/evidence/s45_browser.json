@@ -1,0 +1,61 @@
+{
+ "pub_desktop_answer_from": [
+  "Choose a linked dataset",
+  "Argov-41-synthetic.xlsx \u00b7 v2 \u00b7 #c001b22c",
+  "Second-synthetic.xlsx \u00b7 v1 \u00b7 #5d2d3b15 \u00b7 Withdrawn",
+  "AI chat \u00b7 no dataset access"
+ ],
+ "pub_desktop_goals": [
+  "Adverse events by arm",
+  "Mean age"
+ ],
+ "pub_desktop": "Shadow review\n\nCompare the fixed calculation with a rule-based check. No AI charges, exports or changes to your agent.\n\nAdverse events by arm\nMean age\nCompare in shadow\nResults match \u00b7 Draft for human review\nArgov-41-synthetic.xlsx v2 \u00b7 published agent v3\n\n11 of 20 subjects (55.00%) had at least one event. 13 event records contributed. Each subject counts once.\nPilot \u00b7 6 of 10 (60.00%)\nReference \u00b7 5 of 10 (50.00%)\n\nDescriptive results only. Review the source and denominators before interpretation.\nFixed result and checks (5 of 5)\n\n11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatched events 0.\nPilot \u00b7 6 of 10 (60.00%)\nReference \u00b7 5 of 10 (50.00%)\nADSL.USUBJID \u2194 ADAE.USUBJID grouped by ADSL.ARM\n\nVerify one ADSL row per subject to establish the denominator.\nMatch every ADAE event to a subject using USUBJID.\nRepeated events found. Reconcile event rows and unique subjects separately.\nRecount subjects and events within each treatment arm.\nCompare all counts and rounded results with the fixed calculation.\nPolicy v1 \u00b7 Run 15af0582-c2dd-4b80-931c-002032b0f39b",
+ "pub_desktop_buttons_in_panel": [
+  "Compare in shadow"
+ ],
+ "pub_chat_has_shadow_text": false,
+ "inflight_after_change": "",
+ "draft_desktop_answer_from": [
+  "Choose a linked dataset",
+  "Argov-41-synthetic.xlsx \u00b7 v2 \u00b7 #c001b22c",
+  "Second-synthetic.xlsx \u00b7 v1 \u00b7 #5d2d3b15 \u00b7 Withdrawn",
+  "AI chat \u00b7 no dataset access"
+ ],
+ "draft_desktop_goals": [
+  "Adverse events by arm",
+  "Mean age"
+ ],
+ "draft_desktop": "Shadow review\n\nCompare the fixed calculation with a rule-based check. No AI charges, exports or changes to your agent.\n\nAdverse events by arm\nMean age\nCompare in shadow\nResults match \u00b7 Draft for human review\nArgov-41-synthetic.xlsx v2 \u00b7 draft agent v4\n\n11 of 20 subjects (55.00%) had at least one event. 13 event records contributed. Each subject counts once.\nPilot \u00b7 6 of 10 (60.00%)\nReference \u00b7 5 of 10 (50.00%)\n\nDescriptive results only. Review the source and denominators before interpretation.\nFixed result and checks (5 of 5)\n\n11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatched events 0.\nPilot \u00b7 6 of 10 (60.00%)\nReference \u00b7 5 of 10 (50.00%)\nADSL.USUBJID \u2194 ADAE.USUBJID grouped by ADSL.ARM\n\nVerify one ADSL row per subject to establish the denominator.\nMatch every ADAE event to a subject using USUBJID.\nRepeated events found. Reconcile event rows and unique subjects separately.\nRecount subjects and events within each treatment arm.\nCompare all counts and rounded results with the fixed calculation.\nPolicy v1 \u00b7 Run bad33137-9d1d-4bbb-b9dd-661927618a0e",
+ "draft_desktop_buttons_in_panel": [
+  "Compare in shadow"
+ ],
+ "pub_reload_answer_from": [
+  "Choose a linked dataset",
+  "Argov-41-synthetic.xlsx \u00b7 v2 \u00b7 #c001b22c",
+  "Second-synthetic.xlsx \u00b7 v1 \u00b7 #5d2d3b15 \u00b7 Withdrawn",
+  "AI chat \u00b7 no dataset access"
+ ],
+ "pub_reload_goals": [
+  "Adverse events by arm",
+  "Mean age"
+ ],
+ "pub_reload": "Shadow review\n\nCompare the fixed calculation with a rule-based check. No AI charges, exports or changes to your agent.\n\nAdverse events by arm\nMean age\nCompare in shadow\nResults match \u00b7 Draft for human review\nArgov-41-synthetic.xlsx v2 \u00b7 published agent v3\n\n11 of 20 subjects (55.00%) had at least one event. 13 event records contributed. Each subject counts once.\nPilot \u00b7 6 of 10 (60.00%)\nReference \u00b7 5 of 10 (50.00%)\n\nDescriptive results only. Review the source and denominators before interpretation.\nFixed result and checks (5 of 5)\n\n11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatched events 0.\nPilot \u00b7 6 of 10 (60.00%)\nReference \u00b7 5 of 10 (50.00%)\nADSL.USUBJID \u2194 ADAE.USUBJID grouped by ADSL.ARM\n\nVerify one ADSL row per subject to establish the denominator.\nMatch every ADAE event to a subject using USUBJID.\nRepeated events found. Reconcile event rows and unique subjects separately.\nRecount subjects and events within each treatment arm.\nCompare all counts and rounded results with the fixed calculation.\nPolicy v1 \u00b7 Run 73d4e1ac-5ae0-445b-af6e-4291a5fe2d0c",
+ "pub_reload_buttons_in_panel": [
+  "Compare in shadow"
+ ],
+ "pub_phone_answer_from": [
+  "Choose a linked dataset",
+  "Argov-41-synthetic.xlsx \u00b7 v2 \u00b7 #c001b22c",
+  "Second-synthetic.xlsx \u00b7 v1 \u00b7 #5d2d3b15 \u00b7 Withdrawn",
+  "AI chat \u00b7 no dataset access"
+ ],
+ "pub_phone_goals": [
+  "Adverse events by arm",
+  "Mean age"
+ ],
+ "pub_phone": "Shadow review\n\nCompare the fixed calculation with a rule-based check. No AI charges, exports or changes to your agent.\n\nAdverse events by arm\nMean age\nCompare in shadow\nResults match \u00b7 Draft for human review\nArgov-41-synthetic.xlsx v2 \u00b7 published agent v3\n\n11 of 20 subjects (55.00%) had at least one event. 13 event records contributed. Each subject counts once.\nPilot \u00b7 6 of 10 (60.00%)\nReference \u00b7 5 of 10 (50.00%)\n\nDescriptive results only. Review the source and denominators before interpretation.\nFixed result and checks (5 of 5)\n\n11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatched events 0.\nPilot \u00b7 6 of 10 (60.00%)\nReference \u00b7 5 of 10 (50.00%)\nADSL.USUBJID \u2194 ADAE.USUBJID grouped by ADSL.ARM\n\nVerify one ADSL row per subject to establish the denominator.\nMatch every ADAE event to a subject using USUBJID.\nRepeated events found. Reconcile event rows and unique subjects separately.\nRecount subjects and events within each treatment arm.\nCompare all counts and rounded results with the fixed calculation.\nPolicy v1 \u00b7 Run f196e91f-4327-43fe-9d1a-d10542522d3d",
+ "pub_phone_buttons_in_panel": [
+  "Compare in shadow"
+ ],
+ "phone_overflow": false
+}

@@ -26,7 +26,7 @@ async def source(db, ctx, request, digest):
     row = await db.execution_audit.find_one({
         "execution_id": request["run"], "tenant_id": ctx["tenant_id"], "user_id": ctx["user_id"],
         "agent_id": ctx["asset_id"], "mode": ctx["mode"], "capability": "dataset.calculate",
-        "input_hash": digest, "outcome": "completed", "result_hash": {"$exists": True}})
+        "resource.shadow": {"$ne": True}, "input_hash": digest, "outcome": "completed", "result_hash": {"$exists": True}})
     require(row, "Run the calculation again in this workspace.", 409)
     return row
 

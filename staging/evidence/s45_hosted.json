@@ -1,0 +1,143 @@
+{
+ "candidate": "6bd7758",
+ "org": "6d931f2c-24cf-4cab-be93-62cfa20caaa1",
+ "agent": "18be213a-4848-4aeb-bb78-e11fdcdc557d",
+ "dataset": "6ec0e54c-cd8b-4f04-b3ca-0bd83f0d2fec",
+ "results": [
+  {
+   "check": "Editor previews synthetic workbook sheets",
+   "result": "PASS",
+   "detail": "['ADSL', 'ADAE', 'Exclude']"
+  },
+  {
+   "check": "Dataset v1 created with ADSL and ADAE only",
+   "result": "PASS",
+   "detail": "(200, \"{'id': '6ec0e54c-cd8b-4f04-b3ca-0bd83f0d2fec'}\")"
+  },
+  {
+   "check": "Editor cannot approve own dataset",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Independent Owner approves v1",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Editor links pinned v1 to a synthetic draft agent",
+   "result": "PASS",
+   "detail": "[]"
+  },
+  {
+   "check": "Shadow arms: 11 of 20 (55.00%), 13 events, Pilot 6/10, Reference 5/10",
+   "result": "PASS",
+   "detail": "11 of 20 subjects (55.00%) had at least one event. 13 event records contributed. Each subject counts once.\nPilot \u00b7 6 of 10 (60.00%)\nReference \u00b7 5 of 10 (50.00%)"
+  },
+  {
+   "check": "Repeated-event check selected; 5 of 5 checks, planner v1, matched",
+   "result": "PASS",
+   "detail": "['Verify one ADSL row per subject to establish the denominator.', 'Match every ADAE event to a subject using USUBJID.', 'Repeated events found. Reconcile event rows and unique subjects separately.', 'Recount subjects and events within each treatment arm.', 'Compare all counts and rounded results with the fixed calculation.']"
+  },
+  {
+   "check": "Fixed baseline returned alongside draft",
+   "result": "PASS",
+   "detail": "11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatche"
+  },
+  {
+   "check": "Shadow mean age 30.5",
+   "result": "PASS",
+   "detail": "Mean AGE was 30.5 across 20 distinct ADSL subjects. All had an age recorded."
+  },
+  {
+   "check": "Audit has execution ID, decision and no raw rows",
+   "result": "PASS",
+   "detail": "{'capability': 'dataset.calculate', 'outcome': 'completed', 'role': 'Editor'}"
+  },
+  {
+   "check": "No download/file on shadow output",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Shadow refuses export combination",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Unsupported shadow question refused",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Client-defined limits/tools rejected",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Viewer denied",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Different organization cannot use the pin",
+   "result": "PASS",
+   "detail": "(403, 'Blocked by governance: This agent is not registered in this workspace. Save it, then retry.')"
+  },
+  {
+   "check": "Blocked dataset.calculate denies shadow",
+   "result": "PASS",
+   "detail": "Blocked by governance: Policy: S45 block calc"
+  },
+  {
+   "check": "With review policy, shadow is held for approval",
+   "result": "PASS",
+   "detail": "(403, 'Approval required before this agent can run. Waiting for an organization owner, then run it again (approvals: Governance screen).')"
+  },
+  {
+   "check": "Shadow approval cannot authorize normal calculation",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Expired shadow approval is not usable",
+   "result": "PASS",
+   "detail": "(403, 'Approval required before this agent can run. Waiting for an organization owner, then run it again (approvals: Governance screen).')"
+  },
+  {
+   "check": "Fresh approval releases one shadow result",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Shadow approval single use",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Editor can shadow before removal",
+   "result": "PASS",
+   "detail": "(200, None)"
+  },
+  {
+   "check": "Removed member denied",
+   "result": "PASS",
+   "detail": "(403, 'Organization access denied.')"
+  },
+  {
+   "check": "Owner can shadow before withdrawal",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Withdrawn source refuses shadow",
+   "result": "PASS",
+   "detail": "(409, 'Remove or replace the unavailable dataset version.')"
+  },
+  {
+   "check": "Zero AI usage, no deliveries",
+   "result": "PASS",
+   "detail": ""
+  }
+ ]
+}

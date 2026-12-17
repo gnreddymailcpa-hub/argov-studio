@@ -1,0 +1,28 @@
+PASS Editor previews synthetic workbook sheets ['ADSL', 'ADAE', 'Exclude']
+PASS Dataset v1 created with ADSL and ADAE only (200, "{'id': '6ec0e54c-cd8b-4f04-b3ca-0bd83f0d2fec'}")
+PASS Editor cannot approve own dataset 
+PASS Independent Owner approves v1 200
+PASS Editor links pinned v1 to a synthetic draft agent []
+PASS Shadow arms: 11 of 20 (55.00%), 13 events, Pilot 6/10, Reference 5/10 11 of 20 subjects (55.00%) had at least one event. 13 event records contributed. Each subject counts once.
+PASS Repeated-event check selected; 5 of 5 checks, planner v1, matched ['Verify one ADSL row per subject to establish the denominator.', 'Match every ADAE event to a subject using USUBJID.', 'Repeated
+PASS Fixed baseline returned alongside draft 11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatche
+PASS Shadow mean age 30.5 Mean AGE was 30.5 across 20 distinct ADSL subjects. All had an age recorded.
+PASS Audit has execution ID, decision and no raw rows {'capability': 'dataset.calculate', 'outcome': 'completed', 'role': 'Editor'}
+PASS No download/file on shadow output 
+PASS Shadow refuses export combination 
+PASS Unsupported shadow question refused 
+PASS Client-defined limits/tools rejected 
+PASS Viewer denied 
+PASS Different organization cannot use the pin (403, 'Blocked by governance: This agent is not registered in this workspace. Save it, then retry.')
+PASS Blocked dataset.calculate denies shadow Blocked by governance: Policy: S45 block calc
+PASS With review policy, shadow is held for approval (403, 'Approval required before this agent can run. Waiting for an organization owner, then run it again (approvals: Governance screen).')
+PASS Shadow approval cannot authorize normal calculation 403
+PASS Expired shadow approval is not usable (403, 'Approval required before this agent can run. Waiting for an organization owner, then run it again (approvals: Governance screen).')
+PASS Fresh approval releases one shadow result 200
+PASS Shadow approval single use 
+PASS Editor can shadow before removal (200, None)
+PASS Removed member denied (403, 'Organization access denied.')
+PASS Owner can shadow before withdrawal 
+PASS Withdrawn source refuses shadow (409, 'Remove or replace the unavailable dataset version.')
+PASS Zero AI usage, no deliveries 
+ORG 6d931f2c-24cf-4cab-be93-62cfa20caaa1 TOTAL 27 / 27

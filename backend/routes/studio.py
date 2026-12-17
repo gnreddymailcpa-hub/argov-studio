@@ -1,4 +1,6 @@
 """Port of the Studio Worker routes used by the Stage 22A flow. Contracts match the original Node 1.9.1 build."""
+import asyncio
+import time
 import base64
 import hashlib
 import json
@@ -931,17 +933,71 @@ async def team_run(request: Request, ident: Identity = Depends(limited)):
         return j({"error": str(exc)}, 409)
 
 
+async def shadow_review(request, ident, ctx, agent, decision, execution_id, snapshot, pin, question):
+    from fastapi import HTTPException
+    from core import analytics, postgres, shadow
+    from core.content_validation import require
+
+    scope, aid = ctx["tenant_id"], ctx["asset_id"]
+    start = time.monotonic()
+    trace = []
+    binding = gov.binding(ctx, agent)
+
+    async def record(outcome):
+        # Extend only the audit copy. Keep the approved binding immutable.
+        evidence = dict(ctx["resource"], checks=trace, elapsed_ms=int((time.monotonic()-start)*1000))
+        await gov.audit(execution_id, dict(ctx, resource=evidence), agent, "shadow", decision, outcome)
+
+    try:
+        async with asyncio.timeout(shadow.SECONDS):
+            data, label = await analytics.source(scope, aid, snapshot, pin, question)
+            profile = None
+            if pin["id"].startswith("pg_"):
+                _, profile, _ = await postgres.resolve(scope, aid, pin)
+            review = shadow.compare(data, question, profile, trace, start+shadow.SECONDS)
+            # Even a matched draft is withheld if access or scope changed during the read.
+            info, err = await run_scope(request, ident)
+            require(not err and info[2] == scope and info[1]["role"] == ctx["role"],
+                    "Workspace access changed.", 403)
+            if snapshot is not None:
+                current, why = await instr.published_config(scope, aid)
+                require(not why and current["hash"] == ctx["published_hash"] and
+                        current["version"] == ctx["published_version"], "Published version changed.", 409)
+            await analytics.linked(scope, aid, snapshot, pin)
+            await datasets.check(scope, [pin], agent_id=aid)
+            current_ctx = ctx.copy()
+            check, current_agent = await gov.evaluate(current_ctx, consume=False)
+            require(check.effect in ("ALLOW", "MONITOR") and decision.grant_id == check.grant_id and
+                    gov.binding(current_ctx, current_agent) == binding, "Review permissions changed.", 403)
+            require(not await request.is_disconnected() and time.monotonic() < start+shadow.SECONDS,
+                    "Shadow review stopped.", 409)
+            if decision.grant_id:
+                require(await gov.consume_grant(decision.grant_id, actor=ctx), "Approval already used.", 409)
+    except (TimeoutError, HTTPException) as exc:
+        await record("stopped")
+        if isinstance(exc, TimeoutError):
+            return j({"error": "Shadow review timed out.", "executionId": execution_id}, 504)
+        return j({"error": exc.detail, "executionId": execution_id}, exc.status_code)
+    review.update(source=label, mode=ctx["mode"], agentVersion=binding["agent_version"])
+    ctx["result_hash"] = gov._hash(review)
+    await record("completed")
+    return j({"shadow": review, "executionId": execution_id})
+
+
 async def execute_agent(request, ident, body):
     body = body if isinstance(body, dict) else {}
     local = "dataset" in body
     exporting = "export" in body
+    shadowing = "shadow" in body
+    if shadowing and (body["shadow"] is not True or not local or exporting):
+        return j({"error": "Shadow review requires one linked dataset and cannot export."}, 400)
     operation = actions.EXPORT if exporting else actions.CALCULATE
     if body.get("action") == actions.DELIVER:
         return j({"error": "External report delivery is disabled."}, 403)
     if ("action" in body and (not local or body["action"] != operation)) or (exporting and not local) or "capability" in body:
         return j({"error": "Unknown or mismatched action."}, 400)
     if local and (body.get("mode", "draft") not in ("draft","published") or
-                  set(body) - {"agentId","mode","kind","dataset","input","action","export"}):
+                  set(body) - {"agentId","mode","kind","dataset","input","action","export","shadow"}):
         return j({"error":"Invalid dataset action."}, 400)
     inp, instructions, key, tools = body.get("input"), body.get("instructions"), body.get("key"), body.get("tools") or []
     if not valid_input(inp) or not isinstance(tools, list) or len(tools) > 32 or any(not isinstance(t, dict) or t.get("type") != "function" or not isinstance(t.get("name"), str) for t in tools) \
@@ -1008,6 +1064,10 @@ async def execute_agent(request, ident, body):
             return j({"error": "Choose a dataset and ask one short question."}, 400)
         query = {"input": question, "instructions": "Local dataset analysis " + json.dumps(pin, sort_keys=True)}
         resource = analytics.resource(pin)
+        if shadowing:
+            from core import shadow
+            resource.update(shadow.contract(question, pin["id"].startswith("pg_")))
+            query["instructions"] += " shadow " + gov._hash(resource)
         if exporting:
             spec = report_export.selection(body["export"])
             resource.update(run=spec["run"], format=spec["format"], selection_hash=gov._hash(spec))
@@ -1042,6 +1102,9 @@ async def execute_agent(request, ident, body):
         if exporting and decision.effect == "REQUIRE_APPROVAL":
             msg = "Download pending. Ask another Owner to approve in Governance. Keep this tab open and retry with the same settings."
         return j({"error": msg, "decision": decision.as_dict()}, 403)
+    if shadowing:
+        return await shadow_review(request, ident, ctx, agent, decision, execution_id,
+                                   pub["snapshot"] if mode == "published" else None, pin, question)
     if local:
         from fastapi import HTTPException
         try:

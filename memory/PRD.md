@@ -188,3 +188,6 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 
 ## 2026-12-17 Stage 44 (8b91577)
 - Imported recovery rehearsal. 87/87 tests, local drills pass, hosted 18/18 API + browser resume pass. Dataset repeat not run; PostgreSQL blocked (no profile). Report: staging/STAGE44_ACCEPTANCE_8b91577.md
+
+## 2026-12-17 Stage 45 (6bd7758)
+- Imported shadow review. 121/121 tests, local Chromium drills pass, hosted API 27/27 + browser desktop/390px pass. check.py exit 1 (local noqa test markers). Physical phone not run; PostgreSQL blocked. Observation: "undefined" in published chat message box. Report: staging/STAGE45_ACCEPTANCE_6bd7758.md
