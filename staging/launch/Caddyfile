@@ -1,0 +1,21 @@
+# External HTTPS edge for a single-domain Clerk deployment. Serve only the built frontend.
+{$ARGOV_DOMAIN} {
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        X-Frame-Options "SAMEORIGIN"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    }
+    @backend path /api /api/*
+    handle @backend {
+        reverse_proxy {$ARGOV_UPSTREAM:127.0.0.1:8000}
+    }
+    handle {
+        root * /srv/argov/build
+        header Content-Security-Policy "base-uri 'none'; object-src 'none'; frame-ancestors 'self'; upgrade-insecure-requests"
+        header Cache-Control "no-cache"
+        try_files {path} /index.html
+        file_server
+    }
+}

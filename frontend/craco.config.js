@@ -30,6 +30,7 @@ function makeDevServerV5Compatible(devServerConfig) {
   compatibleConfig.headers = {
     ...compatibleConfig.headers,
     "Cross-Origin-Resource-Policy": "same-origin",
+    ...require("./security.cjs")(),
   };
 
   if (onBeforeSetupMiddleware || setupMiddlewares) {
@@ -137,16 +138,6 @@ let webpackConfig = {
   },
 };
 
-// Same embedding origins as the backend STUDIO_FRAME_ANCESTORS; script sources stay open for Clerk and the dev server
-const SECURITY_HEADERS = {
-  "Content-Security-Policy": "frame-ancestors 'self' https://app.emergent.sh https://emergent.sh https://www.emergent.sh; object-src 'none'; base-uri 'self'; form-action 'self'",
-  "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
-  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-};
-
-
 webpackConfig.devServer = (devServerConfig) => {
   // Add health check endpoints if enabled
   if (config.enableHealthCheck && setupHealthEndpoints && healthPluginInstance) {
@@ -165,7 +156,6 @@ webpackConfig.devServer = (devServerConfig) => {
     };
   }
 
-  devServerConfig.headers = { ...devServerConfig.headers, ...SECURITY_HEADERS };
   return devServerConfig;
 };
 

@@ -112,3 +112,21 @@ def test_release_evidence(app35, monkeypatch):
         monkeypatch.setenv("STAGING_FALLBACK_APPROVAL_ORGS", ORG)
         assert not json.loads((await tenants.release_check(request, None)).body)["ready"]
     asyncio.run(check())
+
+
+def test_suspended_owner_cannot_decide(app35, monkeypatch):
+    from core import authz
+    from routes import governance_api as api
+    request = SimpleNamespace(query_params={"org": ORG})
+    ident = SimpleNamespace(user_id="second-owner")
+    monkeypatch.setattr(authz.Orgs, "get", AsyncMock(return_value=dict(month=authz.meter.month())))
+    monkeypatch.setattr(authz.Orgs, "membership", AsyncMock(return_value=dict(role="Owner", suspended=True)))
+    monkeypatch.setattr(api, "same_origin", lambda request: True)
+    storage = AsyncMock()
+    monkeypatch.setattr(api, "db", storage)
+    for action in ("approve", "reject"):
+        response = asyncio.run(api.decide("pending", api.DecisionIn(decision=action, reason="review"),
+                                          request, ident))
+        assert response.status_code == 403 and b"suspended" in response.body
+    storage.approval_requests.find_one.assert_not_called()
+    storage.approval_requests.update_one.assert_not_called()

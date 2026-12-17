@@ -1,0 +1,28 @@
+{
+  "source": "27a38ab212fd55e8baba5086d9e33a98edc36ceb",
+  "expected_files": 180,
+  "mismatched": [],
+  "hosted": {
+    "/api/healthz": {
+      "status": 200,
+      "pass": true
+    },
+    "/api/readyz": {
+      "status": 200,
+      "pass": true
+    },
+    "/api/workspace": {
+      "status": 401,
+      "pass": true
+    },
+    "/api/release-check": {
+      "status": 401,
+      "pass": true
+    },
+    "/api/workspace?org=a&org=b": {
+      "status": 400,
+      "pass": true
+    }
+  }
+}
+exit 0

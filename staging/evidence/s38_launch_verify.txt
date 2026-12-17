@@ -1,0 +1,88 @@
+{
+  "origin": "https://argov-staging--40sc7m6l.preview.emergentagent.com",
+  "production": false,
+  "checks": {
+    "/": {
+      "framing": true,
+      "objects": true,
+      "base": true,
+      "nosniff": true,
+      "referrer": true,
+      "page": true
+    },
+    "/welcome": {
+      "framing": false,
+      "objects": false,
+      "base": false,
+      "nosniff": true,
+      "referrer": true,
+      "page": false
+    },
+    "/reviews": {
+      "framing": false,
+      "objects": false,
+      "base": false,
+      "nosniff": true,
+      "referrer": true,
+      "page": false
+    },
+    "/governance": {
+      "framing": false,
+      "objects": false,
+      "base": false,
+      "nosniff": true,
+      "referrer": true,
+      "page": false
+    },
+    "/operations": {
+      "framing": false,
+      "objects": false,
+      "base": false,
+      "nosniff": true,
+      "referrer": true,
+      "page": false
+    },
+    "/api/healthz": {
+      "api": true
+    },
+    "/api/readyz": {
+      "api": true
+    },
+    "/api/workspace": {
+      "api": true
+    },
+    "/api/release-check": {
+      "api": true
+    },
+    "/api/workspace?org=a&org=b": {
+      "api": true
+    }
+  },
+  "failures": {
+    "/welcome": [
+      "framing",
+      "objects",
+      "base",
+      "page"
+    ],
+    "/reviews": [
+      "framing",
+      "objects",
+      "base",
+      "page"
+    ],
+    "/governance": [
+      "framing",
+      "objects",
+      "base",
+      "page"
+    ],
+    "/operations": [
+      "framing",
+      "objects",
+      "base",
+      "page"
+    ]
+  }
+}
+exit 1

@@ -1,0 +1,2 @@
+MongoDB open-file soft limit 65536
+exit 0

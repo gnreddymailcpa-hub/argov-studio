@@ -1,3 +1,4 @@
+import Commercial from "./Commercial";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/Identity";
 import "./Operations.css";
@@ -9,18 +10,20 @@ function Contract({row,save,busy}){
     <p>{row.id} · Revision {row.revision}</p>
     {row.accessSuspended&&<p role="alert">Separate security suspension remains in effect.</p>}
     <p>{row.members} members · {row.invites} invitations · {row.used} of {row.limit} monthly AI requests</p>
+    {row.term_end&&<p>License end · {new Date(row.term_end).toLocaleString()}</p>}
     {row.trial_end&&<p>Trial end · {new Date(row.trial_end).toLocaleString()}</p>}
     <form onSubmit={e=>{
       e.preventDefault();
       const f=new FormData(e.currentTarget);
       if(!window.confirm("Apply "+status+" status and these limits to "+row.name+"?"))return;
       save({plan:f.get("plan"),status,reason:f.get("reason"),seats:+f.get("seats"),limit:+f.get("limit"),
-        revision:row.revision,schedules:f.has("schedules"),trial_days:Number(f.get("days")||14)});
+        revision:row.revision,extend_days:Number(f.get("extend")||0),schedules:f.has("schedules"),trial_days:Number(f.get("days")||14)});
     }}>
       <div className="ops-bar">
         <label>Plan<select aria-label="Plan" name="plan" defaultValue={row.plan}>{["Pilot","Team","Enterprise"].map(p=><option key={p}>{p}</option>)}</select></label>
         <label>Status<select aria-label="Status" value={status} onChange={e=>setStatus(e.target.value)}>{["active","trial","suspended","cancelled"].map(s=><option key={s}>{s}</option>)}</select></label>
         {status==="trial"&&row.status!=="trial"&&<label>Trial days<input name="days" type="number" required min="1" max="90" defaultValue="14"/></label>}
+        {status==="active"&&<label>{row.term_end?"Renew by days":"Set term in days"} (0 keeps current term)<input type="number" name="extend" defaultValue="0" min="0" max="366"/></label>}
         <label>Seat ceiling<input name="seats" required type="number" min={row.members+row.invites||1} max="100" defaultValue={row.caps.seats}/></label>
         <label>Monthly request ceiling<input name="limit" required type="number" min="0" max="1000000" defaultValue={row.caps.limit}/></label>
       </div>
@@ -66,6 +69,7 @@ export function TenantPanel({api,getToken}){
   return <main className="ops">
     <a href="/admin-security">Admin security</a>
     <h1>Tenant subscriptions</h1>
+    <Commercial api={api} getToken={getToken}/>
     <p>Staging · Payments disabled. These changes never collect money.</p>
     <div className="ops-bar">
       <select aria-label="Organization" value={row?.id||""} disabled={busy} style={{maxWidth:"100%"}} onChange={e=>load(e.target.value)}>

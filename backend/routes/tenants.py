@@ -2,7 +2,7 @@ import os
 import re
 """Customer onboarding and platform subscription administration."""
 from fastapi import APIRouter, Depends, Request
-from core import safe, subscriptions as plans
+from core import safe, commercial, subscriptions as plans
 from core.admin_mfa import mfa_elevated
 from core.authz import UUID, deny, resolve
 from core.db import db, Orgs
@@ -20,6 +20,7 @@ async def subscription(request: Request, ident: Identity = Depends(limited)):
     scope = t.tenant_id
     agent = {"tenant_id":scope,"asset_type":"agent","lifecycle_status":{"$ne":"retired"}}
     info = await plans.summary(t.org)
+    info["estimate"] = await commercial.customer(t.org, info["members"])
     info["onboarding"] = {
         "Invite your team":info["members"]>1 or info["invites"]>0,
         "Save an agent":bool(await db.assets.find_one(agent,{"_id":1})),
@@ -80,3 +81,19 @@ async def release_check(request: Request, ident: Identity = Depends(limited)):
     checks.update(security_checks(request.app.state))
     return j({"checks":checks,"revision":revision if checks["Release identifier configured"] else None,
               "ready":all(checks.values())})
+
+
+@router.get("/commercial")
+async def commercial_settings(request: Request, ident: Identity = Depends(limited)):
+    if not await mfa_elevated(request, ident):
+        return deny("Verify Super Admin access.")
+    return j(await commercial.overview())
+
+
+@router.post("/commercial")
+async def commercial_update(body: commercial.Update, request: Request, ident: Identity = Depends(limited)):
+    if not same_origin(request) or not await mfa_elevated(request, ident):
+        return deny("Verify Super Admin access.")
+    if not await commercial.save(body, ident.email):
+        return deny("Pricing changed. Reload before editing.", 409)
+    return j({"saved": True, "payments": False})

@@ -74,7 +74,6 @@ class ApiProtection:
                 headers["Cache-Control"] = "no-store"
                 headers["X-Content-Type-Options"] = "nosniff"
                 headers["Referrer-Policy"] = "no-referrer"
-                headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
             await send(message)
 
         if len(Request(scope).query_params.getlist("org")) > 1:

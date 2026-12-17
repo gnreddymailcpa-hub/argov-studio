@@ -1,0 +1,5 @@
+owner subscription 200 {"plan": "Pilot", "status": "active", "caps": {"limit": 500, "seats": 10}, "estimate": {"month": "2026-12", "revision": 0, "lines": {"base": 0, "seats": 0, "managed": 0, "byok": 0}, "tax": 0, "subtotal": 0, "total": 0, "managedCalls": 2, "byokCalls": 0, "included": 0, "pending": 0, "payments": false}, "payments": null, "ends": null, "term": null}
+/api/tenants 403
+/api/tenants/pricing 403
+/api/tenants/commercial 403
+/api/commercial 403

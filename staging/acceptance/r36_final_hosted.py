@@ -23,13 +23,13 @@ agent = next(x for x in ws["data"]["agents"] if x.get("nameInput") == "Returns")
 doc_id = agent["knowledgeRefs"][0]["id"]
 before = db.usage_events.count_documents({})
 st, reply = c(a, "POST", "/api/run" + q, {"agentId": agent["agentId"], "kind": "Chat", "mode": "published", "input": "What is the refund window for returns?", "session": "s36-final"})
-ev = db.usage_events.find_one({}, sort=[("_id", -1)], projection={"_id": 0, "model": 1, "provider": 1, "state": 1, "input_tokens": 1, "output_tokens": 1, "cost_nanousd": 1, "event_id": 1})
+ev = db.usage_events.find_one({}, sort=[("_id", -1)], projection={"_id": 0, "model": 1, "state": 1, "input": 1, "output": 1, "cached": 1, "cost": 1, "charge": 1, "event_id": 1})
 text = reply.get("text") or reply.get("reply") or reply.get("output") or ""
 cites = reply.get("citations") or []
 check("Real AI answer contains '30 days'", st == 200 and "30 days" in text, {"status": st, "answer": text[:300]})
-check("Citation is the approved returns.csv version 1", any(x.get("id") == doc_id and x.get("version") == 1 for x in cites), cites)
-check("Usage recorded", db.usage_events.count_documents({}) == before + 1 and ev and ev.get("cost_nanousd") is not None,
-      dict(ev or {}, cost_usd=(ev or {}).get("cost_nanousd", 0) / 1e9))
+check("Citation is the approved returns.csv version 1", any(x.get("name") == "returns.csv" and x.get("version") == 1 and x.get("location") == "CSV row 2" for x in cites), cites)
+check("Usage recorded", db.usage_events.count_documents({}) == before + 1 and ev and ev.get("state") == "Completed" and ev.get("cost", 0) > 0,
+      dict(ev or {}, cost_usd=(ev or {}).get("cost", 0) / 1e9))
 
 # 2. suspended Owner cannot approve (temporary organisation and second Owner)
 st, o = c(a, "POST", "/api/organizations", {"action": "create", "name": "Suspension test %d" % int(time.time())})

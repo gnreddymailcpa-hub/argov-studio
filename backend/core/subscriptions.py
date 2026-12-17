@@ -16,12 +16,15 @@ class Contract(BaseModel):
     seats: int = Field(ge=1, le=100)
     limit: int = Field(ge=0, le=1000000)
     schedules: bool
+    extend_days: int = Field(ge=0, le=366, default=0)
     trial_days: int = Field(ge=1, le=90, default=14)
     reason: str = Field(min_length=3,max_length=180)
 
 
 def state(org):
     status = org.get("subscription","active")
+    if status == "active" and org.get("term_end") and org["term_end"] <= now_iso():
+        return "expired"
     if status == "trial" and (org.get("trial_end") or "") <= now_iso():
         return "expired"
     return status
@@ -36,7 +39,7 @@ async def summary(org):
     count = await db.memberships.count_documents({"org_id":oid})
     invites = await db.invites.count_documents({"org_id":oid,"expiry":{"$gt":int(datetime.now(timezone.utc).timestamp()*1000)}})
     return dict(id=oid,name=org["name"],revision=org.get("contract_revision",0),plan=org["plan"],
-                status=state(org),trial_end=org.get("trial_end"),caps=caps(org),seats=org["seats"],members=count,
+                status=state(org),term_end=org.get("term_end"),trial_end=org.get("trial_end"),caps=caps(org),seats=org["seats"],members=count,
                 invites=invites,limit=org["limit"],used=org["used"] if org["month"]==meter.month() else 0,
                 schedules=org.get("schedules_enabled",True),accessSuspended=bool(org.get("suspended")))
 
@@ -57,7 +60,17 @@ async def assign(oid, actor, body):
         if body.status=="trial":
             end = org.get("trial_end") if state(org)=="trial" else (
                 datetime.now(timezone.utc)+timedelta(days=body.trial_days)).isoformat()
-        fields = dict(**limits,plan=body.plan,caps={"limit":body.limit,"seats":body.seats},
+        term = org.get("term_end")
+        if body.extend_days:
+            if body.status != "active":
+                return "Renewals require active status."
+            start = datetime.now(timezone.utc)
+            if term:
+                start = max(start, datetime.fromisoformat(term))
+            term = (start + timedelta(days=body.extend_days)).isoformat()
+        elif body.status == "active" and term and term <= now_iso():
+            return "Set renewal days to reactivate an expired license."
+        fields = dict(**limits,term_end=term,plan=body.plan,caps={"limit":body.limit,"seats":body.seats},
                       subscription=body.status,trial_end=end,schedules_enabled=body.schedules,
                       contract_revision=body.revision+1)
         event = dict(actor=actor,time=now_iso(),reason=body.reason,**fields)
@@ -73,7 +86,7 @@ async def assign(oid, actor, body):
 async def reserve_call(oid):
     result = await db.organizations.update_one({
         "org_id":oid,"month":meter.month(),"suspended":{"$ne":True},
-        "$or":[{"subscription":{"$exists":False}},{"subscription":"active"},
+        "$or":[{"subscription":{"$exists":False}},{"subscription":"active","$or":[{"term_end":None},{"term_end":{"$gt":now_iso()}}]},
                {"subscription":"trial","trial_end":{"$gt":now_iso()}}],
         "$expr":{"$and":[{"$lt":["$used","$limit"]},{"$lt":["$used",{"$ifNull":["$caps.limit","$limit"]}]}]}
     },{"$inc":{"used":1}})

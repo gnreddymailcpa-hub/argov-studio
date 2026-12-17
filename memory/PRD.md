@@ -144,3 +144,11 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - Tests: 64 passed.
 - Patch for Codex: staging/sync/stage36_headers.patch.
 - MongoDB support request: staging/SUPPORT_REQUEST_MONGODB_NOFILE.md
+
+## 2026-12-17 — Candidate c081e3f (Stages 36-38) acceptance
+- Imported; my server.py HSTS patch was superseded (HSTS now assigned to the edge).
+- Tests: 67 + 14 commercial passed.
+- Pilot 24/24; suspended Owner PASS; AI citation PASS.
+- verify.py deep-route failure is a false negative (no Accept header).
+- Commercial hosted drill BLOCKED pending Super Admin MFA.
+- Report: staging/STAGE38_ACCEPTANCE_c081e3f.md

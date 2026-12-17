@@ -160,6 +160,7 @@ async function billingPage(){
   const r=await fetch(path),d=await r.json()
   if(!r.ok)throw Error(d.error||'Subscription unavailable.')
   el(box,'h3',d.name+' · '+d.plan+' · '+d.status)
+  if(d.term_end)el(box,'p','License ends '+new Date(d.term_end).toLocaleString())
   if(d.trial_end)el(box,'p','Trial ends '+new Date(d.trial_end).toLocaleString())
   for(const [label,current,limit] of [['Monthly AI requests',d.used,d.limit],['Seats including invitations',d.members+d.invites,d.seats]]){
    el(box,'p',label+' · '+current+' of '+limit)
@@ -167,6 +168,17 @@ async function billingPage(){
    meter.setAttribute('aria-label',label)
   }
   el(box,'p','Background schedules · '+(d.schedules?'Included':'Unavailable on your plan'))
+  if(d.estimate){
+   const e=d.estimate, usd=n=>(n/100).toLocaleString('en-US',{style:'currency',currency:'USD'})
+   el(box,'h3','Monthly estimate · '+usd(e.total))
+   el(box,'p',e.month+' UTC · Current rates and members for the full month · No payment due')
+   for(const [label,n] of [['Plan',e.lines.base],['Members',e.lines.seats],['Managed AI · '+e.managedCalls+' calls, '+e.included+' included',e.lines.managed],['Customer key · '+e.byokCalls+' calls',e.lines.byok],['Estimated tax',e.tax]]){
+    const row=el(box,'div','','row')
+    el(row,'span',label)
+    el(row,'b',usd(n))
+   }
+   if(e.pending)el(box,'p',e.pending+' unsettled calls excluded.')
+  }
   el(box,'h3','Get started')
   const links=['p15','p2',null,'p1']
   Object.entries(d.onboarding).forEach(([label,done],i)=>{

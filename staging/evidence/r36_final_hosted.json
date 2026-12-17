@@ -2,105 +2,72 @@
  "candidate": "832117f + Stage 36 header fix",
  "results": [
   {
-   "utc": "2026-12-17T05:38:54Z",
+   "utc": "2026-12-17T05:55:02Z",
    "check": "Real AI answer contains '30 days'",
    "result": "PASS",
    "detail": {
     "status": 200,
-    "answer": "The refund window for returns is 30 days, and owner approval is required before issuing a refund [1].\n\nSources retrieved\n[1] returns.csv \u00b7 v1 \u00b7 CSV row 2\n[2] returns.csv \u00b7 v1 \u00b7 CSV row 1\n[3] returns.csv \u00b7 v1 \u00b7 CSV row 4\n[4] returns.csv \u00b7 v1 \u00b7 CSV row 3"
+    "answer": "The refund window for returns is 30 days. Additionally, owner approval is required before issuing a refund [1].\n\nSources retrieved\n[1] returns.csv \u00b7 v1 \u00b7 CSV row 2\n[2] returns.csv \u00b7 v1 \u00b7 CSV row 1\n[3] returns.csv \u00b7 v1 \u00b7 CSV row 4\n[4] returns.csv \u00b7 v1 \u00b7 CSV row 3"
    }
   },
   {
-   "utc": "2026-12-17T05:38:54Z",
+   "utc": "2026-12-17T05:55:02Z",
    "check": "Citation is the approved returns.csv version 1",
-   "result": "PASS",
-   "detail": {
-    "citations": [
-     {
-      "name": "returns.csv",
-      "version": 1,
-      "location": "CSV row 2"
-     },
-     {
-      "name": "returns.csv",
-      "version": 1,
-      "location": "CSV row 1"
-     },
-     {
-      "name": "returns.csv",
-      "version": 1,
-      "location": "CSV row 4"
-     },
-     {
-      "name": "returns.csv",
-      "version": 1,
-      "location": "CSV row 3"
-     }
-    ],
-    "note": "citations carry name and version (no id field); returns.csv v1 row 2 is the Refund row containing 30 days"
-   }
-  },
-  {
-   "utc": "2026-12-17T05:38:54Z",
-   "check": "Usage recorded",
-   "result": "PASS",
-   "detail": {
-    "event": {
-     "event_id": "5a7c6943-04af-40cc-bf37-c82020aa7ba5",
-     "agent": "Agent",
-     "budget_applied": true,
-     "byok": false,
-     "cached": 0,
-     "charge": 169200,
-     "cost": 169200,
-     "dispatched": true,
-     "hold_cost": 4384400,
-     "input": 335,
-     "kind": "Chat",
-     "model": "openai:gpt-4.1-mini",
-     "month": "2026-12",
-     "name": "Pilot Returns 1797485489",
-     "output": 22,
-     "rates": {
-      "input": 0.4,
-      "cached": 0.1,
-      "output": 1.6,
-      "markup": 0
-     },
-     "scope": "org-503cbda0-ca54-4333-9de1-e8307b723941",
-     "state": "Completed",
-     "time": 1797485932071,
-     "delta": -4215200
+   "result": "FAIL",
+   "detail": [
+    {
+     "name": "returns.csv",
+     "version": 1,
+     "location": "CSV row 2"
     },
-    "cost_usd": 0.0001692,
-    "note": "script projection used wrong token field names; values above read from the stored event",
-    "tokens": {
-     "input": 335,
-     "output": 22,
-     "cached": 0
+    {
+     "name": "returns.csv",
+     "version": 1,
+     "location": "CSV row 1"
+    },
+    {
+     "name": "returns.csv",
+     "version": 1,
+     "location": "CSV row 4"
+    },
+    {
+     "name": "returns.csv",
+     "version": 1,
+     "location": "CSV row 3"
     }
+   ]
+  },
+  {
+   "utc": "2026-12-17T05:55:02Z",
+   "check": "Usage recorded",
+   "result": "FAIL",
+   "detail": {
+    "event_id": "b39a8c6e-71fe-4575-a5ff-507a53443a13",
+    "model": "openai:gpt-4.1-mini",
+    "state": "Completed",
+    "cost_usd": 0.0
    }
   },
   {
-   "utc": "2026-12-17T05:38:54Z",
+   "utc": "2026-12-17T05:55:03Z",
    "check": "Temporary Owner joins",
    "result": "PASS",
    "detail": ""
   },
   {
-   "utc": "2026-12-17T05:38:55Z",
+   "utc": "2026-12-17T05:55:03Z",
    "check": "Temporary Editor joins",
    "result": "PASS",
    "detail": ""
   },
   {
-   "utc": "2026-12-17T05:38:55Z",
+   "utc": "2026-12-17T05:55:04Z",
    "check": "Editor request held",
    "result": "PASS",
    "detail": 403
   },
   {
-   "utc": "2026-12-17T05:38:55Z",
+   "utc": "2026-12-17T05:55:04Z",
    "check": "Suspended Owner cannot approve",
    "result": "PASS",
    "detail": {
@@ -109,25 +76,25 @@
    }
   },
   {
-   "utc": "2026-12-17T05:38:55Z",
+   "utc": "2026-12-17T05:55:04Z",
    "check": "Request still pending after suspended attempt",
    "result": "PASS",
    "detail": ""
   },
   {
-   "utc": "2026-12-17T05:38:56Z",
+   "utc": "2026-12-17T05:55:04Z",
    "check": "Reinstated independent Owner approves once",
    "result": "PASS",
    "detail": ""
   },
   {
-   "utc": "2026-12-17T05:38:56Z",
+   "utc": "2026-12-17T05:55:04Z",
    "check": "Approved run succeeds once",
    "result": "PASS",
    "detail": ""
   },
   {
-   "utc": "2026-12-17T05:38:56Z",
+   "utc": "2026-12-17T05:55:04Z",
    "check": "Temporary accounts removed from the test organisation",
    "result": "PASS",
    "detail": ""

@@ -1,0 +1,8 @@
+Accept= None /welcome 404 text/html; charset=utf-8 csp False
+Accept= None /governance 404 text/html; charset=utf-8 csp False
+Accept= None /reviews 404 text/html; charset=utf-8 csp False
+Accept= None /operations 404 text/html; charset=utf-8 csp False
+Accept= text/html,application/xhtml+xml /welcome 200 text/html; charset=utf-8 csp True
+Accept= text/html,application/xhtml+xml /governance 200 text/html; charset=utf-8 csp True
+Accept= text/html,application/xhtml+xml /reviews 200 text/html; charset=utf-8 csp True
+Accept= text/html,application/xhtml+xml /operations 200 text/html; charset=utf-8 csp True
