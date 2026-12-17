@@ -1,6 +1,6 @@
 # Stage 36 — Private staging pilot
 
-The application baseline is 1b470a1b95a6b83c142f9a841fc775d3ddb7e5ed.
+The application baseline is 8d132ba3ab815901790a42dbb8464e2f0ec80cab.
 This kit adds no runtime code. Keep live payments, external actions and customer
 access disabled. Record the actual imported commit separately from the baseline.
 
@@ -47,3 +47,7 @@ reference and blocker owner. A failed privacy or permission check stops the pilo
 ## Stage 43 · Read-only PostgreSQL
 
 See [the Stage 43 handoff](../STAGE43_ACCEPTANCE.md) for the server profile, role and view contract, synthetic tests and hosted checks. The local regression run passed all 84 backend tests, the six concurrent import check, both Chromium exercises and the PostgreSQL parity drill. Hosted TLS and deployment remain unverified.
+
+## Stage 44 · Workflow recovery
+
+See [the Stage 44 handoff](../STAGE44_ACCEPTANCE.md) for accountable roles, the disposable crash drill, local tests and hosted checks. The final local run passed 87 backend tests, concurrent import verification, the synthetic worker termination and restore drill, and Chromium checks for Excel, PostgreSQL and delayed review. Real delivery remains disabled. Hosted acceptance is pending.

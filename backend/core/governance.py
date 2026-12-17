@@ -147,7 +147,8 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
 
 def binding(ctx, agent) -> dict:
     """Everything an approval is bound to; any change produces a different binding and invalidates the grant."""
-    return {**actions.evidence(ctx), "tenant_id": ctx["tenant_id"], "workspace_id": ctx["workspace_id"], "requested_by": ctx["user_id"], "agent_id": (agent or {}).get("asset_id", "builder"),
+    owner_review = {"owner_review":True} if ctx.get("route_review") else {}
+    return {**actions.evidence(ctx), **owner_review, "tenant_id": ctx["tenant_id"], "workspace_id": ctx["workspace_id"], "requested_by": ctx["user_id"], "agent_id": (agent or {}).get("asset_id", "builder"),
             "agent_version": ctx.get("published_version") if ctx.get("mode") == "published" else (agent or {}).get("version", 0),
             "mode": ctx.get("mode", "draft"), "published_hash": ctx.get("published_hash"), "action": ctx.get("capability") or (ctx["kind"] if not ctx.get("tool") else "Tool"), "tool": ctx.get("tool"),
             "tool_args_hash": _hash(ctx.get("tool_args")) if ctx.get("tool") else None, "input_hash": ctx["input_hash"], "policy_fingerprint": ctx.get("policy_fingerprint")}
@@ -187,7 +188,7 @@ async def _approval_gate(d: Decision, ctx, agent, consume=True):
     else:
         grant = await db.approval_requests.find_one({"binding_hash": bh, "status": "approved", "expires_at": {"$gt": now}})
     if grant:
-        if ctx.get("capability"):
+        if ctx.get("capability") or ctx.get("route_review"):
             approver = grant.get("decided_by_id")
             member = await db.memberships.find_one({"org_id": ctx["tenant_id"][4:], "user_id": approver,
                                                     "role": "Owner", "suspended": {"$ne": True}}) if approver else None
@@ -205,7 +206,7 @@ async def _approval_gate(d: Decision, ctx, agent, consume=True):
     if pending:
         d.approval_id = pending["approval_id"]
         return
-    who = await eligible_approvers(ctx["tenant_id"], ctx["user_id"], allow_fallback=not ctx.get("capability"))
+    who = await eligible_approvers(ctx["tenant_id"], ctx["user_id"], allow_fallback=not (ctx.get("capability") or ctx.get("route_review")))
     if not who:
         d.add("DENY", "Approval is required but no independent approver exists here. Invite a second owner to this organization "
                       "(personal workspaces cannot approve their own agents) and run it again.")

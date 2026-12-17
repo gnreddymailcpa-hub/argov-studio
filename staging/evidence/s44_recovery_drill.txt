@@ -1,0 +1,1 @@
+{"terminatedWorker": true, "duplicateReplay": false, "staleClaimRejected": true, "competingClaimsWon": 1, "backupIntegrity": true, "restoredSchedulePaused": true, "restoredActiveRunsResumed": 0, "simulatedReceipts": 2, "accepted": "verified", "unknown": "reconciliation", "unknownOperator": "Delivery reconciler", "externalCalls": 0}

@@ -185,3 +185,6 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - Hosted Excel routes 13/13.
 - Hosted PostgreSQL BLOCKED (not provisioned).
 - Report: staging/STAGE43_ACCEPTANCE_f2394af.md
+
+## 2026-12-17 Stage 44 (8b91577)
+- Imported recovery rehearsal. 87/87 tests, local drills pass, hosted 18/18 API + browser resume pass. Dataset repeat not run; PostgreSQL blocked (no profile). Report: staging/STAGE44_ACCEPTANCE_8b91577.md

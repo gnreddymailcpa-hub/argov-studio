@@ -1,8 +1,9 @@
 // Local Studio + API + disposable PostgreSQL. No external requests.
 const {chromium}=require('playwright'),assert=require('assert'),path=require('path')
 async function main(){
+ const review=process.argv.includes('--review')
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
- const child=require('child_process').spawn('python',[path.join(__dirname,'postgres43.py'),'--browser'],{stdio:['pipe','pipe','inherit']})
+ const child=require('child_process').spawn('python',[path.join(__dirname,'postgres43.py'),'--browser',...(review?['--review']:[])],{stdio:['pipe','pipe','inherit']})
  const lines=require('readline').createInterface({input:child.stdout})[Symbol.asyncIterator]()
  async function read(){
   const {value,done}=await lines.next()
@@ -10,8 +11,8 @@ async function main(){
   return JSON.parse(value)
  }
  let queue=Promise.resolve()
- function call(route,body){
-  return queue=queue.then(()=>{child.stdin.write(JSON.stringify({route,body})+'\n');return read()})
+ function call(route,body,role="Owner"){
+  return queue=queue.then(()=>{child.stdin.write(JSON.stringify({route,body,role})+'\n');return read()})
  }
  try{
   const {html,config,revoke}=await read()
@@ -22,8 +23,11 @@ async function main(){
    const r=route.request(),p=new URL(r.url()).pathname
    if(p==='/studio')return route.fulfill({contentType:'text/html',body:html})
    if(p==='/api/workspace')return route.fulfill({json:{account:'Synthetic',version:1,data:{agents:[config]}}})
-   if(p==='/api/workflows/control')return route.fulfill({json:{owner:false,policy:{mode:'manual'},runs:[]}})
-   if(['/api/run','/api/datasets','/api/workflows/run'].includes(p)){
+   if(['/api/workflows/control','/api/workflows/run','/api/workflows/cancel'].includes(p)){
+    const {status,body}=await call(p.slice(5),r.postDataJSON(),'Editor')
+    return route.fulfill({status,json:body})
+   }
+   if(['/api/run','/api/datasets'].includes(p)){
     const {status,body}=await call(p.slice(5),r.postDataJSON()||{action:'list'})
     return route.fulfill({status,json:body})
    }
@@ -43,7 +47,29 @@ async function main(){
   await page.goto(url+'p13')
   await page.getByLabel('Linked dataset').waitFor()
   await page.getByText('▶ Run now',{exact:true}).click()
-  await page.locator('pre').filter({hasText:/11 of 20/}).waitFor()
+  const history=async()=> (await call('workflows/control',null,'Editor')).body.runs
+  if(review){
+   await page.getByText(/Waiting for an independent owner/).waitFor()
+   const [waiting]=await history()
+   assert.equal(waiting.status,'pending_approval')
+   assert.equal((await call('governance/approvals/'+waiting.approval,{decision:'approve'})).status,200)
+   await page.reload()
+   await page.locator('summary').filter({hasText:/pending approval · approved/}).click()
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+   await page.getByText('Resume run',{exact:true}).click()
+   await page.locator('pre').filter({hasText:/11 of 20/}).waitFor()
+   const [done]=await history()
+   assert.equal(done.runId,waiting.runId)
+   assert.equal(done.claimNo,2)
+   assert.equal(done.status,'completed')
+   await page.getByText('▶ Run now',{exact:true}).click()
+   await page.locator('summary').filter({hasText:/pending approval · pending/}).click()
+   page.once('dialog',d=>d.accept())
+   await page.getByText('Cancel run',{exact:true}).click()
+   await page.locator('summary').filter({hasText:/cancelled/}).waitFor()
+   assert.equal((await history())[0].status,'cancelled')
+   console.log('Delayed independent review, reload, same-run recovery, cancellation and mobile layout PASS')
+  }else await page.locator('pre').filter({hasText:/11 of 20/}).waitFor()
   assert.equal((await call('connections',revoke)).status,200)
   await page.goto(url+'run-0')
   await page.reload()

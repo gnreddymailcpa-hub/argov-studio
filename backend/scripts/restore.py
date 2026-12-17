@@ -135,7 +135,13 @@ async def build_tmp(client, payloads, tmp, target, live, include_all):
             perms = c.get("permissions") if isinstance(c.get("permissions"), dict) else {}
             c["permissions"] = {k: ("Ask first" if live_perms.get(k) == "Ask first" else v) for k, v in perms.items() if k in live_perms or v not in ("Allow", "Ask first")}
             await t.agents.update_one({"_id": r["_id"]}, {"$set": {"config": c}})
-    await t.schedules.update_many({}, {"$set": {"status": "paused", "reason": "Restored schedule. Review and recreate."}})
+    # Content-only live restore leaves the current run ledger and schedules in place.
+    # A copied ledger cannot prove which operations completed after the backup.
+    if not live or include_all:
+        from core import recovery
+        await recovery.interrupt(t, restored=True)
+    await t.schedules.update_many({}, {"$set": {"status": "paused", "restored": True, "reason": "Restored schedule. Review and recreate."},
+                                       "$unset":{"claim":""}})
     if live:  # a full restore copies platform settings too: the copied maintenance flag must keep the lock on
         await t.platform_settings.update_one({"key": "maintenance"}, {"$set": {"value": {"active": True, "reason": "database restore", "since": now.isoformat()}}}, upsert=True)
     if live and not include_all:
