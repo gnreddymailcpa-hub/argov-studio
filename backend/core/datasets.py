@@ -2,6 +2,9 @@
 import asyncio
 import json
 
+from fastapi import HTTPException
+
+from core import safe
 from core.db import db
 from core.document_import import parse
 from core.knowledge import READERS
@@ -24,6 +27,42 @@ def extract(name, encoded):
     return result
 
 
+async def save_import(tenant, ident, payload):
+    """Serialize the check and write per creator. Never compare another user's private rows."""
+    scope, uid = tenant.tenant_id, ident.user_id
+    content = payload["content"]
+    editing = payload["action"] == "edit"
+    query = {"workspace_id": scope, "author_id": uid, "asset_type": "dataset",
+             "lifecycle_status": {"$ne": "deprecated"}, "operational_status": "active"}
+    if editing:
+        require(isinstance(payload.get("id"), str), "Choose a dataset.")
+        query["asset_id"] = payload["id"]
+    try:
+        async with safe.lease("dataset:" + json.dumps([scope, uid])):
+            # Compare the parsed selection, including headings, types and row order.
+            # Existing versions need no migration. Keep cell values out of query logs.
+            candidates = {**query, "revisions.content.profile": content["profile"]}
+            async for row in db.assets.find(candidates, {"asset_id": 1, "revisions": 1}).sort("updated_at", -1):
+                for version in reversed(row["revisions"]):
+                    old = version["content"]
+                    if old["profile"] == content["profile"] and old["tables"] == content["tables"]:
+                        return dict(id=row["asset_id"], version=version["number"], duplicate=True)
+            if editing:
+                require(await db.assets.find_one(query, {"_id": 1}), "Dataset unavailable.", 409)
+            elif payload.get("separate") is not True:
+                choices = []
+                async for row in db.assets.find(query, {"asset_id": 1, "name": 1, "revision": 1,
+                                                        "version": 1, "created_at": 1, "review": 1}):
+                    if row["name"].casefold() == content["name"].casefold():
+                        choices.append(dict(id=row["asset_id"], revision=row["revision"], version=row["version"],
+                                            created=row["created_at"], review=bool(row.get("review"))))
+                if choices:
+                    return {"chooseVersion": choices}
+            return await change(tenant, ident, payload, ("dataset",))
+    except safe.Busy:
+        raise HTTPException(409, "Another import is finishing. Try again shortly.")
+
+
 async def manage(tenant, ident, data):
     require(isinstance(data, dict), "Invalid dataset request.")
     action = data.get("action")
@@ -38,7 +77,7 @@ async def manage(tenant, ident, data):
         async for row in db.assets.find(query, {"revisions.content.tables": 0}).sort("updated_at", -1):
             item = project(row, ident.user_id, owner)
             if item:
-                item["history"] = [dict(number=v["number"], name=v["content"]["name"],
+                item["history"] = [dict(number=v["number"], name=v["content"]["name"], uploadedAt=v.get("at"),
                                         profile=v["content"]["profile"]) for v in item["history"]]
                 items.append(item)
         return dict(items=items, personal=tenant.personal, role=tenant.role)
@@ -57,6 +96,7 @@ async def manage(tenant, ident, data):
         require(len(picked) == len(selected), "Check the sheet selection.")
         payload["content"] = dict(name=name, profile=[p for p, _ in picked],
                                   tables=json.dumps([rows for _, rows in picked]))
+        return await save_import(tenant, ident, payload)
     return await change(tenant, ident, payload, ("dataset",))
 
 

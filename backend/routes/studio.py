@@ -15,7 +15,7 @@ except ModuleNotFoundError as exc:
         raise
     LlmChat = None  # Portable installations use provisioned model routes only.
 
-from core import routing, datasets, knowledge, models, assets, governance as gov, instructions as instr, meter, safe
+from core import actions, report_export, routing, datasets, knowledge, models, assets, governance as gov, instructions as instr, meter, safe
 from core import subscriptions, private_history, workflow, team_runtime, schedules
 from core.publication_status import request_status
 from core.authz import UUID, load_org
@@ -902,6 +902,16 @@ async def team_run(request: Request, ident: Identity = Depends(limited)):
 
 async def execute_agent(request, ident, body):
     body = body if isinstance(body, dict) else {}
+    local = "dataset" in body
+    exporting = "export" in body
+    operation = actions.EXPORT if exporting else actions.CALCULATE
+    if body.get("action") == actions.DELIVER:
+        return j({"error": "External report delivery is disabled."}, 403)
+    if ("action" in body and (not local or body["action"] != operation)) or (exporting and not local) or "capability" in body:
+        return j({"error": "Unknown or mismatched action."}, 400)
+    if local and (body.get("mode", "draft") not in ("draft","published") or
+                  set(body) - {"agentId","mode","kind","dataset","input","action","export"}):
+        return j({"error":"Invalid dataset action."}, 400)
     inp, instructions, key, tools = body.get("input"), body.get("instructions"), body.get("key"), body.get("tools") or []
     if not valid_input(inp) or not isinstance(tools, list) or len(tools) > 32 or any(not isinstance(t, dict) or t.get("type") != "function" or not isinstance(t.get("name"), str) for t in tools) \
             or (key is not None and not isinstance(key, str)) or (instructions is not None and not isinstance(instructions, str)):
@@ -956,14 +966,25 @@ async def execute_agent(request, ident, body):
             inp = [{"role": "user", "content": pub["reference"]}, *(inp if isinstance(inp, list) else [{"role": "user", "content": inp}])]
         body = {**body, "instructions": instructions, "tools": tools, "input": inp}
         extra = {"tool_permissions": pub["tool_permissions"], "published_hash": pub["hash"], "published_version": pub["version"]}
-    local = "dataset" in body
     if local:
         from core import analytics
         question = body.get("input")
         pin = body.get("dataset")
-        if kind != "Chat" or not isinstance(question, str) or len(question)>300 or not isinstance(pin, dict) or tools:
+        if kind != "Chat" or not isinstance(question, str) or len(question)>300 or not isinstance(pin, dict) or tools or \
+                set(pin) != {"id","version"} or not isinstance(pin["id"],str) or not 0 < len(pin["id"]) <= 100 or type(pin["version"]) is not int:
             return j({"error": "Choose a dataset and ask one short question."}, 400)
-        body = {"input": question, "instructions": "Local dataset analysis " + json.dumps(pin, sort_keys=True)}
+        query = {"input": question, "instructions": "Local dataset analysis " + json.dumps(pin, sort_keys=True)}
+        resource = {"dataset_id":pin["id"], "version":pin["version"]}
+        if exporting:
+            spec = report_export.selection(body["export"])
+            resource.update(run=spec["run"], format=spec["format"], selection_hash=gov._hash(spec))
+            source = await report_export.source(db, {"tenant_id":scope, "user_id":ident.user_id,
+                                                "asset_id":asset_id, "mode":mode}, spec, gov.input_hash(query))
+            resource.update(source_version=source["agent_version"], selected=len(spec["indices"]))
+            body = {"input": gov.input_hash(query), "instructions": gov._hash([spec,source["result_hash"]])}
+        else:
+            body = query
+        extra.update(actions.describe(operation, resource))
     sources = []
     if not local and kind != "Builder" and asset_id:
         sources = await knowledge.retrieve(scope, asset_id, pub["snapshot"] if mode=="published" else None, inp)
@@ -985,19 +1006,26 @@ async def execute_agent(request, ident, body):
         await gov.audit(execution_id, ctx, agent, "decision", decision, "denied" if decision.effect == "DENY" else "pending_approval")
         msg = ("Blocked by governance: " + decision.reasons[-1]) if decision.effect == "DENY" else \
             "Approval required before this agent can run. " + decision.reasons[-1] + ", then run it again (approvals: Governance screen)."
+        if exporting and decision.effect == "REQUIRE_APPROVAL":
+            msg = "Download pending. Ask another Owner to approve in Governance. Keep this tab open and retry with the same settings."
         return j({"error": msg, "decision": decision.as_dict()}, 403)
     if local:
         from fastapi import HTTPException
-        ctx.update(model="local:dataset", tool="dataset_analysis")
         try:
-            if decision.grant_id and not await gov.consume_grant(decision.grant_id, actor=ctx):
-                raise HTTPException(409, "Approval expired or already used.")
             chart = {}
             result = await analytics.answer(scope, asset_id, pub["snapshot"] if mode == "published" else None, pin, question, chart)
+            ctx["result_hash"] = gov._hash([result, chart])
+            if exporting:
+                file = report_export.render(source, spec, question, result, chart)
+                ctx["artifact_hash"] = hashlib.sha256(file.encode()).hexdigest()
+            if decision.grant_id and not await gov.consume_grant(decision.grant_id, actor=ctx):
+                raise HTTPException(409, "Approval expired or already used.")
         except HTTPException as exc:
             await gov.audit(execution_id, ctx, agent, "dataset", decision, "refused")
             return j({"error": exc.detail}, exc.status_code)
         await gov.audit(execution_id, ctx, agent, "dataset", decision, "completed")
+        if exporting:
+            return j({"file":file, "executionId":execution_id})
         return j({"text": result, "executionId": execution_id, "chart": chart})
     cap = round(float(os.environ["STAGING_AI_BUDGET_USD"]) * 1e9)
     try:
@@ -1222,6 +1250,10 @@ async def documents(request: Request, ident: Identity = Depends(limited)):
         if err:
             return err
     if request.url.path.endswith("/datasets"):
+        if isinstance(data, dict) and data.get("action") in ("preview", "create", "edit"):
+            reason = await gov.inspect_upload(tenant, ident, data)
+            if reason:
+                return j({"error": reason}, 403)
         return j(await datasets.manage(tenant, ident, data))
     return j(await knowledge.manage(tenant,ident,data))
 

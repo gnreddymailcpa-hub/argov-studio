@@ -19,6 +19,40 @@ function useLatest(fetcher, deps, onData, onError) {
   return load;
 }
 
+function DataRules({ scope, getToken }) {
+  const [current, setCurrent] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const path = "/governance/policies";
+  const load = useLatest(() => api(path+scope, getToken), [scope, getToken], setCurrent, e => setError(e.message));
+  useEffect(() => { load(); }, [load]);
+  async function change(rule, spec) {
+    setBusy(true);
+    setError("");
+    try {
+      const body = rule ? {enabled: !rule.enabled} : {name: spec.purpose + " blocked", effect: "DENY", conditions: {capability: spec.action}};
+      await api(path+(rule ? "/"+rule.policy_id : "")+scope, getToken, {method: rule ? "PATCH" : "POST", body: JSON.stringify(body)});
+      await load();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  return <details className="gov-row">
+    <summary>Dataset and report permissions</summary>
+    <p>Owners and Editors may preview and calculate. Editors need independent Owner approval for every export. Blocking previews also blocks new imports. Blocking calculations stops new results. Block exports separately to restrict downloads of prior results.</p>
+    <p>Removing a block leaves all other rules in force. Previously downloaded files remain outside Studio.</p>
+    {error && <p role="alert">{error}</p>}
+    {(current?.capabilities || []).map(spec => {
+      const rule = current.policies.find(p => p.effect === "DENY" && p.conditions.capability === spec.action && Object.keys(p.conditions).length === 1);
+      return <div className="gov-row" key={spec.action}>
+        <span>{spec.purpose}</span>
+        {!!spec.roles.length && <button disabled={busy} onClick={() => change(rule, spec)}>
+          {rule?.enabled ? "Remove block" : "Block for workspace"}
+        </button>}
+      </div>;
+    })}
+  </details>;
+}
+
 function Inventory({ scope, getToken }) {
   const [q, setQ] = useState("");
   const [risk, setRisk] = useState("");
@@ -55,6 +89,7 @@ function Inventory({ scope, getToken }) {
         </select>
       </div>
       {error && <p className="error" role="alert" data-testid="inventory-error">{error}</p>}
+      {role === "Owner" && <DataRules scope={scope} getToken={getToken} />}
       {rows === null && !error && <p data-testid="inventory-loading">Loading…</p>}
       {rows && !rows.length && !error && <p data-testid="inventory-empty">No matching agents. Save an agent in Studio and it appears here.</p>}
       {(rows || []).map((a) => (
@@ -132,7 +167,7 @@ function Approvals({ scope, getToken, path = "/governance/approvals" }) {
             </div>
           )}
           {r.status === "pending" && !r.can_decide && <small data-testid={`approval-waiting-${r.approval_id}`}>Waiting for {r.approver_hint || "an independent approver"}. Only an eligible independent approver can decide.</small>}
-          {r.status === "approved" && <small>Approved. The requester can now run or publish it once.</small>}
+          {r.status === "approved" && <small>{r.capability ? "Approved. Retry the same action once with the original settings." : "Approved. The requester can now run or publish it once."}</small>}
         </div>
       ))}
     </section>

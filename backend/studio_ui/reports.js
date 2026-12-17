@@ -1,5 +1,5 @@
 // Render aggregate results only. Filters change the view, never the source calculation.
-function datasetReport(root,question,payload,mode,aid){
+function datasetReport(root,question,payload,mode,aid,ref){
  root.replaceChildren()
  root.style.whiteSpace='normal'
  const {chart,text,executionId}=payload
@@ -27,32 +27,36 @@ function datasetReport(root,question,payload,mode,aid){
   link.remove()
   setTimeout(()=>URL.revokeObjectURL(url),30000)
  }
- function report(){
-  const copy=article.cloneNode(true)
-  copy.querySelector('div').remove()
-  copy.querySelector('details').open=true
-  const head='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;"><title>Argov analytics</title><style>body{max-width:820px;margin:4% auto;padding:12px;font:16px/1.55 system-ui;color:#191e39}small{color:#555}section>div{break-inside:avoid}*{print-color-adjust:exact}</style><body><h2>Argov Studio · Analytics</h2>'
-  download('html','text/html;charset=utf-8',head+copy.outerHTML+'</body></html>')
+ const notice=el(exportsBox,'p','Editors need independent Owner approval for each download. External delivery is disabled.')
+ notice.setAttribute('role','status')
+ const endpoint=scopedPath('/api/run')
+ let pending=false
+ async function requestFile(format){
+  if(pending)return
+  pending=true
+  notice.textContent='Checking permissions…'
+  controls.querySelectorAll('input,select').forEach(x=>x.disabled=true)
+  const selection={format,run:executionId,indices:chosen.map(p=>points.indexOf(p)),baseline:baseline?points.indexOf(baseline):null}
+  buttons.forEach(b=>b.disabled=true)
+  try{
+   const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({agentId:aid,mode,kind:'Chat',dataset:ref,input:question,action:'report.export',export:selection})})
+   const data=await res.json()
+   if(!res.ok)throw Error(data.error||data.detail||'Report unavailable.')
+   if(!article.isConnected||endpoint!==scopedPath('/api/run'))return
+   if(typeof data.file!=='string')throw Error('Report unavailable.')
+   download(format,'text/'+format+';charset=utf-8',data.file)
+   notice.textContent='Report generated. Keep downloaded copies secure.'
+  }catch(e){notice.textContent=e.message}
+  finally{pending=false;controls.querySelectorAll('input,select').forEach(x=>x.disabled=false);buttons.forEach(b=>b.disabled=!!points.length&&!chosen.length)}
  }
- action(exportsBox,'Download report',report,true)
+ action(exportsBox,'Download report',()=>requestFile('html'),true)
+ if(points.length)action(exportsBox,'Download filtered CSV',()=>requestFile('csv'))
+ const buttons=exportsBox.querySelectorAll('button')
  if(!points.length)return
  const fmt=n=>Number(n.toPrecision(10)).toLocaleString('en-US',{maximumSignificantDigits:10})
  const diffUnit=chart.unit==='%'?'percentage points':chart.unit
  const delta=p=>p.value-baseline.value
- function csv(){
-  function cell(v){
-   if(typeof v==='number')return String(v)
-   let s=String(v??'')
-   if(/^[\s\uFEFF]*[=+@\-＝＋＠－]|^[\t\r\n]/u.test(s))s="'"+s
-   return '"'+s.replaceAll('"','""')+'"'
-  }
-  const rows=[['Group','Value','Unit','Detail','Reference','Difference','Difference unit','Measure','Source','Question','Mode','Agent','Run','UTC'],
-   ...chosen.map(p=>[p.label,p.value,chart.unit,p.detail,baseline?.label,baseline?delta(p):'',baseline?diffUnit:'',
-    chart.note,text.split('\n').at(-1),question,mode,aid,executionId,stamp])]
-  download('csv','text/csv;charset=utf-8','\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n'))
- }
- action(exportsBox,'Download filtered CSV',csv)
- const buttons=exportsBox.querySelectorAll('button')
  controls.style.cssText='display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));margin:12px 0'
  function field(title,options){
   const label=el(controls,'label',title)
@@ -77,7 +81,7 @@ function datasetReport(root,question,payload,mode,aid){
   chosen=points.filter(p=>p.label.toLowerCase().includes(filter.value.toLowerCase().trim()))
   baseline=points[Number(base.value)-1]
   if(+sort.value)chosen.sort((a,b)=>(+sort.value===1?-1:1)*(a.value-b.value))
-  buttons.forEach(b=>b.disabled=!chosen.length)
+  buttons.forEach(b=>b.disabled=pending||!chosen.length)
   el(plot,'h3',chart.title)
   el(plot,'p',chart.note)
   el(plot,'small',chosen.length+' of '+points.length+' shown'+(filter.value?' · Filter “'+filter.value+'”':'')+(baseline?' · Compared with '+baseline.label+' ('+fmt(baseline.value)+' '+chart.unit+')':''))

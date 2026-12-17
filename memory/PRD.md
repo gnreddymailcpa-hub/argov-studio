@@ -167,3 +167,8 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 ## 2026-12-17 — 31d1a2e STAGE41_HANDOFF hosted acceptance
 - 22 PASS, 1 NOT RUN (physical device). Synthetic result 11/20 (55%), 13 events.
 - Report: staging/STAGE41_HOSTED_ACCEPTANCE_31d1a2e.md. Test assets in /root/argov-test-assets.
+
+## 2026-12-17 — 9264c25 Stage 42 acceptance
+- 37 PASS, 1 minor FAIL (Editor empty-selection export creates approval), 1 observation (target agent resets on reload).
+- Tests: 80 passed.
+- Report: staging/STAGE42_ACCEPTANCE_9264c25.md. Files in /root/s42

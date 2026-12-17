@@ -1,0 +1,4 @@
+second user same workspace: 200 {'id': 'd3a7d194-448a-4bb7-bf72-209358af76af', 'duplicate': None, 'version': None, 'chooseVersion': None}
+second user sees [('d3a7d194', None), ('3fd6a907', None)]
+same user other workspace: 200 {'id': '188d789a-606a-4199-b68f-cc6306e05d59', 'duplicate': None, 'version': None}
+after reload, saved links: [('Helper', None), ('Stage 42 analyst', [{'id': '3fd6a907-69e6-4bfb-a014-4be1601ea43c', 'version': 1}])]

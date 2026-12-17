@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 from pymongo import ReturnDocument
 
-from core import assets
+from core import assets, actions
 from core.authz import eligible_approvers
 from core.db import db, new_id, now_iso
 
@@ -40,7 +40,7 @@ def _hash(obj) -> str:
 
 # ---------- Policy Decision Point ----------
 def _matches(cond: dict, ctx: dict) -> bool:
-    for key in ("risk_class", "autonomy_level", "kind", "tool", "lifecycle_status"):
+    for key in ("risk_class", "autonomy_level", "kind", "tool", "lifecycle_status", "capability", "role"):
         if key in cond:
             want = cond[key] if isinstance(cond[key], list) else [cond[key]]
             if ctx.get(key) not in want:
@@ -48,6 +48,16 @@ def _matches(cond: dict, ctx: dict) -> bool:
     if "min_estimated_cost_usd" in cond and ctx.get("estimated_cost_usd", 0) < cond["min_estimated_cost_usd"]:
         return False
     return True
+
+
+async def apply_policies(ctx, d):
+    pols = await db.governance_policies.find({"tenant_id": {"$in": [ctx["tenant_id"], "platform"]}, "enabled": True}, {"_id": 0}).sort("priority", 1).to_list(501)
+    if len(pols) > 500:
+        d.add("DENY", "Too many active policies. Contact an owner.")
+    matched = [p for p in pols if _matches(p["conditions"], ctx)]
+    for p in matched:
+        d.add(p["effect"], f"Policy: {p['name']}", p["policy_id"])
+    ctx["policy_fingerprint"] = _hash(sorted((p["policy_id"], p["version"]) for p in matched))
 
 
 async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | None]:
@@ -64,6 +74,8 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
         d.add("DENY", "Your role cannot run or publish agents. Ask an owner for Editor access.")
         return d, None
     agent = None
+    if ctx.get("capability"):
+        actions.apply(ctx, d)
     if ctx["kind"] == "Builder":
         if ctx.get("tools_offered") or ctx.get("tool"):
             d.add("DENY", "Drafting with AI cannot use tools.")
@@ -78,6 +90,10 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
             d.add("DENY", "This agent is not registered in this workspace. Save it, then retry.")
             return d, None
         ctx.update(risk_class=agent["risk_class"], autonomy_level=agent["autonomy_level"], lifecycle_status=agent["lifecycle_status"], asset_version=agent["version"])
+        if ctx.get("capability") == actions.EXPORT:
+            if ctx["resource"]["source_version"] != ctx.get("published_version", agent["version"]):
+                d.add("DENY", "Agent version changed. Calculate again.")
+                return d, agent
         if agent["operational_status"] == "suspended" or agent["lifecycle_status"] == "retired":
             d.add("DENY", "This agent is suspended or retired. An owner can resume it from Governance.")
             return d, agent
@@ -86,7 +102,7 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
             return d, agent
         if "route_review" in ctx:
             d.add("MONITOR", "Saved workflow runs on the server under workspace routing policy.")
-        elif ctx.get("mode", "draft") == "draft" and ctx["kind"] != "Publish":
+        elif not ctx.get("capability") and ctx.get("mode", "draft") == "draft" and ctx["kind"] != "Publish":
             d.add("MONITOR", "Draft test run (browser configuration) is monitored.")
         approved = agent.get("approved_model_ids", [])
         if route["id"] != "default" and (agent["asset_id"] not in route["agents"] or
@@ -115,11 +131,7 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
     if not model or model["status"] != "approved":
         d.add("DENY", f"Model {ctx['model']} is not approved on this platform.")
         return d, agent
-    pols = await db.governance_policies.find({"tenant_id": {"$in": [ctx["tenant_id"], "platform"]}, "enabled": True}, {"_id": 0}).sort("priority", 1).to_list(500)
-    matched = [p for p in pols if _matches(p["conditions"], ctx)]
-    for p in matched:
-        d.add(p["effect"], f"Policy: {p['name']}", p["policy_id"])
-    ctx["policy_fingerprint"] = _hash(sorted((p["policy_id"], p["version"]) for p in matched))
+    await apply_policies(ctx, d)
     if route.get("boundary"):
         ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], "boundary", route["boundary"]])
     if route["revision"]:
@@ -135,9 +147,9 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
 
 def binding(ctx, agent) -> dict:
     """Everything an approval is bound to; any change produces a different binding and invalidates the grant."""
-    return {"tenant_id": ctx["tenant_id"], "workspace_id": ctx["workspace_id"], "requested_by": ctx["user_id"], "agent_id": (agent or {}).get("asset_id", "builder"),
+    return {**actions.evidence(ctx), "tenant_id": ctx["tenant_id"], "workspace_id": ctx["workspace_id"], "requested_by": ctx["user_id"], "agent_id": (agent or {}).get("asset_id", "builder"),
             "agent_version": ctx.get("published_version") if ctx.get("mode") == "published" else (agent or {}).get("version", 0),
-            "mode": ctx.get("mode", "draft"), "published_hash": ctx.get("published_hash"), "action": ctx["kind"] if not ctx.get("tool") else "Tool", "tool": ctx.get("tool"),
+            "mode": ctx.get("mode", "draft"), "published_hash": ctx.get("published_hash"), "action": ctx.get("capability") or (ctx["kind"] if not ctx.get("tool") else "Tool"), "tool": ctx.get("tool"),
             "tool_args_hash": _hash(ctx.get("tool_args")) if ctx.get("tool") else None, "input_hash": ctx["input_hash"], "policy_fingerprint": ctx.get("policy_fingerprint")}
 
 
@@ -175,6 +187,15 @@ async def _approval_gate(d: Decision, ctx, agent, consume=True):
     else:
         grant = await db.approval_requests.find_one({"binding_hash": bh, "status": "approved", "expires_at": {"$gt": now}})
     if grant:
+        if ctx.get("capability"):
+            approver = grant.get("decided_by_id")
+            member = await db.memberships.find_one({"org_id": ctx["tenant_id"][4:], "user_id": approver,
+                                                    "role": "Owner", "suspended": {"$ne": True}}) if approver else None
+            if not member or approver == ctx["user_id"]:
+                d.add("DENY", "Independent owner access changed. Request a new review.")
+                await db.approval_requests.update_one({"approval_id": grant["approval_id"], "status":"approved"},
+                                                      {"$set":{"status":"invalidated"}})
+                return
         d.effect = "MONITOR"
         d.reasons.append("Approved by " + grant.get("decided_by", "approver"))
         d.approval_id = grant["approval_id"]
@@ -184,7 +205,7 @@ async def _approval_gate(d: Decision, ctx, agent, consume=True):
     if pending:
         d.approval_id = pending["approval_id"]
         return
-    who = await eligible_approvers(ctx["tenant_id"], ctx["user_id"])
+    who = await eligible_approvers(ctx["tenant_id"], ctx["user_id"], allow_fallback=not ctx.get("capability"))
     if not who:
         d.add("DENY", "Approval is required but no independent approver exists here. Invite a second owner to this organization "
                       "(personal workspaces cannot approve their own agents) and run it again.")
@@ -201,11 +222,13 @@ async def _approval_gate(d: Decision, ctx, agent, consume=True):
 async def audit(execution_id, ctx, agent, step, decision: Decision, outcome, usage=None):
     u = usage or {}
     await db.execution_audit.insert_one({
+        **actions.evidence(ctx),
+        **{key: ctx[key] for key in ("result_hash","artifact_hash") if key in ctx},
         "event_id": new_id(), "execution_id": execution_id, "tenant_id": ctx["tenant_id"], "user_id": ctx["user_id"], "step": step,
         "agent_id": (agent or {}).get("asset_id"),
         "agent_version": ctx.get("published_version") if ctx.get("mode") == "published" else (agent or {}).get("version"), "agent_name": (agent or {}).get("name"), "kind": ctx["kind"], "mode": ctx.get("mode", "draft"),
         "published_version": ctx.get("published_version"),
-        "model": ctx["model"], "tool_name": ctx.get("tool"), "decision": decision.as_dict(), "outcome": outcome, "input_hash": ctx["input_hash"],
+        "model": "local:dataset" if ctx.get("capability") else ctx["model"], "tool_name": ctx.get("capability") or ctx.get("tool"), "decision": decision.as_dict(), "outcome": outcome, "input_hash": ctx["input_hash"],
         "input_tokens": int(u.get("input", 0)), "output_tokens": int(u.get("output", 0)), "cached_tokens": int(u.get("cached", 0)), "cost_nanousd": int(u.get("cost", 0)),
         "timestamp": now_iso()})
 
@@ -243,3 +266,22 @@ async def backfill_inventory():
                 not intent and a and a.get("migrated_from") and a["lifecycle_status"] == "published" and not a.get("published_hash"))
             if a and h != a.get("published_hash") and authorized and not (h and a.get("republish_required")):
                 await assets.set_published(a["asset_id"], h, "system:reconcile")
+
+
+async def inspect_upload(tenant, ident, data):
+    """A workbook preview has no agent or model. Gate direct imports too."""
+    scope = tenant.tenant_id
+    ctx = dict(tenant_id=scope, workspace_id=scope, user_id=ident.user_id, role=tenant.role,
+               email=getattr(ident, "email", None), kind="Preview", mode="upload",
+               input_hash=_hash(data), **actions.describe(actions.PREVIEW))
+    execution = new_id()
+    d = Decision()
+    actions.apply(ctx, d)
+    await apply_policies(ctx, d)
+    if d.effect == "REQUIRE_APPROVAL":
+        await _approval_gate(d, ctx, {"asset_id":"dataset-import", "name":"Workbook upload", "version":1}, consume=False)
+    if d.grant_id and not await consume_grant(d.grant_id, actor=ctx):
+        d.add("DENY", "Approval expired or already used.")
+    allowed = d.effect in ("ALLOW", "MONITOR")
+    await audit(execution, ctx, None, "authorization", d, "authorized" if allowed else d.effect.lower())
+    return None if allowed else d.reasons[-1]

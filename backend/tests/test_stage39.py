@@ -26,9 +26,9 @@ def workbook():
 
 def test_dataset_flow(app35, monkeypatch):  # noqa: F811
     from mongomock_motor import AsyncMongoMockClient
-    from core import datasets, library, db
+    from core import datasets, library, db, safe
     store = AsyncMongoMockClient().pilot
-    for module in (db, library, datasets):
+    for module in (db, library, datasets, safe):
         monkeypatch.setattr(module, "db", store)
 
     async def inline(fn, *args):
@@ -87,9 +87,10 @@ def test_dataset_endpoint(app35, monkeypatch):  # noqa: F811
     import httpx
     from unittest.mock import AsyncMock
     from core import authz
-    from core import db
+    from core import db, governance
     from mongomock_motor import AsyncMongoMockClient
     monkeypatch.setattr(db, "db", AsyncMongoMockClient().pilot)
+    monkeypatch.setattr(governance, "db", db.db)
     from routes import studio
 
     tenant = SimpleNamespace(tenant_id="person-test", personal=True, role="Owner")

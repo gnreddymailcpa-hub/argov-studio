@@ -1,0 +1,150 @@
+{
+ "candidate": "9264c25",
+ "results": [
+  {
+   "check": "Editor calculation 6/10 vs 5/10, zero AI usage",
+   "result": "PASS",
+   "detail": "11 subjects have at least one ADAE record. All events included. 11 of 20 distinct keys matched (55.00%). 13 matching row"
+  },
+  {
+   "check": "Editor export pending (403 + approval id)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Editor cannot self-approve export",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Suspended Owner cannot approve export",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Independent Owner approves",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Changed selection cannot reuse approval",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Changed reference cannot reuse approval",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Changed format cannot reuse approval",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Different requesting user cannot reuse (other Owner gets own decision, not Editor's file)",
+   "result": "PASS",
+   "detail": "409"
+  },
+  {
+   "check": "Approved CSV: one data row, comparison, source v1, original run",
+   "result": "PASS",
+   "detail": "['Pilot', '60.0', '%', '6 of 10', 'Reference', '10.0', 'percentage points', 'ADSL.ARM grouped by subject, matched on USUBJID to ADAE. All events included. Descriptive only.', 'Source \u00b7 Argov-41-synthetic.xlsx v1', 'How many subjects had adverse events by arm?', 'draft', '612e0b59-d76b-4c9b-aeb9-9f38"
+  },
+  {
+   "check": "Approval is single use (next retry pending again)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Different dataset version cannot be used",
+   "result": "PASS",
+   "detail": "409"
+  },
+  {
+   "check": "HTML approved separately: script-free, provenance and calculation",
+   "result": "PASS",
+   "detail": "1436"
+  },
+  {
+   "check": "Empty selection refused",
+   "result": "FAIL",
+   "detail": ""
+  },
+  {
+   "check": "report.deliver disabled for Owner",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Owner export eligible without approval",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Export block: calculation still succeeds",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Export block: prior result download refused",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Unblock export restores Owner download",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Calculate block refuses calculation",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Preview block refuses Editor preview",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Policies restored (only test policies, all disabled)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Viewer calculate denied",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Viewer export denied",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Outsider (not in workspace) denied",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Agent suspension blocks calculation and export",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Agent resumed",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Distinct action labels recorded",
+   "result": "PASS",
+   "detail": "['dataset.calculate', 'dataset.preview', 'report.export']"
+  },
+  {
+   "check": "Export records carry artifact hash; no raw rows in audit",
+   "result": "PASS",
+   "detail": "39"
+  }
+ ]
+}
