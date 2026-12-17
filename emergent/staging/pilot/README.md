@@ -1,0 +1,45 @@
+# Stage 36 — Private staging pilot
+
+The application baseline is 5f5031111a6a0a632014bbdaae9dbd194f101dcc.
+This kit adds no runtime code. Keep live payments, external actions and customer
+access disabled. Record the actual imported commit separately from the baseline.
+
+## Verify the preview
+
+Import emergent/ into the existing Emergent project without replacing environment
+files, credentials, database or identity settings. Use a trusted copy of this kit.
+Run from /app after import.
+
+    python -B staging/pilot/test_check.py
+    python staging/pilot/check.py --root /app
+    python staging/pilot/check.py --root /app --origin "$AUTHORIZED_PREVIEW_ORIGIN"
+
+The second command intentionally exits 2 for incomplete hosted evidence. The last
+command uses anonymous HTTPS GETs only and follows no redirects. Exit 1 means a
+source mismatch or failed probe. Exit 0 covers the listed files and five probes
+only. Extra files, compiled output and the deployed commit require separate review.
+A host login page or proxy response can block these checks. Keep access controls on.
+
+Before inviting any customers require the Stage 34 recovery rehearsal, the Stage 35
+independent review and real MFA, full regression on disposable MongoDB, hosting
+approval and documented region, capacity and rollback evidence.
+
+## Internal pilot with fictional data
+
+Use a new isolated organisation with separate Owner, Editor and Viewer test accounts.
+Use one Returns agent, one reusable policy and one workflow. No real refunds.
+
+1. Owner invites Editor and Viewer. Check the Owner alone can read plan limits.
+2. Editor imports returns.csv and submits it. Owner approves version one.
+   A separate organisation must not read it.
+3. Link the approved document to Returns. Ask for the refund window and a citation
+   only if AI usage is already authorised. Expect 30 days. Record blocked if skipped.
+4. Add an Owner review followed by a text step saying “Ready for review”.
+   Editor requests a refund review. Verify self-approval is denied and the Owner
+   can approve once. Check the audit identifies both people and rejects replay.
+5. Verify Viewer cannot run, edit or approve. Reload Reviews on a phone and desktop.
+6. Check Operations export omits private input. Stop test schedules, revoke test
+   access and retain only redacted evidence. Repeat the read-only checks after redeploy.
+
+Record commit, time, environment, role, expected and observed outcome, evidence
+reference and blocker owner. A failed privacy or permission check stops the pilot.
