@@ -75,7 +75,7 @@ async function datasetPage(wrap,message=''){
  action(wrap,'Back to documents',()=>knowledgePage(wrap))
  el(wrap,'h2','Dataset Library')
  el(wrap,'p','Preview sends the file to your workspace for validation. Remove sensitive data first. Use XLSX or UTF-8 CSV up to 2 MB with unique headers and no formulas. Only visible sheets with data are included.')
- el(wrap,'p','Link a version to a draft for reuse. Chat cannot query dataset rows yet.')
+ el(wrap,'p','Link a version, then use Ask dataset below. Calculations run on the workspace server without sending rows to an AI provider.')
  try{
   const data=await api()
   upload(wrap)
@@ -99,7 +99,47 @@ async function datasetPage(wrap,message=''){
     status.textContent='Draft link updated. Check cloud save before publishing.'
     draw()
    }
+   function ask(ref,mode){
+    const version=data.items.find(x=>x.id===ref.id&&!x.deprecated)?.history.find(h=>h.number===ref.version)
+    if(!version)return
+    const panel=el(list,'details')
+    el(panel,'summary','Ask dataset · '+mode+' · '+version.name+' v'+ref.version)
+    const sheet=version.profile[0].sheet
+    const examples=['Summary','How many rows in '+sheet+'?','Count distinct '+version.profile[0].columns[0].name+' in '+sheet]
+    const names=version.profile.map(p=>p.sheet)
+    if(names.includes('ADSL')&&names.includes('ADAE'))examples.push('How many subjects had adverse events?','Match ADSL and ADAE on USUBJID')
+    if(names.includes('ADAE')&&version.profile.some(p=>p.sheet==='ADSL'&&p.columns.some(c=>c.name==='ARM')))examples.push('How many subjects had adverse events by arm?')
+    if(version.profile.some(p=>p.sheet==='ADSL'&&p.columns.some(c=>c.name==='AGE')))examples.push('Average AGE in ADSL')
+    el(panel,'p','Use exact column names. Try summary, missing, count by or median followed by a column and “in” plus the sheet name.')
+    const input=el(panel,'input')
+    input.style.width='100%'
+    input.style.boxSizing='border-box'
+    input.maxLength=300
+    input.setAttribute('aria-label','Dataset question')
+    input.value=examples[0]
+    const result=el(panel,'p')
+    result.style.whiteSpace='pre-wrap'
+    result.style.overflowWrap='anywhere'
+    result.setAttribute('role','status')
+    for(const example of examples)action(panel,example,()=>{input.value=example;result.textContent=''})
+    input.oninput=()=>{result.textContent=''}
+    run(panel,'Calculate',async()=>{
+     const question=input.value.trim()
+     result.textContent='Calculating…'
+     try{
+      if(!agent.agentId||!question)throw Error('Save the agent and enter a question.')
+      const response=await fetch(scopedPath('/api/run'),{method:'POST',headers:{'Content-Type':'application/json'},
+       body:JSON.stringify({agentId:agent.agentId,kind:'Chat',mode,dataset:ref,input:question})})
+      const payload=await response.json()
+      if(!response.ok)throw Error(payload.error||payload.detail||'Calculation unavailable.')
+      result.textContent=question+'\n'+payload.text
+     }catch(e){result.textContent=e.message}
+     status.textContent=''
+    },true)
+   }
+   for(const ref of agent?.published?.datasetRefs||[])ask(ref,'published')
    for(const ref of refs){
+    ask(ref,'draft')
     const v=data.items.find(x=>x.id===ref.id)?.history.find(h=>h.number===ref.version)
     run(list,'Unlink '+(v?.name||'unavailable dataset')+' v'+ref.version,()=>link(ref.id))
    }
