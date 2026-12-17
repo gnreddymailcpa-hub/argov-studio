@@ -14,7 +14,12 @@ def code_root(script):
     for root in (backend, *backend.parents):
         if root == root.parent:
             break
-        if (root / ".git").exists():
+        marker = root / ".git"
+        # Some sandbox ancestors expose an empty .git mount. Keep conservative
+        # boundaries for the supported source layouts, including stripped exports.
+        layout = root == backend or (backend.name == "backend" and
+                 (root == backend.parent or (backend.parent.name == "emergent" and root == backend.parent.parent)))
+        if marker.is_file() or (marker / "HEAD").is_file() or (layout and marker.is_dir()):
             return root
     if backend.name == "backend" and backend.parent != backend.parent.parent:
         return backend.parent

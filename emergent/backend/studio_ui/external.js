@@ -87,7 +87,7 @@ function approveExternal(c,args,ai){
  let b=modal('Review external request')
  el(b,'b',c.kind+' · '+(c.operation||c.label))
  el(b,'p',c.url)
- el(b,'p','Server-managed credentials. '+(ai?'The response will go to the configured AI provider. ':'')+'This request may change external data.')
+ el(b,'p',c.operation==='postgrest_read'&&c.url.startsWith('Private read · ')?'Read up to ten rows from the approved view. No arguments are sent to a model.':'Server-managed credentials. '+(ai?'The response will go to the configured AI provider. ':'')+'This request may change external data.')
  let pre=el(b,'pre',JSON.stringify(args,null,2));pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto'
  let yes=false
  $('modal').onclose=()=>{if($('modal').open)return;$('modal').onclose=null;resolve(yes)}
@@ -197,12 +197,27 @@ async function connectionLibrary(agent){
   const data=await request()
   if(!data){box.remove();return}
   el(box,'h2','Connection library')
+  if(data.privateOnly){
+   const notice=el(box,'div')
+   notice.style.cssText='border-left:3px solid #8270e8;background:#8270e810;border-radius:8px;padding:12px 14px;margin:12px 0;overflow-wrap:anywhere'
+   el(notice,'strong','Private connectors only')
+   el(notice,'p','Only approved PostgreSQL and PostgREST reads are available. A credential change requires a new agent grant.')
+   if(!data.connections.length)return el(box,'p','No private route is available. Ask your administrator to check the destination and credential settings.')
+  }
   if(!data.connections.length)return el(box,'p','No providers configured. Ask your administrator to add a connection.')
   el(box,'p','Grant access to the selected agent. For REST and MCP, add and enable the tool below. For preset reads, send {}.')
   for(const c of data.connections){
    const card=el(box,'section')
    el(card,'b',c.label+' · '+c.provider)
    el(card,'p',c.url+' · '+c.operation).style.overflowWrap='anywhere'
+   if(c.private?.blocked){
+    el(card,'p','Access blocked. Ask your administrator to provision a newer credential generation.')
+    continue
+   }
+   if(c.private){
+    el(card,'p','Declared region · '+c.private.region+'  /  Credential generation · '+c.private.generation)
+    if(c.provider==='postgrest')el(card,'p','Read-only preview · Up to 10 rows. After rotating credentials, remove the old tool and add the newly granted one.')
+   }
    el(card,'p',(c.connected?'Configured':'Credentials needed')+' · '+c.agents.length+' agents')
    if(c.provider==='postgres')el(card,'p','v'+c.version+' · cutoff '+c.cutoff+'. Grant access, then link this source in Knowledge Base → Dataset Library. Revoking access disables existing links.')
    if(c.check)el(card,'p',c.check.status+' · '+new Date(c.check.time).toLocaleString())
