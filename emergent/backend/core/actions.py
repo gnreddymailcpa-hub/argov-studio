@@ -39,6 +39,8 @@ def apply(ctx, decision):
         return
     description = spec.purpose
     target = ctx["resource"]
+    if target.get("shadow"):
+        description = "Read-only shadow review · " + target["metric"]
     if "version" in target:
         description += f' · dataset v{target["version"]}'
     if ctx["capability"] == EXPORT:

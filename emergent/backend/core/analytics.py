@@ -23,7 +23,7 @@ def number(value):
     return n
 
 
-def arm_report(rows, chart):
+def arm_report(rows, chart, facts=None):
     """Shared display and denominator contract for workbook and PostgreSQL."""
     require(0 < len(rows) <= 20 and all(total >= 5 for _, total, _, _ in rows),
             "Each arm must have at least five subjects.")
@@ -33,6 +33,10 @@ def arm_report(rows, chart):
     text = (f"{affected} of {total} subjects have at least one ADAE record ({100*affected/total:.2f}%). "
             f"{records} matching rows. {total-affected} subjects without events. "
             "Missing keys 0, duplicate ADSL keys 0, unmatched events 0.")
+    if facts is not None:
+        facts.update(arms=sorted(rows), total=total, affected=affected, records=records,
+                     rates=[f"{100*k/n:.2f}" for _, n, k, _ in sorted(rows)],
+                     overall=f"{100*affected/total:.2f}")
     points = []
     for arm, n, count, _ in sorted(rows):
         points.append(dict(label=arm, value=100*count/n, detail=f"{count} of {n}"))
@@ -48,7 +52,7 @@ def resource(pin):
                 source="postgres" if pin["id"].startswith("pg_") else "workbook")
 
 
-def calculate(content, question, chart=None):
+def calculate(content, question, chart=None, facts=None):
     def series(title, unit, points, note):
         if chart is not None:
             chart.update(title=title, unit=unit, points=points, note=note)
@@ -111,7 +115,7 @@ def calculate(content, question, chart=None):
                 groups.setdefault(arm, []).append((type(subject), subject))
             rows = [(arm, len(group), sum(k in common for k in group), sum(b[k] for k in group))
                     for arm, group in groups.items()]
-            return arm_report(rows, chart)
+            return arm_report(rows, chart, facts)
         return result + "\n" + " ↔ ".join(evidence[:2])
 
     if q in ("how many patients", "how many subjects", "how many subjects are there"):
@@ -155,24 +159,30 @@ def calculate(content, question, chart=None):
             stats = dict(min=min(nums), max=max(nums), mean=sum(nums)/len(nums), median=median(nums), sum=sum(nums))
             op = {"average":"mean", "maximum":"max", "minimum":"min"}.get(op, op)
             answer = " · ".join(f"{k} {v:.10g}" for k,v in stats.items() if k == op or op == "summary")
+            if facts is not None and op == "mean":
+                facts.update(mean=f"{stats['mean']:.10g}", total=len(valid))
             if op == "summary":
                 series("Numeric summary", "value", [dict(label=k, value=float(stats[k])) for k in ("min","median","mean","max")],
                        f"{evidence[0]} · {len(valid)} populated · {missing} missing · Sum excluded from chart")
     return f"{evidence[0]} · {op}\n{answer}\n{len(valid)} populated of {len(values)} rows · {missing} missing"
 
 
-async def answer(scope, aid, snapshot, pin, question, chart=None):
+async def linked(scope, aid, snapshot, pin):
     if snapshot is None:
         ws = await db.workspaces.find_one({"workspace_id":scope, "saved":True}, {"version":1})
         row = await db.agents.find_one({"workspace_id":scope, "version":(ws or {}).get("version"),
                                         "config.agentId":aid}, {"config.datasetRefs":1}) if ws else None
         snapshot = (row or {}).get("config", {})
     require(pin in snapshot.get("datasetRefs", []), "Save this dataset link on the selected agent version first.", 409)
+
+
+async def source(scope, aid, snapshot, pin, question):
+    await linked(scope, aid, snapshot, pin)
     if pin["id"].startswith("pg_"):
         require(" ".join(question.split()).casefold().rstrip("?.") == postgres.QUESTION[:-1].casefold(),
                 "This source supports one approved question. " + postgres.QUESTION)
         rows, label = await postgres.calculate(scope, aid, pin)
-        return arm_report(rows, chart) + "\nSource · " + label
+        return rows, label
     await datasets.check(scope, [pin], agent_id=aid)
     v = pin["version"]
     query = {"workspace_id":scope, "asset_type":"dataset", "asset_id":pin["id"],
@@ -182,4 +192,10 @@ async def answer(scope, aid, snapshot, pin, question, chart=None):
     row = await db.assets.find_one(query, {"revisions":{"$slice":[v-1,1]}})
     require(row and row["revisions"] and row["revisions"][0]["number"] == v, "Dataset unavailable.", 409)
     content = row["revisions"][0]["content"]
-    return calculate(content, question, chart) + f'\nSource · {content["name"]} v{v}'
+    return content, f'{content["name"]} v{v}'
+
+
+async def answer(scope, aid, snapshot, pin, question, chart=None):
+    data, label = await source(scope, aid, snapshot, pin, question)
+    result = arm_report(data, chart) if pin["id"].startswith("pg_") else calculate(data, question, chart)
+    return result + "\nSource · " + label

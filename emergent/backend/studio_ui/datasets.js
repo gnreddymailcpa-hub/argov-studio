@@ -11,6 +11,83 @@ async function calculateDataset(agentId,mode,dataset,input){
  return result
 }
 
+// A separate read-only comparison. Never append a draft to chat or report history.
+function shadowPanel(box,published){
+ const panel=el(box,'details')
+ panel.style.cssText='margin:12px 0;padding:12px 16px;border:1px solid #8384b755;border-radius:12px;min-width:0;overflow-wrap:anywhere'
+ const title=el(panel,'summary','Shadow review')
+ title.style.cssText='font-weight:650;cursor:pointer'
+ el(panel,'p','Compare the fixed calculation with a rule-based check. No AI charges, exports or changes to your agent.')
+ const goal=el(panel,'select')
+ goal.setAttribute('aria-label','Review question')
+ goal.style.cssText='width:100%;min-width:0;margin-bottom:10px'
+ const button=el(panel,'button','Compare in shadow','primary')
+ button.type='button'
+ const output=el(panel,'div')
+ output.setAttribute('role','status')
+ output.setAttribute('aria-live','polite')
+ let pin,active
+ function clear(){
+  active?.abort()
+  active=null
+  output.replaceChildren()
+  button.disabled=false
+ }
+ goal.onchange=clear
+ panel.ontoggle=()=>{if(!panel.open)clear()}
+ button.onclick=async()=>{
+  clear()
+  const controller=active=new AbortController()
+  const agentId=agents[idx].agentId, rev=revision, endpoint=scopedPath('/api/run')
+  const mode=published?'published':'draft'
+  const body={agentId,kind:'Chat',mode,dataset:pin,input:goal.value,shadow:true}
+  const current=()=>active===controller&&panel.isConnected&&panel.open&&rev===revision&&
+   agents[idx]?.agentId===agentId&&endpoint===scopedPath('/api/run')&&goal.value===body.input
+  button.disabled=true
+  output.textContent='Checking the linked version…'
+  const timer=setTimeout(()=>controller.abort(),20000)
+  try{
+   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+    signal:controller.signal,body:JSON.stringify(body)})
+   const data=await response.json()
+   if(!current())return
+   if(!response.ok||data.shadow?.status!=='matched')throw Error(data.error||data.detail||'Review unavailable.')
+   const review=data.shadow
+   output.replaceChildren()
+   el(output,'h4','Results match · Draft for human review')
+   el(output,'small',review.source+' · '+mode+' agent v'+review.agentVersion)
+   const draft=el(output,'p',review.draft)
+   draft.style.whiteSpace='pre-wrap'
+   el(output,'small','Descriptive results only. Review the source and denominators before interpretation.')
+   const evidence=el(output,'details')
+   evidence.style.margin='12px 0'
+   el(evidence,'summary','Fixed result and checks ('+review.checks.length+' of '+review.maxChecks+')')
+   el(evidence,'p',review.baseline).style.whiteSpace='pre-wrap'
+   const list=el(evidence,'ol')
+   for(const check of review.checks)el(list,'li',check)
+   el(evidence,'small','Policy v'+review.plannerVersion+' · Run '+data.executionId)
+  }catch(error){
+   if(current())output.textContent='Review stopped. '+(controller.signal.aborted?'Time limit reached.':error.message)
+  }finally{
+   clearTimeout(timer)
+   if(active===controller){
+    if(!current())output.replaceChildren()
+    button.disabled=false
+    active=null
+   }
+  }
+ }
+ return ref=>{
+  clear()
+  pin=ref
+  panel.hidden=!pin
+  goal.replaceChildren()
+  if(!pin)return
+  goal.add(new Option('Adverse events by arm',incidenceQuestion))
+  if(!pin.id.startsWith('pg_'))goal.add(new Option('Mean age','Average AGE in ADSL'))
+ }
+}
+
 function datasetChatSource(box){
  const published=agents[idx]?.published===a
  const refs=a.datasetRefs||[]
@@ -30,7 +107,9 @@ function datasetChatSource(box){
   return option
  })
  select.add(new Option('AI chat · no dataset access','ai'))
+ const review=shadowPanel(box,published)
  function explain(){
+  review(refs[select.value])
   const ai=select.value==='ai'
   info.textContent=ai?'Messages go to the workspace model. AI charges may apply.':
    !refs.length?missing:select.value===''?'Choose one dataset before sending.':
