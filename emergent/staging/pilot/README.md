@@ -1,6 +1,6 @@
 # Stage 36 — Private staging pilot
 
-The application baseline is fd7a463db681472c67624aad78a5ee5217b1dfbd.
+The application baseline is 1b470a1b95a6b83c142f9a841fc775d3ddb7e5ed.
 This kit adds no runtime code. Keep live payments, external actions and customer
 access disabled. Record the actual imported commit separately from the baseline.
 
@@ -43,3 +43,7 @@ Use one Returns agent, one reusable policy and one workflow. No real refunds.
 
 Record commit, time, environment, role, expected and observed outcome, evidence
 reference and blocker owner. A failed privacy or permission check stops the pilot.
+
+## Stage 43 · Read-only PostgreSQL
+
+See [the Stage 43 handoff](../STAGE43_ACCEPTANCE.md) for the server profile, role and view contract, synthetic tests and hosted checks. The local regression run passed all 84 backend tests, the six concurrent import check, both Chromium exercises and the PostgreSQL parity drill. Hosted TLS and deployment remain unverified.
