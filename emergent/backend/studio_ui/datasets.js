@@ -1,5 +1,6 @@
 // Both entry points use the governed calculation route. Never include chat
 // history, prompt configuration, model keys or tools in a dataset request.
+const incidenceQuestion='How many subjects had adverse events by arm?'
 async function calculateDataset(agentId,mode,dataset,input){
  if(!agentId||!input)throw Error('Save the agent and enter a question.')
  if(input.length>300)throw Error('Use a dataset question of 300 characters or fewer.')
@@ -28,12 +29,12 @@ function datasetChatSource(box){
   select.add(option)
   return option
  })
- select.add(new Option('AI chat · no spreadsheet access','ai'))
+ select.add(new Option('AI chat · no dataset access','ai'))
  function explain(){
   const ai=select.value==='ai'
   info.textContent=ai?'Messages go to the workspace model. AI charges may apply.':
    !refs.length?missing:select.value===''?'Choose one dataset before sending.':
-   (published?'Published':'Draft')+' · No AI charge. Dataset answers stay out of saved chat and AI prompts. Try “Summary”.'
+   (published?'Published':'Draft')+' · No AI charge. Dataset answers stay out of saved chat and AI prompts. Try “'+(refs[select.value].id.startsWith('pg_')?incidenceQuestion:'Summary')+'”.'
   $('message').placeholder=ai?'Send a message to your agent…':'Ask about the linked dataset…'
  }
  select.onchange=()=>{
@@ -191,7 +192,8 @@ async function datasetPage(wrap,message='',selectedAgent=idx,match=null){
   const data=await api()
   const target=document.createElement('select')
   upload(wrap,target)
-  if(!data.personal)el(wrap,'p','Submit a version for review. Another Owner must approve it before linking.')
+  if(data.items.some(x=>x.kind==='postgres'))el(wrap,'p','Select an agent to see its approved PostgreSQL sources.')
+  if(!data.personal)el(wrap,'p','Submit a workbook version for review. Another Owner must approve it before linking.')
   wrap.append(target)
   target.setAttribute('aria-label','Target agent')
   target.style.maxWidth='100%'
@@ -225,15 +227,16 @@ async function datasetPage(wrap,message='',selectedAgent=idx,match=null){
     const panel=el(list,'details')
     if(mode==='draft')panels.set(ref.id,panel)
     el(panel,'summary','Ask dataset · '+mode+' · '+version.name+' v'+ref.version+' · '+tag(ref.id))
-    const sheet=version.profile[0].sheet
-    const examples=['Summary','Missing values in '+sheet,'How many rows in '+sheet+'?','Count distinct '+version.profile[0].columns[0].name+' in '+sheet]
+    const pg=ref.id.startsWith('pg_')
+    const sheet=version.profile[0]?.sheet
+    const examples=pg?[incidenceQuestion]:['Summary','Missing values in '+sheet,'How many rows in '+sheet+'?','Count distinct '+version.profile[0].columns[0].name+' in '+sheet]
     const names=version.profile.map(p=>p.sheet)
     if(names.includes('ADSL')&&names.includes('ADAE'))examples.push('How many subjects had adverse events?','Match ADSL and ADAE on USUBJID')
     if(names.includes('ADAE')&&version.profile.some(p=>p.sheet==='ADSL'&&p.columns.some(c=>c.name==='ARM')))examples.push('How many subjects had adverse events by arm?')
     if(version.profile.some(p=>p.sheet==='ADSL'&&p.columns.some(c=>c.name==='AGE')))examples.push('Average AGE in ADSL','Summary AGE in ADSL')
     const group=version.profile.flatMap(p=>p.columns.filter(c=>c.distinct>1&&c.distinct<=20&&p.rows>=5*c.distinct).map(c=>'Count by '+c.name+' in '+p.sheet))
     examples.push(...group.slice(0,2))
-    el(panel,'p','Use exact column names. Try summary, missing, count by or median followed by a column and “in” plus the sheet name.')
+    el(panel,'p',pg?'PostgreSQL · one approved calculation · cutoff '+version.cutoff:'Use exact column names. Try summary, missing, count by or median followed by a column and “in” plus the sheet name.')
     const input=el(panel,'input')
     input.style.width='100%'
     input.style.boxSizing='border-box'
@@ -264,6 +267,7 @@ async function datasetPage(wrap,message='',selectedAgent=idx,match=null){
    }
    if(!data.items.length)el(list,'p','No datasets yet.')
    for(const item of data.items){
+    if(item.agentId&&item.agentId!==agent?.agentId)continue
     const box=el(list,'section','','card')
     box.style.overflowWrap='anywhere'
     const change=(label,action,version)=>run(box,label,async()=>{
@@ -287,6 +291,7 @@ async function datasetPage(wrap,message='',selectedAgent=idx,match=null){
       match=null
       reveal(notice)
      }
+     if(h.cutoff)el(details,'p','Read-only · '+incidenceQuestion+' · cutoff '+h.cutoff)
      if(h.uploadedAt)el(details,'p','Uploaded '+date(h.uploadedAt))
      if(linked){
       el(details,'p','Already linked to '+(agent.nameInput||'Untitled agent')+' · draft')

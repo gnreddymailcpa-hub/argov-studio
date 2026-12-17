@@ -3,7 +3,8 @@ import asyncio
 import time
 from pymongo.errors import DuplicateKeyError, AutoReconnect
 
-from core import governance as gov, workflow
+from fastapi import HTTPException
+from core import governance as gov, workflow, actions, analytics, postgres
 from core.db import Audit, Settings, db, new_id, now_iso
 
 
@@ -66,7 +67,19 @@ async def dispatch(ctx, flow, request_id, scheduled):
 
     if settings["mode"]=="paused" or (scheduled and settings["mode"]!="scheduled"):
         return await finish("blocked",{"error":"Workspace policy blocks this routing mode."},403)
-    if not workflow.schedulable(flow, allow_review=not scheduled):
+    # The final calculation has no user-supplied query or downstream consumers.
+    # The original flow (including the pin) remains in the approval hash.
+    nodes = flow.get("nodes")
+    pin = None
+    if isinstance(nodes, list) and nodes and isinstance(nodes[-1], dict) and nodes[-1].get("type") == "incidence":
+        pin = nodes[-1].get("dataset")
+        if (scheduled or not isinstance(pin, dict) or set(pin) != {"id", "version"}
+                or not isinstance(pin["id"], str) or not 0 < len(pin["id"]) <= 100
+                or type(pin["version"]) is not int or pin["version"] < 1 or len(nodes) > 100):
+            return await finish("invalid", {"error":"Choose a linked dataset for a manual run."}, 400)
+        nodes = nodes[:-1]
+        ctx.update(actions.describe(actions.CALCULATE, {**analytics.resource(pin), "metric":"adverse_events_by_arm"}))
+    if not (pin and not nodes) and not workflow.schedulable({"nodes":nodes}, allow_review=not scheduled):
         return await finish("invalid",{"error":"Use only routing steps for server execution."},400)
     ctx["input_hash"] = gov._hash([ctx["input_hash"],settings["revision"],scheduled])
     for attempt in range(settings["retries"]+1):
@@ -76,7 +89,7 @@ async def dispatch(ctx, flow, request_id, scheduled):
             if await policy(scope)!=settings or not await db.workspaces.find_one(
                     {"workspace_id":scope,"version":ctx["workspace_version"]},{"_id":1}):
                 return await finish("blocked",{"error":"Settings or workflow changed. Reload."},409)
-            result = workflow.run(flow["nodes"],flow.get("input",""))
+            result = workflow.run(nodes,flow.get("input",""))
             break
         except ValueError as exc:
             return await finish("invalid",{"error":str(exc)},400,attempts=attempt+1)
@@ -91,6 +104,16 @@ async def dispatch(ctx, flow, request_id, scheduled):
         await gov.audit(eid,ctx,agent,"workflow",decision,state)
         return await finish(state,{"error":decision.reasons[-1],"decision":decision.as_dict()},403,
                             attempts=attempt+1,approval=decision.approval_id)
+    if pin:
+        try:
+            result["output"] = await analytics.answer(scope, ctx["asset_id"], None, pin, postgres.QUESTION)
+            result["trace"].append("Adverse events by arm")
+            ctx["result_hash"] = gov._hash(result["output"])
+        except HTTPException as exc:
+            await gov.audit(eid, ctx, agent, "workflow", decision, "refused")
+            return await finish("refused", {"error":exc.detail}, exc.status_code)
+        if not await db.workspaces.find_one({"workspace_id":scope, "version":ctx["workspace_version"]}, {"_id":1}):
+            return await finish("blocked", {"error":"Workflow changed. Reload."}, 409)
     if settings!=await policy(scope):
         return await finish("blocked",{"error":"Workspace policy changed. Reload."},409)
     if decision.grant_id and not await gov.consume_grant(decision.grant_id, actor=ctx):

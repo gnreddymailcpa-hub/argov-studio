@@ -198,12 +198,13 @@ async function connectionLibrary(agent){
   if(!data){box.remove();return}
   el(box,'h2','Connection library')
   if(!data.connections.length)return el(box,'p','No providers configured. Ask your administrator to add a connection.')
-  el(box,'p','Grant access here, then add and enable the tool below. For preset reads, send {}.')
+  el(box,'p','Grant access to the selected agent. For REST and MCP, add and enable the tool below. For preset reads, send {}.')
   for(const c of data.connections){
    const card=el(box,'section')
    el(card,'b',c.label+' · '+c.provider)
    el(card,'p',c.url+' · '+c.operation).style.overflowWrap='anywhere'
    el(card,'p',(c.connected?'Configured':'Credentials needed')+' · '+c.agents.length+' agents')
+   if(c.provider==='postgres')el(card,'p','v'+c.version+' · cutoff '+c.cutoff+'. Grant access, then link this source in Knowledge Base → Dataset Library. Revoking access disables existing links.')
    if(c.check)el(card,'p',c.check.status+' · '+new Date(c.check.time).toLocaleString())
    const bar=el(card,'div','','row')
    function button(label,op){
