@@ -64,6 +64,7 @@ COLLECTIONS: dict[str, tuple[dict, list[IndexModel]]] = {
                       [IndexModel([("scope", ASCENDING)], unique=True, name="scope")]),
     "usage_events": (_schema(["event_id", "scope", "time", "state", "cost"], {"event_id": S, "scope": S, "state": S, "cost": I, "input": I, "output": I, "cached": I}),
                      [IndexModel([("event_id", ASCENDING)], unique=True, name="event_id"), IndexModel([("scope", ASCENDING), ("time", DESCENDING)], name="scope_time"),
+                      IndexModel([("month", ASCENDING), ("scope", ASCENDING)], name="month_scope"),
                       IndexModel([("state", ASCENDING)], name="state"), IndexModel([("budget_applied", ASCENDING)], name="budget_applied")]),
     "conversations": (_schema(["workspace_id", "agent_id", "user_id"], {"workspace_id": S, "agent_id": S, "user_id": S, "fields": O}),
                       [IndexModel([("workspace_id", ASCENDING), ("agent_id", ASCENDING), ("user_id", ASCENDING)], unique=True, name="owner_key"),
