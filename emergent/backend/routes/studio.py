@@ -943,34 +943,52 @@ async def shadow_review(request, ident, ctx, agent, decision, execution_id, snap
     trace = []
     binding = gov.binding(ctx, agent)
 
+    attempts = 0
+    path = "stopped"
+
+    async def recheck():
+        info, err = await run_scope(request, ident)
+        require(not err and info[2] == scope and info[1]["role"] == ctx["role"],
+                "Workspace access changed.", 403)
+        if snapshot is not None:
+            current, why = await instr.published_config(scope, aid)
+            require(not why and current["hash"] == ctx["published_hash"] and
+                    current["version"] == ctx["published_version"], "Published version changed.", 409)
+        await analytics.linked(scope, aid, snapshot, pin)
+        await datasets.check(scope, [pin], agent_id=aid)
+        current_ctx = ctx.copy()
+        check, current_agent = await gov.evaluate(current_ctx, consume=False)
+        require(check.effect in ("ALLOW", "MONITOR") and decision.grant_id == check.grant_id and
+                gov.binding(current_ctx, current_agent) == binding, "Review permissions changed.", 403)
+        require(not await request.is_disconnected() and time.monotonic() < start+shadow.SECONDS,
+                "Shadow review stopped.", 409)
+
     async def record(outcome):
         # Extend only the audit copy. Keep the approved binding immutable.
-        evidence = dict(ctx["resource"], checks=trace, elapsed_ms=int((time.monotonic()-start)*1000))
+        evidence = dict(ctx["resource"], checks=trace, attempts=attempts, path=path,
+                        elapsed_ms=int((time.monotonic()-start)*1000))
         await gov.audit(execution_id, dict(ctx, resource=evidence), agent, "shadow", decision, outcome)
 
     try:
         async with asyncio.timeout(shadow.SECONDS):
-            data, label = await analytics.source(scope, aid, snapshot, pin, question)
+            pg = pin["id"].startswith("pg_")
+            attempts = 1
+            try:
+                data, label = await analytics.source(scope, aid, snapshot, pin, question)
+            except HTTPException as exc:
+                # Only a timed-out read is retryable. No change of pin, metric or time budget.
+                if not pg or exc.status_code != 504:
+                    raise
+                await recheck()
+                attempts = 2
+                data, label = await analytics.source(scope, aid, snapshot, pin, question)
             profile = None
-            if pin["id"].startswith("pg_"):
+            if pg:
                 _, profile, _ = await postgres.resolve(scope, aid, pin)
             review = shadow.compare(data, question, profile, trace, start+shadow.SECONDS)
-            # Even a matched draft is withheld if access or scope changed during the read.
-            info, err = await run_scope(request, ident)
-            require(not err and info[2] == scope and info[1]["role"] == ctx["role"],
-                    "Workspace access changed.", 403)
-            if snapshot is not None:
-                current, why = await instr.published_config(scope, aid)
-                require(not why and current["hash"] == ctx["published_hash"] and
-                        current["version"] == ctx["published_version"], "Published version changed.", 409)
-            await analytics.linked(scope, aid, snapshot, pin)
-            await datasets.check(scope, [pin], agent_id=aid)
-            current_ctx = ctx.copy()
-            check, current_agent = await gov.evaluate(current_ctx, consume=False)
-            require(check.effect in ("ALLOW", "MONITOR") and decision.grant_id == check.grant_id and
-                    gov.binding(current_ctx, current_agent) == binding, "Review permissions changed.", 403)
-            require(not await request.is_disconnected() and time.monotonic() < start+shadow.SECONDS,
-                    "Shadow review stopped.", 409)
+            path = shadow.verify(review, question, pg, trace, attempts)
+            review.update(path=path, attempts=attempts)
+            await recheck()
             if decision.grant_id:
                 require(await gov.consume_grant(decision.grant_id, actor=ctx), "Approval already used.", 409)
     except (TimeoutError, HTTPException) as exc:

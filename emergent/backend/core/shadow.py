@@ -7,7 +7,7 @@ from decimal import Decimal, localcontext
 from core import analytics, postgres
 from core.content_validation import require
 
-VERSION = 1
+VERSION = 2
 AGE = "Average AGE in ADSL"
 ARMS = postgres.QUESTION
 MAX_CHECKS = 5
@@ -28,7 +28,7 @@ def contract(question, pg):
     require(question == ARMS or (not pg and question == AGE),
             "Select one supported shadow question for this source.")
     return dict(shadow=True, planner_version=VERSION, metric="age" if question == AGE else "incidence",
-                max_checks=MAX_CHECKS, seconds=SECONDS)
+                max_checks=MAX_CHECKS, seconds=SECONDS, max_replans=1)
 
 
 def columns(data, name, *fields):
@@ -88,14 +88,17 @@ def plan(data, question, profile, step):
     step("events")
     events = columns(workbook, "ADAE", "USUBJID")
     require(events, "No event evidence.")
-    matches = defaultdict(int)
-    for (value,) in events:
-        key = subject_id(value)
-        require(key in subjects, "Unmatched event. Check the subject IDs.")
-        matches[key] += 1
-    if len(matches) < len(events):
+    ids = [subject_id(value) for (value,) in events]
+    unique = set(ids)
+    require(unique <= subjects.keys(), "Unmatched event. Check the subject IDs.")
+    if len(unique) == len(ids):
+        matches = dict.fromkeys(ids, 1)
+    else:
+        # A one-to-one join would inflate the denominator. Replan once by subject.
         step("repeats")
-        unique = {subject_id(v) for (v,) in events}
+        matches = defaultdict(int)
+        for key in ids:
+            matches[key] += 1
         require(sum(matches.values()) == len(events) and matches.keys() == unique,
                 "Repeated events could not be reconciled.", 409)
     step("arms")
@@ -135,3 +138,20 @@ def compare(data, question, profile, trace, deadline):
             draft += "\nRates checked against the same approved SQL aggregates. No independent row recount."
     return dict(baseline=baseline, draft=draft, checks=[CHECKS[c] for c in trace],
                 status="matched", maxChecks=MAX_CHECKS, plannerVersion=VERSION)
+
+
+def verify(review, question, pg, trace, attempts):
+    """Enforce the end state before a grant is spent or a draft can leave the server."""
+    expected = (["snapshot", "cells"] if pg else ["subjects", "ages"] if question == AGE
+                else ["subjects", "events"] + (["repeats"] if "repeats" in trace else []) + ["arms"])
+    require(trace == expected + ["compare"] and len(trace) <= MAX_CHECKS and
+            attempts in ((1, 2) if pg else (1,)) and review.get("status") == "matched" and
+            review.get("plannerVersion") == VERSION and
+            review.get("checks") == [CHECKS[c] for c in trace] and
+            all(isinstance(review.get(k), str) and review[k].strip() for k in ("draft", "baseline")),
+            "Incomplete review. Ask a reviewer.", 409)
+    if attempts == 2:
+        return "timeout_retry"
+    if "repeats" in trace:
+        return "group_repeated_events"
+    return "direct"

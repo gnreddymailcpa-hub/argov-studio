@@ -63,6 +63,8 @@ function shadowPanel(box,published){
    evidence.style.margin='12px 0'
    el(evidence,'summary','Fixed result and checks ('+review.checks.length+' of '+review.maxChecks+')')
    el(evidence,'p',review.baseline).style.whiteSpace='pre-wrap'
+   if(review.path==='timeout_retry')el(evidence,'p','The first database read timed out. Access was rechecked before one retry on the same source.')
+   if(review.path==='group_repeated_events')el(evidence,'p','The check switched to grouping repeated events by subject to avoid double counting.')
    const list=el(evidence,'ol')
    for(const check of review.checks)el(list,'li',check)
    el(evidence,'small','Policy v'+review.plannerVersion+' · Run '+data.executionId)

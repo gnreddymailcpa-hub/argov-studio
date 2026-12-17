@@ -136,6 +136,22 @@ def test_postgres_agent_and_routes(app35, monkeypatch):
             await store.agents.insert_one(dict(workspace_id=scope, version=1, config=cfg))
             await store.assets.update_one({}, {"$set":dict(published_hash=assets.fingerprint(snap), published_version=1)})
             run = dict(agentId=agent, dataset=pin, input=postgres.QUESTION, mode="published")
+            # Stage 46. Only a timed-out read permits one fresh attempt.
+            async def delayed(*_):
+                raise asyncio.TimeoutError
+            before = fetch.await_count
+            fetch.side_effect = [asyncio.TimeoutError(), ROWS]
+            result = await post("Editor", dict(run, shadow=True))
+            assert result["shadow"]["path"] == "timeout_retry" and result["shadow"]["attempts"] == 2
+            assert fetch.await_count == before + 2
+            fetch.side_effect = delayed
+            await post("Editor", dict(run, shadow=True), 504)
+            assert fetch.await_count == before + 4
+            fetch.side_effect = ValueError("unavailable")
+            await post("Editor", dict(run, shadow=True), 503)
+            assert fetch.await_count == before + 5
+            fetch.side_effect = None
+
             await post("Viewer", run, 403)
             await post("Owner", dict(run, dataset=dict(pin, version=2)), 409)
             await post("Owner", dict(run, input="List subject IDs"), 400)
