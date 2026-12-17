@@ -2192,3 +2192,65 @@ def test_stage34_recovery_drill(client, tmp_path, monkeypatch):
         failed = drill(plain)
         assert not failed["ok"] and failed["step"] == "restore"
         assert failed["database"] not in mongo.list_database_names()
+
+
+def test_published_dataset_chat(client):
+    """The published pin survives reload, draft changes and a second approved version."""
+    import base64
+    from io import BytesIO
+    from openpyxl import Workbook
+
+    db = DB()
+    db.rate_limits.delete_many({})
+    call = call_as(client)
+    _, q = _setup_org(call, "Dataset chat", editor="B")
+    _join(call, q, "V", "Viewer")
+
+    def dataset(actor, action, **kwargs):
+        status, result = call("POST", "/api/datasets"+q, actor, dict(action=action, **kwargs))
+        assert status == 200, result
+        return result
+
+    def book(age):
+        stream = BytesIO()
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "ADSL"
+        ws.append(["AGE"])
+        ws.append([age])
+        ws.append([30])
+        wb.save(stream)
+        return dict(name="ages.xlsx", sheets=["ADSL"], file=base64.b64encode(stream.getvalue()).decode())
+
+    aid = dataset("B", "create", **book(20))["id"]
+    pin = dict(id=aid, version=1)
+    dataset("B", "submit", **pin, revision=1)
+    dataset("A", "approve", **pin, revision=2)
+    agent = dict(nameInput="Analyst", goal="Calculate averages", steps=["Calculate"],
+                 notes="Synthetic data", memory="Review totals", datasetRefs=[pin])
+    status, draft = _save(call, q, [agent])
+    assert status == 200
+    agent["agentId"] = draft["ids"][0]
+    agent["published"] = dict(agent)
+    status, saved = _save(call, q, [agent])
+    assert status == 200 and not saved["notices"]
+    next_pin = dict(id=aid, version=2)
+    dataset("B", "edit", id=aid, revision=3, **book(60))
+    dataset("B", "submit", **next_pin, revision=4)
+    dataset("A", "approve", **next_pin, revision=5)
+    agent["datasetRefs"] = [next_pin]
+    assert _save(call, q, [agent])[0] == 200
+    _, ws = call("GET", "/api/workspace"+q, "B", None)
+    assert ws["data"]["agents"][0]["published"]["datasetRefs"] == [pin]
+
+    chat = dict(agentId=agent["agentId"], kind="Chat", mode="published", input="Average AGE in ADSL", dataset=pin)
+    status, answer = call("POST", "/api/run"+q, "B", chat)
+    assert status == 200 and "mean 25" in answer["text"] and "ages.xlsx v1" in answer["text"]
+    audit = db.execution_audit.find_one({"execution_id": answer["executionId"]})
+    assert audit["capability"] == "dataset.calculate" and audit["mode"] == "published" and audit["cost_nanousd"] == 0
+    assert call("POST", "/api/run"+q, "V", chat)[0] == 403
+    assert call("POST", "/api/run"+q, "B", dict(chat, dataset=next_pin))[0] == 409
+    status, answer = call("POST", "/api/run"+q, "B", dict(chat, dataset=next_pin, mode="draft"))
+    assert status == 200 and "mean 45" in answer["text"]
+    dataset("B", "deprecate", id=aid, revision=6)
+    assert call("POST", "/api/run"+q, "B", chat)[0] == 409

@@ -60,14 +60,21 @@ def test_agent_calculation(app35, monkeypatch):
         assert result.status_code == 200 and "sample.xlsx v1" in json.loads(result.body)["text"]
         assert (await db.execution_audit.find_one({}))["cost_nanousd"] == 0
         assert (await s.execute_agent(None, actor, dict(payload,dataset=dict(id="one",version=2)))).status_code == 409
-        pub = dict(snapshot={"datasetRefs":[]}, instructions="", reference="", tool_permissions={}, hash="test",version=1)
+        pub = dict(snapshot={"datasetRefs":[]}, instructions="", reference="<reference>notes</reference>",
+                   tool_permissions={}, hash="test", version=1)
         monkeypatch.setattr(s.instr, "published_config", AsyncMock(return_value=(pub,None)))
         assert (await s.execute_agent(None, actor, dict(payload,mode="published"))).status_code == 409
         pub["snapshot"]["datasetRefs"] = [pin]
-        assert (await s.execute_agent(None, actor, dict(payload,mode="published"))).status_code == 200
+        live = dict(payload,mode="published")
+        response = await s.execute_agent(None, actor, live)
+        assert response.status_code == 200 and "mean 21" in json.loads(response.body)["text"]
+        assert (await s.execute_agent(None, actor, dict(live,dataset=dict(id="one",version=2)))).status_code == 409
+        assert (await s.execute_agent(None, actor, dict(live,input="List records"))).status_code == 400
         await db.assets.update_one({}, {"$set":{"lifecycle_status":"deprecated"}})
+        assert (await s.execute_agent(None, actor, live)).status_code == 409
         assert (await s.execute_agent(None, actor, payload)).status_code == 409
         decision.add("DENY", "Suspended")
+        assert (await s.execute_agent(None, actor, live)).status_code == 403
         assert (await s.execute_agent(None, actor, payload)).status_code == 403
         reserve.assert_not_awaited()
     asyncio.run(run())
@@ -80,3 +87,6 @@ def test_by_arm(app35):
     data["tables"] = json.dumps([[[i, 30, "A" if i < 5 else "B"] for i in range(10)], [[0],[0],[1],[6]]])
     text = calculate(data, "How many subjects had adverse events by arm?")
     assert "3 of 10" in text and "A · 2 of 5" in text and "B · 1 of 5" in text
+    assert calculate(data, "How many subjects had at least one adverse event by treatment arm?") == text
+    with pytest.raises(HTTPException):
+        calculate(data, "How many subjects had serious adverse events by arm?")

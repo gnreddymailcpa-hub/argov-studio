@@ -106,6 +106,83 @@ async function main(){
     assert.equal(await page.getByText(/Already linked to Synthetic analyst/).count(),1)
     assert.equal(await page.locator('summary').filter({hasText:/Ask dataset · draft/}).count(),1)
     console.log('Separate dataset and original link PASS')
+    await testChat(browser,input,call)
   }finally{child.stdin.end();await browser.close()}
 }
 main().catch(error=>{console.error(error);process.exitCode=1})
+
+// Use the actual Studio screen, with a synthetic workspace and no external requests.
+async function testChat(browser,input,call){
+  const page=await browser.newPage({viewport:{width:390,height:844}})
+  page.setDefaultTimeout(6000)
+  page.on('pageerror',err=>console.error(err.message))
+  const config=input.config
+  const pin=config.published.datasetRefs[0]
+  config.datasetRefs=[{...pin,version:2}]
+  const runs=[]
+  await page.route('**/*',async route=>{
+    const req=route.request()
+    const path=new URL(req.url()).pathname
+    if(path==='/studio')return route.fulfill({contentType:'text/html',body:input.html})
+    if(path==='/api/workspace')return route.fulfill({json:{account:'Synthetic',version:1,data:{agents:[config]}}})
+    if(path==='/api/datasets'){
+      const data=await call('datasets','Editor',{action:'list'})
+      return route.fulfill({status:data.status,json:data.body})
+    }
+    if(path==='/api/run'){
+      const payload=req.postDataJSON()
+      runs.push(payload)
+      if(!payload.dataset)return route.fulfill({json:{text:'Mock model response'}})
+      const data=await call('run','Editor',payload)
+      return route.fulfill({status:data.status,json:data.body})
+    }
+    return route.fulfill({json:{ready:true,policy:{idle:15}}})
+  })
+  const url='https://testserver/studio#run-0'
+  const source=page.getByLabel('Answer from')
+  async function send(question){
+    await page.locator('#message').fill(question)
+    await page.locator('#send').click()
+  }
+  await page.goto(url)
+  await source.locator('option').filter({hasText:/test.xlsx · v1/}).waitFor({state:'attached'})
+  const age='Average AGE in ADSL'
+  await send(age)
+  await page.locator('#chat .datasetResult').filter({hasText:/mean 30.5/}).waitFor()
+  assert.deepStrictEqual(runs[0],{agentId:config.agentId,kind:'Chat',mode:'published',input:age,dataset:pin})
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await send('How many subjects had adverse events by arm?')
+  await page.locator('#chat .datasetResult').filter({hasText:/11 of 20/}).waitFor()
+  await send('List all records')
+  await page.locator('#notice').getByText(/Try How many rows/).waitFor()
+  assert.equal(runs.length,3)
+  await source.selectOption('ai')
+  await send('Hello')
+  await page.locator('#chat').getByText('Mock model response').waitFor()
+  assert.deepStrictEqual(runs.at(-1).input,[{role:'user',content:'Hello'}])
+  await page.setViewportSize({width:1280,height:844})
+  await page.reload()
+  await send(age)
+  await page.locator('#chat .datasetResult').filter({hasText:/mean 30.5/}).waitFor()
+  await page.getByText('Report and downloads').click()
+  const download=page.getByRole('button',{name:'Download report'})
+  await download.click()
+  await page.getByText(/Download pending/).waitFor()
+  const request=runs.at(-1)
+  assert.equal(request.mode,'published')
+  assert.equal(request.action,'report.export')
+  assert.deepStrictEqual(request.dataset,pin)
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  const total=runs.length
+  config.published.datasetRefs=[pin,{id:'different',version:1}]
+  await page.reload()
+  await send(age)
+  await page.locator('#notice').getByText(/Choose a linked dataset/).waitFor()
+  assert.equal(runs.length,total)
+  config.published.datasetRefs=[]
+  await page.reload()
+  await send(age)
+  await page.locator('#notice').getByText(/publish the updated draft/).waitFor()
+  assert.equal(runs.length,total)
+  console.log('Published chat, references, v1 over draft v2, AI isolation, reload, ambiguous and draft-only links PASS')
+}

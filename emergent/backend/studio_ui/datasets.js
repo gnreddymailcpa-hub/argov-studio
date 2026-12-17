@@ -1,3 +1,84 @@
+// Both entry points use the governed calculation route. Never include chat
+// history, prompt configuration, model keys or tools in a dataset request.
+async function calculateDataset(agentId,mode,dataset,input){
+ if(!agentId||!input)throw Error('Save the agent and enter a question.')
+ if(input.length>300)throw Error('Use a dataset question of 300 characters or fewer.')
+ const response=await fetch(scopedPath('/api/run'),{method:'POST',headers:{'Content-Type':'application/json'},
+  signal:AbortSignal.timeout(30000),body:JSON.stringify({agentId,kind:'Chat',mode,dataset,input})})
+ const result=await response.json()
+ if(!response.ok)throw Error(result.error||result.detail||'Calculation unavailable.')
+ return result
+}
+
+function datasetChatSource(box){
+ const published=agents[idx]?.published===a
+ const refs=a.datasetRefs||[]
+ const draft=agents[idx]?.datasetRefs||[]
+ if(!refs.length&&!(published&&draft.length))return
+ const label=el(box,'label','Answer from')
+ const select=el(label,'select')
+ select.id='chatDataset'
+ select.style.cssText='display:block;width:100%;min-width:0;margin:6px 0'
+ select.setAttribute('aria-label','Answer from')
+ const info=el(box,'small')
+ const missing='This dataset is linked only to the draft. Test the draft or publish the linked version with any required approval.'
+ if(refs.length!==1)select.add(new Option(refs.length?'Choose a linked dataset':'No published dataset',''))
+ const options=refs.map(({id,version},i)=>{
+  const option=new Option('Dataset #'+id.slice(0,8)+' · v'+version,String(i))
+  select.add(option)
+  return option
+ })
+ select.add(new Option('AI chat · no spreadsheet access','ai'))
+ function explain(){
+  const ai=select.value==='ai'
+  info.textContent=ai?'Messages go to the workspace model. AI charges may apply.':
+   !refs.length?missing:select.value===''?'Choose one dataset before sending.':
+   (published?'Published':'Draft')+' · No AI charge. Dataset answers stay out of saved chat and AI prompts. Try “Summary”.'
+  $('message').placeholder=ai?'Send a message to your agent…':'Ask about the linked dataset…'
+ }
+ select.onchange=()=>{
+  $('notice').textContent=''
+  explain()
+ }
+ explain()
+ if(!refs.length)return
+ // Names are display-only. Always use the selected snapshot's ID and version.
+ fetch(scopedPath('/api/datasets')).then(r=>r.ok?r.json():null).then(data=>{
+  if(!select.isConnected||!data)return
+  refs.forEach(({id,version},i)=>{
+   const item=data.items.find(x=>x.id===id)
+   const v=item?.history.find(h=>h.number===version)
+   if(v)options[i].textContent=v.name+' · v'+version+' · #'+id.slice(0,8)+(item.deprecated?' · Withdrawn':'')
+  })
+ }).catch(()=>{}) // Stable labels remain usable if metadata cannot be loaded.
+}
+
+async function datasetChat(select,question,rev){
+ const agent=agents[idx]
+ const mode=agent.published===a?'published':'draft'
+ const ref=a.datasetRefs?.[select.value]
+ if(!ref)throw Error(a.datasetRefs?.length?'Choose a linked dataset first.':'Link the dataset and publish the updated draft first.')
+ const endpoint=scopedPath('/api/run')
+ select.disabled=true
+ try{
+  const result=await calculateDataset(agent.agentId,mode,ref,question)
+  if(rev!==revision||!select.isConnected||endpoint!==scopedPath('/api/run'))return
+  // Keep these turns on screen only. Neither recall nor later AI calls
+  // should receive questions, column names or results from this channel.
+  const chat=$('chat')
+  chat.querySelector('.empty')?.remove()
+  el(chat,'div',question,'bubble user')
+  const answer=el(chat,'div','','bubble assistant')
+  el(answer,'div',result.text,'datasetResult')
+  const details=el(answer,'details')
+  el(details,'summary','Report and downloads')
+  datasetReport(el(details,'div'),question,result,mode,agent.agentId,ref)
+  chat.scrollTop=chat.scrollHeight
+  if($('message').value.trim()===question)$('message').value=''
+  $('notice').textContent='Calculated from the linked version · No AI charge'
+ }finally{select.disabled=false}
+}
+
 async function datasetPage(wrap,message='',selectedAgent=idx,match=null){
  wrap.replaceChildren()
  const url=scopedPath('/api/datasets')
@@ -169,11 +250,7 @@ async function datasetPage(wrap,message='',selectedAgent=idx,match=null){
      const question=input.value.trim()
      result.textContent='Calculating…'
      try{
-      if(!agent.agentId||!question)throw Error('Save the agent and enter a question.')
-      const response=await fetch(scopedPath('/api/run'),{method:'POST',headers:{'Content-Type':'application/json'},
-       body:JSON.stringify({agentId:agent.agentId,kind:'Chat',mode,dataset:ref,input:question})})
-      const payload=await response.json()
-      if(!response.ok)throw Error(payload.error||payload.detail||'Calculation unavailable.')
+     const payload=await calculateDataset(agent.agentId,mode,ref,question)
       if(question===input.value.trim())datasetReport(result,question,payload,mode,agent.agentId,ref)
      }catch(e){result.textContent=e.message}
      status.textContent=''

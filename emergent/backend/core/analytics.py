@@ -49,9 +49,9 @@ def calculate(content, question, chart=None):
         return "\n".join(f'{p["sheet"]} · {len(rows)} rows · {len(p["columns"])} columns'
                          for p, rows in sheets.values())
     match = re.fullmatch(r"match (.+?) and (.+?) on (.+)", q)
-    by_arm = q == "how many subjects had adverse events by arm"
-    clinical = by_arm or q in ("how many subjects had adverse events", "how many patients had adverse events",
-                     "how many subjects had an adverse event")
+    events = re.fullmatch(r"how many (?:subjects|patients) had (?:adverse events|an adverse event|at least one adverse event)( by (?:treatment )?arm)?", q)
+    by_arm = bool(events and events.group(1))
+    clinical = events is not None
     if match or clinical:
         left, right, key = ("adsl", "adae", "usubjid") if clinical else match.groups()
         require(left in sheets and right in sheets and left != right, HELP)

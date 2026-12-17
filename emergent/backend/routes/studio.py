@@ -939,7 +939,7 @@ async def execute_agent(request, ident, body):
     err = await check_tool_results(inp, body.get("confirmations"), scope, ident, asset_id, session)
     if err:
         return err
-    if kind != "Builder" and mode == "draft":
+    if not local and kind != "Builder" and mode == "draft":
         # draft chat, workflow and team runs: instructions are built here from the agent's fields (never sent finished by the
         # browser); notes, memory and skills travel as delimited reference data
         cfg, role = body.get("config"), body.get("role") or ""
@@ -962,7 +962,9 @@ async def execute_agent(request, ident, body):
         instructions = pub["instructions"]
         # tool names, descriptions and schemas come from the server registry, never from the browser
         tools = [instr.tool_def(n) for n in pub["tool_permissions"] if n in {t["name"] for t in tools}]
-        if pub["reference"]:  # reference content travels as delimited, untrusted data, never as system instructions
+        # Calculation and export requests keep the original question. Only model
+        # input takes a reference prefix, which would turn a question into a list.
+        if not local and pub["reference"]:
             inp = [{"role": "user", "content": pub["reference"]}, *(inp if isinstance(inp, list) else [{"role": "user", "content": inp}])]
         body = {**body, "instructions": instructions, "tools": tools, "input": inp}
         extra = {"tool_permissions": pub["tool_permissions"], "published_hash": pub["hash"], "published_version": pub["version"]}
