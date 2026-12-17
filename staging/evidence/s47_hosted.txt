@@ -1,0 +1,33 @@
+PASS Setup: Editor import, independent Owner approval, pinned v1 linked to draft 43d99e1a-90cc-434a-8e08-5db423e38d62
+PASS Private check starts off {'enabled': False}
+PASS Shadow without opt-in returns no reference {'enabled': False}
+PASS Enable for 7 days: count 0, expiry 7 days {'enabled': True, 'count': 0, 'status': 'waiting', 'expiresAt': '2026-12-24T22:25:07.101000+00:00', 'lastAt': None}
+PASS Repeated enable does not extend expiry {'enabled': True, 'count': 0, 'status': 'waiting', 'expiresAt': '2026-12-24T22:25:07.101000+00:00', 'lastAt': None}
+PASS First review: Reference saved, 11/20 (55.00%), 13 events, 6/10, 5/10 ({'enabled': True, 'count': 1, 'status': 'first', 'expiresAt': '2026-12-24T22:25:07.101000+00:00', 'lastAt': '2026-12-17T22:25:07.399538+00:00'}, '11 of 20 subjects (55.00%) had at least one event. 13 event records contributed
+PASS Status persists (reload) {'enabled': True, 'count': 1, 'status': 'first', 'expiresAt': '2026-12-24T22:25:07.101000+00:00', 'lastAt': '2026-12-17T22:25:07.399538+00:00'}
+PASS Second review matches the first {'enabled': True, 'count': 2, 'status': 'stable', 'expiresAt': '2026-12-24T22:25:07.101000+00:00', 'lastAt': '2026-12-17T22:25:07.681740+00:00'}
+PASS Mean age 30.5; other question has no reference {'enabled': False}
+PASS Owner cannot see Editor's reference {'enabled': False}
+PASS Viewer denied 
+PASS Client-supplied event rejected 
+PASS Client-supplied memory operation shape rejected 
+PASS Stored record: fingerprint, hashed IDs, count only; no answer text or rows ['_id', 'count', 'expires_at', 'generation', 'last_at', 'reference', 'seen', 'status', 'user_id']
+PASS TTL index on expires_at {'_id_': {'v': 2, 'key': [('_id', 1)]}, 'review_expiry': {'v': 2, 'key': [('expires_at', 1)], 'expireAfterSeconds': 0}, 'private_reviews': {'v': 2, 'key': [('user_id', 1)]}}
+PASS 12 concurrent copies of one event counted once [3, [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]]
+PASS Second distinct event counted; differing digest flagged changed {'enabled': True, 'count': 4, 'status': 'changed', 'expiresAt': '2026-12-24T22:25:07.101000+00:00', 'lastAt': '2026-12-17T22:25:08.730389+00:00'}
+PASS Changed reference blocks shadow draft (409, 'Result changed for this pinned version. Draft withheld. Ask an Owner to investigate.')
+PASS Subsequent shadow drafts stay blocked 409
+PASS Ordinary calculation path unchanged (200, "{'text': '11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects wit")
+PASS Forget and turn off clears this reference {'enabled': False}
+PASS Execution audit intact after forget 8
+PASS Re-enable starts a fresh reference {'enabled': True, 'count': 1, 'status': 'first', 'expiresAt': '2026-12-24T22:25:09.450000+00:00', 'lastAt': '2026-12-17T22:25:09.606758+00:00'}
+PASS Old event cannot update a later enrollment 
+PASS Expired reference unavailable immediately; shadow continues without it ({'enabled': False}, {'enabled': False})
+PASS At 100 events further comparisons withheld (409, 'Review memory is full. Inspect it before clearing.')
+PASS Forget all my review references 
+PASS Controls unavailable under approval policy; no grant submitted (403, 'Private review memory unavailable under current policy.')
+PASS Owner enables own reference after policy off 
+PASS Withdrawn version denies private check (409, 'Remove or replace the unavailable dataset version.')
+PASS Removed member denied 
+PASS Zero AI usage, no deliveries 
+ORG 43d99e1a-90cc-434a-8e08-5db423e38d62 TOTAL 32 / 32

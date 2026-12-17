@@ -1,0 +1,4 @@
+== recovery44.py
+12 concurrent events counted once, private reference excluded from backup and restore PASS
+{"terminatedWorker": true, "duplicateReplay": false, "staleClaimRejected": true, "competingClaimsWon": 1, "backupIntegrity": true, "restoredSchedulePaused": true, "restoredActiveRunsResumed": 0, "simulatedReceipts": 2, "accepted": "verified", "unknown": "reconciliation", "unknownOperator": "Delivery reconciler", "externalCalls": 0}
+exit 0

@@ -18,7 +18,7 @@ except ModuleNotFoundError as exc:
     LlmChat = None  # Portable installations use provisioned model routes only.
 
 from core import actions, report_export, routing, datasets, knowledge, models, assets, governance as gov, instructions as instr, meter, safe
-from core import subscriptions, private_history, workflow, team_runtime, schedules
+from core import review_memory, subscriptions, private_history, workflow, team_runtime, schedules
 from core.publication_status import request_status
 from core.authz import UUID, load_org
 from core.admin_mfa import mfa_elevated
@@ -933,7 +933,25 @@ async def team_run(request: Request, ident: Identity = Depends(limited)):
         return j({"error": str(exc)}, 409)
 
 
-async def shadow_review(request, ident, ctx, agent, decision, execution_id, snapshot, pin, question):
+@router.post("/shadow-memory")
+async def shadow_memory(request: Request, ident: Identity = Depends(limited)):
+    if not is_json(request) or not same_origin(request):
+        return j({"error": "Invalid request."}, 403)
+    body, error = await body_json(request, 4096)
+    if error:
+        return error
+    if body == {"operation":"forget_all"}:
+        # Always allow the authenticated user to erase their own dormant subscriptions.
+        await db.review_memory.delete_many({"user_id":ident.user_id})
+        return j({"enabled":False})
+    if not isinstance(body, dict) or set(body) != {"agentId","mode","dataset","input","operation"} or \
+            body.get("operation") not in ("status", "enable", "forget"):
+        return j({"error":"Choose a private review memory action."}, 400)
+    operation = body.pop("operation")
+    return await execute_agent(request, ident, dict(body, shadow=True), memory_action=operation)
+
+
+async def shadow_review(request, ident, ctx, agent, decision, execution_id, snapshot, pin, question, membership):
     from fastapi import HTTPException
     from core import analytics, postgres, shadow
     from core.content_validation import require
@@ -942,37 +960,66 @@ async def shadow_review(request, ident, ctx, agent, decision, execution_id, snap
     start = time.monotonic()
     trace = []
     binding = gov.binding(ctx, agent)
+    slot = review_memory.key(binding, membership)
+
+    attempts = 0
+    path = "stopped"
+
+    async def recheck():
+        info, err = await run_scope(request, ident)
+        require(not err and info[2] == scope and info[1]["role"] == ctx["role"],
+                "Workspace access changed.", 403)
+        require(info[1].get("created_at") == membership, "Membership changed.", 403)
+        if snapshot is not None:
+            current, why = await instr.published_config(scope, aid)
+            require(not why and current["hash"] == ctx["published_hash"] and
+                    current["version"] == ctx["published_version"], "Published version changed.", 409)
+        await analytics.linked(scope, aid, snapshot, pin)
+        await datasets.check(scope, [pin], agent_id=aid)
+        current_ctx = ctx.copy()
+        check, current_agent = await gov.evaluate(current_ctx, consume=False)
+        require(check.effect in ("ALLOW", "MONITOR") and decision.grant_id == check.grant_id and
+                gov.binding(current_ctx, current_agent) == binding, "Review permissions changed.", 403)
+        require(not await request.is_disconnected() and time.monotonic() < start+shadow.SECONDS,
+                "Shadow review stopped.", 409)
 
     async def record(outcome):
         # Extend only the audit copy. Keep the approved binding immutable.
-        evidence = dict(ctx["resource"], checks=trace, elapsed_ms=int((time.monotonic()-start)*1000))
+        evidence = dict(ctx["resource"], checks=trace, attempts=attempts, path=path,
+                        elapsed_ms=int((time.monotonic()-start)*1000))
         await gov.audit(execution_id, dict(ctx, resource=evidence), agent, "shadow", decision, outcome)
 
     try:
         async with asyncio.timeout(shadow.SECONDS):
-            data, label = await analytics.source(scope, aid, snapshot, pin, question)
+            subscription = await review_memory.active(db, slot)
+            pg = pin["id"].startswith("pg_")
+            attempts = 1
+            try:
+                data, label = await analytics.source(scope, aid, snapshot, pin, question)
+            except HTTPException as exc:
+                # Only a timed-out read is retryable. No change of pin, metric or time budget.
+                if not pg or exc.status_code != 504:
+                    raise
+                await recheck()
+                attempts = 2
+                data, label = await analytics.source(scope, aid, snapshot, pin, question)
             profile = None
-            if pin["id"].startswith("pg_"):
+            if pg:
                 _, profile, _ = await postgres.resolve(scope, aid, pin)
             review = shadow.compare(data, question, profile, trace, start+shadow.SECONDS)
-            # Even a matched draft is withheld if access or scope changed during the read.
-            info, err = await run_scope(request, ident)
-            require(not err and info[2] == scope and info[1]["role"] == ctx["role"],
-                    "Workspace access changed.", 403)
-            if snapshot is not None:
-                current, why = await instr.published_config(scope, aid)
-                require(not why and current["hash"] == ctx["published_hash"] and
-                        current["version"] == ctx["published_version"], "Published version changed.", 409)
-            await analytics.linked(scope, aid, snapshot, pin)
-            await datasets.check(scope, [pin], agent_id=aid)
-            current_ctx = ctx.copy()
-            check, current_agent = await gov.evaluate(current_ctx, consume=False)
-            require(check.effect in ("ALLOW", "MONITOR") and decision.grant_id == check.grant_id and
-                    gov.binding(current_ctx, current_agent) == binding, "Review permissions changed.", 403)
-            require(not await request.is_disconnected() and time.monotonic() < start+shadow.SECONDS,
-                    "Shadow review stopped.", 409)
+            path = shadow.verify(review, question, pg, trace, attempts)
+            digest = review.pop("_outcome")
+            review.update(path=path, attempts=attempts)
+            await recheck()
             if decision.grant_id:
                 require(await gov.consume_grant(decision.grant_id, actor=ctx), "Approval already used.", 409)
+            memory = {"enabled":False}
+            if subscription:
+                # Only verified, authorized completions can trigger a comparison.
+                # Operational retry metadata is deliberately excluded from the outcome.
+                memory = await review_memory.verified(db, subscription, execution_id, digest)
+                require(memory["status"] != "changed",
+                        "Result changed for this pinned version. Draft withheld. Ask an Owner to investigate.", 409)
     except (TimeoutError, HTTPException) as exc:
         await record("stopped")
         if isinstance(exc, TimeoutError):
@@ -981,10 +1028,10 @@ async def shadow_review(request, ident, ctx, agent, decision, execution_id, snap
     review.update(source=label, mode=ctx["mode"], agentVersion=binding["agent_version"])
     ctx["result_hash"] = gov._hash(review)
     await record("completed")
-    return j({"shadow": review, "executionId": execution_id})
+    return j({"shadow": review, "executionId": execution_id, "memory": memory})
 
 
-async def execute_agent(request, ident, body):
+async def execute_agent(request, ident, body, *, memory_action=None):
     body = body if isinstance(body, dict) else {}
     local = "dataset" in body
     exporting = "export" in body
@@ -1094,6 +1141,15 @@ async def execute_agent(request, ident, body):
     ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email, "role": member["role"], "kind": kind,
            "asset_id": asset_id, "tools_offered": [t["name"] for t in tools], "mode": mode, **extra,
            "model": model_id, "route_revision": route["revision"], "input_hash": gov.input_hash(body), "estimated_cost_usd": 0 if local else await meter.estimate_usd(body, route.get("rates"))}
+    if memory_action:
+        # Permission checks must neither request nor consume a calculation grant.
+        decision, agent = await gov.evaluate(ctx, consume=False, check_only=True)
+        if decision.effect not in ("ALLOW", "MONITOR"):
+            return j({"error":"Private review memory unavailable under current policy."}, 403)
+        await analytics.linked(scope, asset_id, pub["snapshot"] if mode == "published" else None, pin)
+        await datasets.check(scope, [pin], agent_id=asset_id)
+        slot = review_memory.key(gov.binding(ctx, agent), member.get("created_at"))
+        return j(await review_memory.manage(db, slot, ident.user_id, memory_action))
     decision, agent = await gov.evaluate(ctx, consume=False)
     if decision.effect in ("DENY", "REQUIRE_APPROVAL"):
         await gov.audit(execution_id, ctx, agent, "decision", decision, "denied" if decision.effect == "DENY" else "pending_approval")
@@ -1104,7 +1160,7 @@ async def execute_agent(request, ident, body):
         return j({"error": msg, "decision": decision.as_dict()}, 403)
     if shadowing:
         return await shadow_review(request, ident, ctx, agent, decision, execution_id,
-                                   pub["snapshot"] if mode == "published" else None, pin, question)
+                                   pub["snapshot"] if mode == "published" else None, pin, question, member.get("created_at"))
     if local:
         from fastapi import HTTPException
         try:

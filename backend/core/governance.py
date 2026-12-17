@@ -60,7 +60,7 @@ async def apply_policies(ctx, d):
     ctx["policy_fingerprint"] = _hash(sorted((p["policy_id"], p["version"]) for p in matched))
 
 
-async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | None]:
+async def evaluate(ctx: dict, consume: bool = True, *, check_only=False) -> tuple[Decision, dict | None]:
     """ctx: tenant_id, workspace_id, user_id, role, kind (Chat|Workflow|Team|Builder|Publish), asset_id, model, tool, tool_args,
     tools_offered, input_hash, estimated_cost_usd. Authorization uses the immutable asset id only."""
     d = Decision()
@@ -140,7 +140,7 @@ async def evaluate(ctx: dict, consume: bool = True) -> tuple[Decision, dict | No
     revisions = await enforce(ctx, agent, route, d)
     if revisions:
         ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], revisions])
-    if d.effect == "REQUIRE_APPROVAL":
+    if d.effect == "REQUIRE_APPROVAL" and not check_only:
         await _approval_gate(d, ctx, agent, consume)
     return d, agent
 

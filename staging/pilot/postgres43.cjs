@@ -27,7 +27,7 @@ async function main(){
     const {status,body}=await call(p.slice(5),r.postDataJSON(),'Editor')
     return route.fulfill({status,json:body})
    }
-   if(['/api/run','/api/datasets'].includes(p)){
+   if(['/api/run','/api/datasets','/api/shadow-memory'].includes(p)){
     const {status,body}=await call(p.slice(5),r.postDataJSON()||{action:'list'})
     return route.fulfill({status,json:body})
    }

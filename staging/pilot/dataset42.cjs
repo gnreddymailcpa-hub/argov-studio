@@ -130,6 +130,10 @@ async function testChat(browser,input,call){
       const data=await call('datasets','Editor',{action:'list'})
       return route.fulfill({status:data.status,json:data.body})
     }
+    if(path==='/api/shadow-memory'){
+      const data=await call('shadow-memory','Editor',req.postDataJSON())
+      return route.fulfill({status:data.status,json:data.body})
+    }
     if(path==='/api/run'){
       const payload=req.postDataJSON()
       runs.push(payload)
@@ -160,16 +164,20 @@ async function testChat(browser,input,call){
   assert.equal(runs.length,3)
   await page.getByText('Shadow review',{exact:true}).click()
   const compare=page.getByRole('button',{name:'Compare in shadow'})
+  await page.getByText('Enable for 7 days',{exact:true}).click()
+  await page.getByText(/Waiting for the first review/).waitFor()
   await compare.click()
   const draft=page.locator('#runner [role=status]')
   await draft.getByText(/11 of 20 subjects/).first().waitFor()
   await draft.getByText(/Fixed result and checks .5 of 5/).click()
   await draft.getByText(/Repeated events found/).waitFor()
+  await page.getByText(/Reference saved · 1 of 100/).waitFor()
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await page.getByLabel('Review question').selectOption(age)
   assert.equal(await draft.innerText(),'')
   await compare.click()
   await draft.getByText(/Mean AGE was 30.5/).waitFor()
+  await page.getByText(/Off · Only this review/).waitFor()
   assert.deepStrictEqual(runs.at(-1),{...runs[0],shadow:true})
   assert.equal(await page.locator('#chat').getByText(/Mean AGE was/).count(),0)
   console.log('Shadow workbook, published pin, changed goal, isolated draft, 390px PASS')
@@ -195,6 +203,11 @@ async function testChat(browser,input,call){
   await compare.click()
   await draft.getByText(/11 of 20 subjects/).first().waitFor()
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await page.getByText(/Matches the first review · 2 of 100/).waitFor()
+  page.once('dialog',dialog=>dialog.accept())
+  await page.getByText('Forget and turn off',{exact:true}).click()
+  await page.getByText(/Off · Only this review/).waitFor()
+  console.log('Private check opt-in, goal isolation, persistence across reload, comparison and erasure PASS')
   let release,started
   const waiting=new Promise(resolve=>{started=resolve})
   holdReview=()=>new Promise(resolve=>{release=resolve;started()})
@@ -203,6 +216,7 @@ async function testChat(browser,input,call){
   await page.getByLabel('Review question').selectOption(age)
   release()
   await page.waitForFunction(()=>document.querySelector('#runner [role=status]').textContent==='')
+  await page.getByText(/Off · Only this review/).waitFor()
   assert(await compare.isEnabled())
   console.log('Shadow desktop, in-flight change clears draft PASS')
   const total=runs.length

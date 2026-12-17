@@ -191,3 +191,7 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 
 ## 2026-12-17 Stage 45 (6bd7758)
 - Imported shadow review. 121/121 tests, local Chromium drills pass, hosted API 27/27 + browser desktop/390px pass. check.py exit 1 (local noqa test markers). Physical phone not run; PostgreSQL blocked. Observation: "undefined" in published chat message box. Report: staging/STAGE45_ACCEPTANCE_6bd7758.md
+
+## 2026-12-17 Stages 46-47 (fd72cb7)
+- Imported private review memory. 127/127 tests, local drills pass, hosted API 32/32, browser desktop/390px pass. FAIL: Forget-all button missing for non-admin (limited) Security page. check.py exit 1 (noqa markers). "undefined" in chat box persists. Report: staging/STAGE47_ACCEPTANCE_fd72cb7.md
+- Drill setup: user pgdrill, /opt/s47drill (git archive + npm playwright), python wrapper to /root/.venv, chmod 711 /root during runs.

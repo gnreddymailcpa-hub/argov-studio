@@ -1,0 +1,16 @@
+{
+ "initial": "Off \u00b7 Only this review will run.",
+ "after_enable": "Waiting for the first review \u00b7 0 of 100 \u00b7 Expires 12/24/2026, 10:29:01 PM",
+ "first_compare": "Reference saved \u00b7 1 of 100 \u00b7 Expires 12/24/2026, 10:29:01 PM",
+ "numbers_ok": true,
+ "after_reload": "Reference saved \u00b7 1 of 100 \u00b7 Expires 12/24/2026, 10:29:01 PM",
+ "second_compare": "Matches the first review \u00b7 2 of 100 \u00b7 Expires 12/24/2026, 10:29:01 PM",
+ "other_question": "Off \u00b7 Only this review will run.",
+ "age_ok": true,
+ "phone_status": "Matches the first review \u00b7 2 of 100 \u00b7 Expires 12/24/2026, 10:29:01 PM",
+ "phone_compare": "Matches the first review \u00b7 3 of 100 \u00b7 Expires 12/24/2026, 10:29:01 PM",
+ "phone_overflow": false,
+ "after_forget": "Matches the first review \u00b7 3 of 100 \u00b7 Expires 12/24/2026, 10:29:01 PM",
+ "forget_after_reload": "Matches the first review \u00b7 3 of 100 \u00b7 Expires 12/24/2026, 10:29:01 PM",
+ "privacy_forget_all_button_count": 0
+}

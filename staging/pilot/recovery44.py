@@ -75,12 +75,23 @@ async def exercise(uri, directory):
     try:
         db = client.stage44
         provider = client.simulator.messages
+        # One server event delivered concurrently must produce one reference.
+        from core import db as database, review_memory as memory
+        await database.ensure_schema()
+        assert (await db.review_memory.index_information())["review_expiry"]["expireAfterSeconds"] == 0
+        await memory.manage(db, "synthetic-slot", REQUESTER, "enable")
+        subscription = await memory.active(db, "synthetic-slot")
+        attempts = await asyncio.gather(*(memory.verified(db, subscription, "same", "fixture") for _ in range(12)))
+        assert all(r["count"] == 1 for r in attempts)
+        assert (await memory.verified(db, subscription, "next", "fixture"))["status"] == "stable"
         proc = await asyncio.create_subprocess_exec(sys.executable, __file__, "--fixture-worker", uri,
                                                      stdout=asyncio.subprocess.PIPE)
         try:
             assert await asyncio.wait_for(proc.stdout.readline(), 20) == b"checkpoint\n"
             old = await db.routing_runs.find_one({"_id":"before"})
-            folder = script("backup.py", "--out", directory)["backup"]
+            backup = script("backup.py", "--out", directory)
+            assert "review_memory" not in backup["counts"]
+            folder = backup["backup"]
         finally:
             if proc.returncode is None:
                 proc.kill()
@@ -106,6 +117,9 @@ async def exercise(uri, directory):
         restored = script("restore.py", folder, "--target", "stage44_restored")
         assert restored["verified"] and not restored["live"]
         copy = client.stage44_restored
+        assert await copy.review_memory.count_documents({}) == 0
+        assert (await memory.active(db, "synthetic-slot"))["count"] == 2
+        print("12 concurrent events counted once, private reference excluded from backup and restore PASS")
         schedule = await copy.schedules.find_one({"id":"synthetic"})
         assert schedule["status"] == "paused" and schedule["restored"] and "claim" not in schedule
         assert (await copy.routing_runs.find_one({"_id":"before"}))["status"] == "restored"

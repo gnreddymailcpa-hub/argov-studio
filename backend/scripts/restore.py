@@ -104,6 +104,8 @@ async def build_tmp(client, payloads, tmp, target, live, include_all):
     await client.drop_database(tmp)  # throwaway staging copy, never the target
     t, cur = client[tmp], client[target]
     for name, docs in payloads.items():
+        if name == "review_memory":
+            continue  # Restoring a backup cannot reinstate expired or revoked consent.
         if docs:
             await t[name].insert_many(docs)
     now = datetime.now(timezone.utc)

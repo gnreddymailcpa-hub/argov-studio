@@ -1,0 +1,168 @@
+{
+ "candidate": "fd72cb7",
+ "org": "43d99e1a-90cc-434a-8e08-5db423e38d62",
+ "agent": "6df7b10a-e870-4507-8476-952e8bb262de",
+ "dataset": "8b4c05a6-cfd8-4b34-92a3-f925f7014e6a",
+ "results": [
+  {
+   "check": "Setup: Editor import, independent Owner approval, pinned v1 linked to draft",
+   "result": "PASS",
+   "detail": "43d99e1a-90cc-434a-8e08-5db423e38d62"
+  },
+  {
+   "check": "Private check starts off",
+   "result": "PASS",
+   "detail": "{'enabled': False}"
+  },
+  {
+   "check": "Shadow without opt-in returns no reference",
+   "result": "PASS",
+   "detail": "{'enabled': False}"
+  },
+  {
+   "check": "Enable for 7 days: count 0, expiry 7 days",
+   "result": "PASS",
+   "detail": "{'enabled': True, 'count': 0, 'status': 'waiting', 'expiresAt': '2026-12-24T22:25:07.101000+00:00', 'lastAt': None}"
+  },
+  {
+   "check": "Repeated enable does not extend expiry",
+   "result": "PASS",
+   "detail": "{'enabled': True, 'count': 0, 'status': 'waiting', 'expiresAt': '2026-12-24T22:25:07.101000+00:00', 'lastAt': None}"
+  },
+  {
+   "check": "First review: Reference saved, 11/20 (55.00%), 13 events, 6/10, 5/10",
+   "result": "PASS",
+   "detail": "({'enabled': True, 'count': 1, 'status': 'first', 'expiresAt': '2026-12-24T22:25:07.101000+00:00', 'lastAt': '2026-12-17T22:25:07.399538+00:00'}, '11 of 20 subjects (55.00%) had at least one event. 13 event records contributed. Each subject counts once.\\nPilot \u00b7 6 of ')"
+  },
+  {
+   "check": "Status persists (reload)",
+   "result": "PASS",
+   "detail": "{'enabled': True, 'count': 1, 'status': 'first', 'expiresAt': '2026-12-24T22:25:07.101000+00:00', 'lastAt': '2026-12-17T22:25:07.399538+00:00'}"
+  },
+  {
+   "check": "Second review matches the first",
+   "result": "PASS",
+   "detail": "{'enabled': True, 'count': 2, 'status': 'stable', 'expiresAt': '2026-12-24T22:25:07.101000+00:00', 'lastAt': '2026-12-17T22:25:07.681740+00:00'}"
+  },
+  {
+   "check": "Mean age 30.5; other question has no reference",
+   "result": "PASS",
+   "detail": "{'enabled': False}"
+  },
+  {
+   "check": "Owner cannot see Editor's reference",
+   "result": "PASS",
+   "detail": "{'enabled': False}"
+  },
+  {
+   "check": "Viewer denied",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Client-supplied event rejected",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Client-supplied memory operation shape rejected",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Stored record: fingerprint, hashed IDs, count only; no answer text or rows",
+   "result": "PASS",
+   "detail": "['_id', 'count', 'expires_at', 'generation', 'last_at', 'reference', 'seen', 'status', 'user_id']"
+  },
+  {
+   "check": "TTL index on expires_at",
+   "result": "PASS",
+   "detail": "{'_id_': {'v': 2, 'key': [('_id', 1)]}, 'review_expiry': {'v': 2, 'key': [('expires_at', 1)], 'expireAfterSeconds': 0}, 'private_reviews': {'v': 2, 'key': [('user_id', 1)]}}"
+  },
+  {
+   "check": "12 concurrent copies of one event counted once",
+   "result": "PASS",
+   "detail": "[3, [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]]"
+  },
+  {
+   "check": "Second distinct event counted; differing digest flagged changed",
+   "result": "PASS",
+   "detail": "{'enabled': True, 'count': 4, 'status': 'changed', 'expiresAt': '2026-12-24T22:25:07.101000+00:00', 'lastAt': '2026-12-17T22:25:08.730389+00:00'}"
+  },
+  {
+   "check": "Changed reference blocks shadow draft",
+   "result": "PASS",
+   "detail": "(409, 'Result changed for this pinned version. Draft withheld. Ask an Owner to investigate.')"
+  },
+  {
+   "check": "Subsequent shadow drafts stay blocked",
+   "result": "PASS",
+   "detail": "409"
+  },
+  {
+   "check": "Ordinary calculation path unchanged",
+   "result": "PASS",
+   "detail": "(200, \"{'text': '11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects wit\")"
+  },
+  {
+   "check": "Forget and turn off clears this reference",
+   "result": "PASS",
+   "detail": "{'enabled': False}"
+  },
+  {
+   "check": "Execution audit intact after forget",
+   "result": "PASS",
+   "detail": "8"
+  },
+  {
+   "check": "Re-enable starts a fresh reference",
+   "result": "PASS",
+   "detail": "{'enabled': True, 'count': 1, 'status': 'first', 'expiresAt': '2026-12-24T22:25:09.450000+00:00', 'lastAt': '2026-12-17T22:25:09.606758+00:00'}"
+  },
+  {
+   "check": "Old event cannot update a later enrollment",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Expired reference unavailable immediately; shadow continues without it",
+   "result": "PASS",
+   "detail": "({'enabled': False}, {'enabled': False})"
+  },
+  {
+   "check": "At 100 events further comparisons withheld",
+   "result": "PASS",
+   "detail": "(409, 'Review memory is full. Inspect it before clearing.')"
+  },
+  {
+   "check": "Forget all my review references",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Controls unavailable under approval policy; no grant submitted",
+   "result": "PASS",
+   "detail": "(403, 'Private review memory unavailable under current policy.')"
+  },
+  {
+   "check": "Owner enables own reference after policy off",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Withdrawn version denies private check",
+   "result": "PASS",
+   "detail": "(409, 'Remove or replace the unavailable dataset version.')"
+  },
+  {
+   "check": "Removed member denied",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Zero AI usage, no deliveries",
+   "result": "PASS",
+   "detail": ""
+  }
+ ]
+}

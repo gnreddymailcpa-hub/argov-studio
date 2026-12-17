@@ -1,0 +1,9 @@
+{
+ "before": "Matches the first review \u00b7 3 of 100 \u00b7 Expires 12/24/2026, 10:29:01 PM",
+ "after_forget": "Off \u00b7 Only this review will run.",
+ "forget_after_reload": "Off \u00b7 Only this review will run.",
+ "reenabled_for_owner_check": "Waiting for the first review \u00b7 0 of 100 \u00b7 Expires 12/24/2026, 10:30:19 PM",
+ "dialogs": [
+  "Delete this private reference and stop automatic comparisons?"
+ ]
+}

@@ -12,7 +12,7 @@ from core.db import COLLECTIONS, db  # noqa: E402
 
 from scripts.portable import code_root
 
-EXCLUDE = {"connection_vault", "rate_limits", "leases", "inflight"}
+EXCLUDE = {"review_memory", "connection_vault", "rate_limits", "leases", "inflight"}
 
 
 async def main(out):
