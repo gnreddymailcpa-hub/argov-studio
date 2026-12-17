@@ -67,7 +67,7 @@ async def resolve(request: Request, ident: Identity, allow_fallback=False):
     return None, deny("Organization access denied.")
 
 
-async def eligible_approvers(tenant_id: str, requester_id: str) -> str | None:
+async def eligible_approvers(tenant_id: str, requester_id: str, *, allow_fallback=True) -> str | None:
     """Returns a description of who can approve, or None when no independent approver exists."""
     if tenant_id.startswith("person-"):
         return None
@@ -75,6 +75,6 @@ async def eligible_approvers(tenant_id: str, requester_id: str) -> str | None:
     owners = [m for m in await Orgs.members(oid) if m["role"] == "Owner" and not m.get("suspended") and m["user_id"] != requester_id]
     if owners:
         return "an organization owner"
-    if oid in fallback_orgs():
+    if allow_fallback and oid in fallback_orgs():
         return "the Argov staging Super Admin"
     return None

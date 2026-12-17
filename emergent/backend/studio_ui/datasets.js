@@ -134,7 +134,7 @@ async function datasetPage(wrap,message=''){
        body:JSON.stringify({agentId:agent.agentId,kind:'Chat',mode,dataset:ref,input:question})})
       const payload=await response.json()
       if(!response.ok)throw Error(payload.error||payload.detail||'Calculation unavailable.')
-      if(question===input.value.trim())datasetReport(result,question,payload,mode,agent.agentId)
+      if(question===input.value.trim())datasetReport(result,question,payload,mode,agent.agentId,ref)
      }catch(e){result.textContent=e.message}
      status.textContent=''
     },true)

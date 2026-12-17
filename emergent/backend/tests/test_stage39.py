@@ -87,9 +87,10 @@ def test_dataset_endpoint(app35, monkeypatch):
     import httpx
     from unittest.mock import AsyncMock
     from core import authz
-    from core import db
+    from core import db, governance
     from mongomock_motor import AsyncMongoMockClient
     monkeypatch.setattr(db, "db", AsyncMongoMockClient().pilot)
+    monkeypatch.setattr(governance, "db", db.db)
     from routes import studio
 
     tenant = SimpleNamespace(tenant_id="person-test", personal=True, role="Owner")

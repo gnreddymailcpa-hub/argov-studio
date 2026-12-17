@@ -9,7 +9,7 @@ import re
 import os
 from core import models, sovereignty, operations
 
-from core import assets
+from core import assets, actions
 from core import responsibility as rai
 from core.governance import expire_approvals
 from core.authz import deny, fallback_orgs, resolve
@@ -115,7 +115,7 @@ async def policies(request: Request, ident: Identity = Depends(limited)):
     t, err = await resolve(request, ident)
     if err or (err := _owner(t, request)):
         return err
-    return j({"policies": await db.governance_policies.find({"tenant_id": t.tenant_id}, {"_id": 0}).sort("priority", 1).to_list(500)})
+    return j({"capabilities": actions.catalog(), "policies": await db.governance_policies.find({"tenant_id": t.tenant_id}, {"_id": 0}).sort("priority", 1).to_list(500)})
 
 
 @router.post("/policies")
@@ -123,7 +123,10 @@ async def create_policy(body: PolicyIn, request: Request, ident: Identity = Depe
     t, err = await resolve(request, ident)
     if err or (err := _owner(t, request, True)):
         return err
-    allowed = {"risk_class", "autonomy_level", "kind", "tool", "lifecycle_status", "min_estimated_cost_usd"}
+    allowed = {"risk_class", "autonomy_level", "kind", "tool", "lifecycle_status", "min_estimated_cost_usd", "capability", "role"}
+    for field, options in (("capability", list(actions.CONTRACTS)), ("role", ["Owner", "Editor", "Viewer"])):
+        if field in body.conditions and body.conditions[field] not in options:
+            return deny("Invalid "+field, 400)
     if set(body.conditions) - allowed:
         return deny("Unsupported condition. Use: " + ", ".join(sorted(allowed)), 400)
     pid = new_id()
@@ -160,7 +163,7 @@ async def approvals(request: Request, ident: Identity = Depends(limited)):
     await expire_approvals(t.tenant_id)
     q = {"tenant_id": t.tenant_id} if t.role in ("Owner", "FallbackApprover") else {"tenant_id": t.tenant_id, "requested_by": ident.user_id}
     rows = await db.approval_requests.find(q, {"_id": 0}).sort("created_at", -1).to_list(300)
-    return j({"approvals": [{**_public(r), "can_decide": r["status"] == "pending" and r["requested_by"] != ident.user_id and t.role in ("Owner", "FallbackApprover")} for r in rows],
+    return j({"approvals": [{**_public(r), "can_decide": r["status"] == "pending" and r["requested_by"] != ident.user_id and (t.role == "Owner" or (not r.get("capability") and t.role == "FallbackApprover"))} for r in rows],
               "role": t.role})
 
 
@@ -172,7 +175,7 @@ async def fallback_approvals(request: Request, ident: Identity = Depends(limited
         return deny("Super Admin MFA required.")
     orgs = ["org-" + o for o in fallback_orgs()]
     rows = await db.approval_requests.find({"tenant_id": {"$in": orgs}, "status": "pending"}, {"_id": 0}).sort("created_at", -1).to_list(300)
-    return j({"approvals": [{**_public(r), "org": r["tenant_id"][4:], "can_decide": r["requested_by"] != ident.user_id} for r in rows]})
+    return j({"approvals": [{**_public(r), "org": r["tenant_id"][4:], "can_decide": r["requested_by"] != ident.user_id and not r.get("capability")} for r in rows]})
 
 
 class DecisionIn(BaseModel):
@@ -194,6 +197,8 @@ async def decide(approval_id: str, body: DecisionIn, request: Request, ident: Id
     req = await db.approval_requests.find_one({"approval_id": approval_id, "tenant_id": t.tenant_id})
     if not req:
         return deny("Approval request not found.", 404)
+    if req.get("capability") and t.role != "Owner":
+        return deny("Dataset actions require an independent workspace owner.")
     if req["requested_by"] == ident.user_id:
         return deny("You cannot approve or reject your own request.")
     exp = req["expires_at"] if req["expires_at"].tzinfo else req["expires_at"].replace(tzinfo=timezone.utc)
@@ -202,7 +207,7 @@ async def decide(approval_id: str, body: DecisionIn, request: Request, ident: Id
         return deny("This request expired. The requester can run the agent again to create a new one.", 409)
     status = "approved" if body.decision == "approve" else "rejected"
     res = await db.approval_requests.update_one({"approval_id": approval_id, "status": "pending"},
-                                                {"$set": {"status": status, "decided_by": ident.email, "decision_reason": body.reason.strip(), "decided_at": now_iso(),
+                                                {"$set": {"status": status, "decided_by": ident.email, "decided_by_id": ident.user_id, "decision_reason": body.reason.strip(), "decided_at": now_iso(),
                                                           "decided_as": t.role}})
     if not res.modified_count:
         return deny("This request was already decided.", 409)

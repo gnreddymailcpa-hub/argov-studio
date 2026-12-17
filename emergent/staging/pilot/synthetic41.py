@@ -25,9 +25,17 @@ def fixture():
     return book
 
 
+def checkout(directory):
+    marker = directory / ".git"
+    return marker.is_file() or (marker / "HEAD").is_file()
+
+
 if __name__ == "__main__":
     target = Path(mkdtemp(prefix="argov-fixture-")).resolve() / "Argov-41-synthetic.xlsx"
-    if Path(__file__).resolve().parents[3] in target.parents:
+    project = Path(__file__).resolve().parents[2]
+    if project.name == "emergent" and checkout(project.parent):
+        project = project.parent
+    if project == Path(project.anchor) or project in target.parents or any(checkout(d) for d in target.parents):
         raise SystemExit("Choose a temporary directory outside the repository.")
     fixture().save(target)
     print(target)
