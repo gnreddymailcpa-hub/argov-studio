@@ -128,3 +128,11 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - Hosted API checks 26/26; browser checks for Owner (desktop and 390) and Viewer.
 - Matrix: 17 PASS, 1 PARTIAL, 2 BLOCKED, 2 FAIL.
 - Report: staging/STAGE32_ACCEPTANCE_7448d77.md
+
+## 2026-12-17 — Candidate 832117f (Stages 32-36) hosted acceptance + pilot
+- Imported; 0 source mismatches against 5f50311; probes 5/5.
+- Tests: 64 passed; security tests 11 passed.
+- Recovery drill ok on a separate mongod.
+- Pilot 24/24.
+- Failures: Mongo limit 1024 (platform); React shell lacks security headers / no HSTS.
+- Report: staging/STAGE36_ACCEPTANCE_832117f.md

@@ -1,0 +1,2 @@
+{"database": "argov_drill_02fb0c91af654fd7a1e2062f6c8f8188", "ok": true, "step": "integrity_check", "seconds": 3.858}
+{"verification": {"organizations": {"live": 12, "restored": 12}, "memberships": {"live": 21, "restored": 21}, "assets": {"live": 19, "restored": 19}, "approval_requests": {"live": 6, "restored": 6}, "audit_log": {"live": 99, "restored": 100}, "workspaces": {"live": 18, "restored": 18}, "sample_org_present": true, "sample_asset_match": true}}

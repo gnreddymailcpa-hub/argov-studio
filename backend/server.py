@@ -36,12 +36,58 @@ async def healthz():
     return {"ok": True}
 
 
+async def service_ready():
+    from core import gate
+    from core.db import db
+    jobs = getattr(app.state, "jobs", None)
+    if not getattr(app.state, "reconciled", False) or jobs is None or jobs.done():
+        return False
+    return not await gate.active(db)
+
+
+@app.get("/api/readyz")
+async def readyz():
+    from pymongo.errors import PyMongoError
+    try:
+        ready = await asyncio.wait_for(service_ready(), timeout=2)
+    except (PyMongoError, asyncio.TimeoutError):
+        ready = False
+    headers = {"Cache-Control": "no-store"}
+    if not ready:
+        headers["Retry-After"] = "10"
+    return JSONResponse({"ok": ready}, status_code=200 if ready else 503, headers=headers)
+
+
+class ApiProtection:
+    """Apply the same privacy headers to successes, redirects and denied requests."""
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope["path"].startswith("/api/"):
+            return await self.app(scope, receive, send)
+        from starlette.datastructures import MutableHeaders
+
+        async def protected(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["Cache-Control"] = "no-store"
+                headers["X-Content-Type-Options"] = "nosniff"
+                headers["Referrer-Policy"] = "no-referrer"
+            await send(message)
+
+        if len(Request(scope).query_params.getlist("org")) > 1:
+            response = JSONResponse({"error": "Choose one organization."}, 400)
+            return await response(scope, receive, protected)
+        await self.app(scope, receive, protected)
+
+
 class MaintenanceMiddleware:
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["path"] == "/api/healthz":
+        if scope["type"] != "http" or scope["path"] in ("/api/healthz", "/api/readyz"):
             return await self.app(scope, receive, send)
         from core import gate
         from core.db import db
@@ -64,8 +110,12 @@ app.include_router(studio_router)
 app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=[], allow_methods=["GET", "POST", "PUT"], allow_headers=["*"])
 
 
+app.add_middleware(ApiProtection)
+
+
 @app.on_event("startup")
 async def startup():
+    app.state.reconciled = False
     from core.governance import backfill_inventory
     from core import gate
     from core.db import db
@@ -84,6 +134,7 @@ async def startup():
             await reconcile(rebuild=True)
             await db.routing_runs.update_many({"status":"running"},{"$set":{"status":"interrupted"}})
             await db.schedules.update_many({"status": "running"}, {"$set": {"status": "paused", "reason": "Interrupted. Restart this schedule."}})
+        app.state.reconciled = True
     except gate.Locked as e:
         logging.warning("Startup reconciliation skipped: %s", e)
     from core.schedules import worker

@@ -34,7 +34,7 @@ def fallback_orgs() -> set[str]:
 
 async def load_org(oid, ident):
     """Returns (org, member, error). Membership is always read server-side."""
-    if not oid or not UUID.match(oid):
+    if not oid or not UUID.fullmatch(oid):
         return None, None, deny("Organization access denied.")
     org = await Orgs.get(oid)
     member = await Orgs.membership(oid, ident.user_id) if org else None
@@ -72,7 +72,7 @@ async def eligible_approvers(tenant_id: str, requester_id: str) -> str | None:
     if tenant_id.startswith("person-"):
         return None
     oid = tenant_id[4:]
-    owners = [m for m in await Orgs.members(oid) if m["role"] == "Owner" and m["user_id"] != requester_id]
+    owners = [m for m in await Orgs.members(oid) if m["role"] == "Owner" and not m.get("suspended") and m["user_id"] != requester_id]
     if owners:
         return "an organization owner"
     if oid in fallback_orgs():

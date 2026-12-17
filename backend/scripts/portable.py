@@ -8,10 +8,26 @@ from pathlib import Path
 from cryptography.fernet import Fernet
 
 
+def code_root(script):
+    """Support repo/emergent/backend, /app/backend and standalone /app/scripts."""
+    backend = Path(script).resolve().parent.parent
+    for root in (backend, *backend.parents):
+        if root == root.parent:
+            break
+        if (root / ".git").exists():
+            return root
+    if backend.name == "backend" and backend.parent != backend.parent.parent:
+        return backend.parent
+    if backend == backend.parent:
+        raise ValueError("Cannot identify application directory")
+    return backend
+
+
 def transfer(source, dest, seal):
     key = Fernet(os.environ["ARGOV_TRANSFER_KEY"].encode())
     source, dest = Path(source), Path(dest)
-    if any(p.is_relative_to(Path(__file__).resolve().parents[3]) for p in (source.resolve(),dest.resolve())):
+    root = code_root(__file__)
+    if any(p.is_relative_to(root) for p in (source.resolve(),dest.resolve())):
         raise ValueError("Keep backups outside the repository")
     manifest = json.loads((source/"manifest.json").read_bytes() if seal else
                           key.decrypt((source/"manifest.enc").read_bytes()))

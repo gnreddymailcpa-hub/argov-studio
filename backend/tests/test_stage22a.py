@@ -2024,3 +2024,171 @@ def test_stage31_contracts(client, monkeypatch, fake_llm):
     assert assign(3,status="cancelled")==200 and assign(4,limit=600)==200
     assert call("GET",org,"A",None)[1]["used"]==1
     assert len(call("GET",path,"ADMIN",None)[1]["history"])==5
+
+
+def test_portable_layouts(tmp_path, monkeypatch):
+    from scripts import portable
+    from cryptography.fernet import Fernet
+    app = tmp_path/"app"
+    backend = app/"backend"
+    backend.mkdir(parents=True)
+    script = backend/"scripts/portable.py"
+    assert portable.code_root(script) == app
+    assert portable.code_root(app/"scripts/portable.py") == app
+    assert portable.code_root("/app/backend/scripts/portable.py") == Path("/app")
+    repo = tmp_path/"repo"
+    (repo/".git").mkdir(parents=True)
+    assert portable.code_root(repo/"emergent/backend/scripts/portable.py") == repo
+    monkeypatch.setattr(portable,"__file__",str(script))
+    monkeypatch.setenv("ARGOV_TRANSFER_KEY",Fernet.generate_key().decode())
+    source = tmp_path/"outside"
+    source.mkdir()
+    (source/"manifest.json").write_text('{"collections":{"agents":{}}}')
+    (source/"agents.json.gz").write_bytes(b"sample")
+    portable.transfer(source,tmp_path/"sealed",True)
+    portable.transfer(tmp_path/"sealed",tmp_path/"plain",False)
+    assert (tmp_path/"plain/agents.json.gz").read_bytes()==b"sample"
+    (tmp_path/"alias").symlink_to(app,target_is_directory=True)
+    for path in (backend,app/"frontend",tmp_path/"alias"):
+        with pytest.raises(ValueError,match="outside the repository"):
+            portable.transfer(source,path/"output",True)
+        with pytest.raises(ValueError,match="outside the repository"):
+            portable.transfer(path,tmp_path/"output",True)
+
+
+def test_stage33_returns_journey(client, fake_llm):
+    """One tenant, one agent, one approved policy and an independently reviewed refund."""
+    DB().rate_limits.delete_many({})
+    call = call_as(client)
+    _, q = _setup_org(call, "Returns pilot", editor="B")
+    _join(call, q, "V", "Viewer")
+    _, other = _setup_org(call, "Separate business")
+
+    def request(method, path, who, body=None, expected=200, scope=q):
+        status, result = call(method, "/api/" + path + scope, who, body)
+        assert status == expected, (path, status, result)
+        return result
+
+    assert request("GET", "subscription", "A")["caps"]["limit"] == 500
+    request("GET", "subscription", "B", expected=403)
+    document = request("POST", "knowledge", "B", dict(
+        action="create", name="returns.csv",
+        file=base64.b64encode(b"Topic,Window\nRefund,30 days\nDelivery,3 days").decode()))
+    ref = dict(id=document["id"], version=1)
+    request("POST", "knowledge", "B", dict(ref, action="submit", revision=1))
+    approve = dict(ref, action="approve", revision=2)
+    request("POST", "knowledge", "B", approve, 403)
+    request("POST", "knowledge", "A", approve)
+    request("POST", "knowledge", "A", dict(ref, action="read"), 404, other)
+
+    flow = dict(input="case-33-private", nodes=[
+        dict(type="review", value=""), dict(type="text", value="Reviewed {{input}}")])
+    agent = dict(nameInput="Returns", goal="Apply return policy", steps=["Review"],
+                 knowledgeRefs=[ref], flows=[flow])
+    status, draft = _save(call, q, [agent])
+    assert status == 200
+    agent["agentId"] = draft["ids"][0]
+    agent["published"] = dict(agent)
+    status, saved = _save(call, q, [agent])
+    assert status == 200
+    chat = dict(agentId=agent["agentId"], kind="Chat", mode="published", input="reimbursement")
+    request("POST", "run", "V", chat, 403)
+    reply = request("POST", "run", "B", chat)
+    assert reply["citations"][0]["version"] == 1 and "30 days" in str(SEEN[-1]["ref"])
+
+    route = dict(agentId=agent["agentId"], version=saved["version"], index=0)
+    held = request("POST", "workflows/run", "B", dict(route, requestId="hold33"), 403)
+    grant = held["decision"]["approval_id"]
+    path = "governance/approvals/" + grant
+    decision = dict(decision="approve")
+    request("POST", path, "B", decision, 403)
+    request("POST", path, "A", decision)
+    retry = dict(route, requestId="use33")
+    assert request("POST", "workflows/run", "B", retry)["output"] == "Reviewed case-33-private"
+    request("POST", "workflows/run", "B", retry, 409)
+    rows = request("GET", "governance/approvals", "A")["approvals"]
+    record = next(row for row in rows if row["approval_id"] == grant)
+    assert record["decided_by"] == USERS["A"][1] and record["used_by"] == USERS["B"][1]
+    request("GET", "governance/operations", "V", expected=403)
+    report = request("GET", "governance/operations", "A", scope=q + "&export=true")
+    assert report["events"] and "case-33-private" not in str(report)
+
+
+def test_stage34_readiness(client, monkeypatch):
+    from core import gate
+    from pymongo.errors import ServerSelectionTimeoutError
+    import server
+
+    def check(ready):
+        assert client.get("/api/healthz").status_code == 200
+        r = client.get("/api/readyz")
+        assert r.status_code == (200 if ready else 503)
+        assert r.json() == {"ok": ready} and r.headers["cache-control"] == "no-store"
+        if not ready:
+            assert r.headers["retry-after"] == "10"
+
+    check(True)
+    # State stores attributes dynamically. Restore the original flag explicitly.
+    previous = server.app.state.reconciled
+    try:
+        server.app.state.reconciled = False
+        check(False)
+    finally:
+        server.app.state.reconciled = previous
+    check(True)
+    async def outage(db):
+        raise ServerSelectionTimeoutError("private database details")
+    with monkeypatch.context() as patch:
+        patch.setattr(gate, "active", outage)
+        check(False)
+    check(True)
+    db = DB()
+    marker = db.restore_journal.insert_one({"state": "applying"}).inserted_id
+    try:
+        check(False)
+    finally:
+        db.restore_journal.delete_one({"_id": marker})
+    check(True)
+
+
+def test_stage34_recovery_drill(client, tmp_path, monkeypatch):
+    from scripts.recovery_drill import drill
+    from scripts.portable import transfer
+    from cryptography.fernet import Fernet
+    import gzip
+
+    call = call_as(client)
+    oid, q = _setup_org(call, "Recovery pilot")
+    assert _save(call, q, [dict(nameInput="Returns", goal="Returns", steps=["Review"])])[0] == 200
+    root = Path(__file__).resolve().parent.parent
+    def backup(dest):
+        return subprocess.run([sys.executable, "scripts/backup.py", "--out", str(dest)],
+                              cwd=root, capture_output=True, text=True)
+    assert "outside the repository" in backup(root).stderr
+    copy = backup(tmp_path)
+    assert copy.returncode == 0, copy.stderr
+    folder = Path(json.loads(copy.stdout)["backup"])
+    assert folder.stat().st_mode & 0o077 == 0
+    monkeypatch.setenv("ARGOV_TRANSFER_KEY", Fernet.generate_key().decode())
+    transfer(folder, tmp_path/"encrypted", True)
+    plain = tmp_path/"restored"
+    transfer(tmp_path/"encrypted", plain, False)
+    # Both databases are on the test-only disposable Mongo instance.
+    uri = os.environ["MONGO_URL"]
+    monkeypatch.setenv("ARGOV_DRILL_MONGO_URL", uri)
+    with pytest.raises(SystemExit, match="separate recovery"):
+        drill(plain)
+    monkeypatch.delenv("MONGO_URL")
+    with MongoClient(uri) as mongo:
+        report = drill(plain)
+        assert report["ok"], report
+        db = mongo[report["database"]]
+        try:
+            assert db.organizations.find_one({"org_id": oid})
+            assert db.workspaces.count_documents({}) > 0
+        finally:
+            mongo.drop_database(report["database"])
+        (plain/"workspaces.json.gz").write_bytes(gzip.compress(b"[]"))
+        failed = drill(plain)
+        assert not failed["ok"] and failed["step"] == "restore"
+        assert failed["database"] not in mongo.list_database_names()

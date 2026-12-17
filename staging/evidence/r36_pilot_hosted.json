@@ -1,0 +1,165 @@
+{
+ "candidate": "832117f",
+ "baseline": "5f50311",
+ "env": "Emergent preview",
+ "orgs": [
+  "503cbda0-ca54-4333-9de1-e8307b723941",
+  "36cbdb62-e1de-407c-977d-1a0c578c8447"
+ ],
+ "results": [
+  {
+   "utc": "2026-12-17T05:31:29Z",
+   "check": "Editor joins by invitation",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "utc": "2026-12-17T05:31:30Z",
+   "check": "Viewer joins by invitation",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "utc": "2026-12-17T05:31:30Z",
+   "check": "Owner alone reads plan limits",
+   "result": "PASS",
+   "detail": "{'limit': 500, 'seats': 10}"
+  },
+  {
+   "utc": "2026-12-17T05:31:30Z",
+   "check": "Editor imports returns.csv",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "utc": "2026-12-17T05:31:31Z",
+   "check": "Editor submits",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "utc": "2026-12-17T05:31:31Z",
+   "check": "Editor cannot approve own document (403)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "utc": "2026-12-17T05:31:31Z",
+   "check": "Owner approves version one",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "utc": "2026-12-17T05:31:31Z",
+   "check": "Separate organisation cannot read it (404)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "utc": "2026-12-17T05:31:32Z",
+   "check": "Owner links approved document and publishes Returns",
+   "result": "PASS",
+   "detail": "[]"
+  },
+  {
+   "utc": "2026-12-17T05:31:32Z",
+   "check": "Viewer cannot run (403)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "AI answer with citation (expect 30 days)",
+   "result": "BLOCKED",
+   "detail": "AI usage not authorised for this run; no model call made"
+  },
+  {
+   "utc": "2026-12-17T05:31:32Z",
+   "check": "Editor refund review is held (403)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "utc": "2026-12-17T05:31:32Z",
+   "check": "Self-approval denied (403)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "utc": "2026-12-17T05:31:32Z",
+   "check": "Viewer cannot approve (403)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "utc": "2026-12-17T05:31:32Z",
+   "check": "Owner approves once",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "utc": "2026-12-17T05:31:32Z",
+   "check": "Approved route runs: Ready for review",
+   "result": "PASS",
+   "detail": "Ready for review"
+  },
+  {
+   "utc": "2026-12-17T05:31:32Z",
+   "check": "Replay rejected (409)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "utc": "2026-12-17T05:31:33Z",
+   "check": "Audit identifies requester, approver and executor",
+   "result": "PASS",
+   "detail": "{'requested_by': 'user_3NV51sgp75kRD4GXH7n4CVB9hc3', 'decided_by': 'alice+clerk_test@example.com', 'used_by': 'bob+clerk_test@example.com'}"
+  },
+  {
+   "utc": "2026-12-17T05:31:33Z",
+   "check": "Viewer cannot edit (403)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "utc": "2026-12-17T05:31:33Z",
+   "check": "Viewer cannot open Operations (403)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "utc": "2026-12-17T05:31:33Z",
+   "check": "Operations export omits private input",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "utc": "2026-12-17T05:31:33Z",
+   "check": "Editor cannot read the separate organisation",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "utc": "2026-12-17T05:31:33Z",
+   "check": "Viewer cannot read the separate organisation",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "utc": "2026-12-17T05:31:34Z",
+   "check": "Removing Viewer stops access immediately",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Response headers recorded",
+   "result": "INFO",
+   "detail": "{\"Cache-Control\": \"no-store, no-cache, must-revalidate\", \"referrer-policy\": \"no-referrer\", \"x-content-type-options\": \"nosniff\", \"studio:Cache-Control\": \"no-store, no-cache, must-revalidate\", \"studio:referrer-policy\": \"no-referrer\", \"studio:x-content-type-options\": \"nosniff\"}"
+  },
+  {
+   "utc": "2026-12-17T05:31:34Z",
+   "check": "Readiness endpoint healthy",
+   "result": "PASS",
+   "detail": "200"
+  }
+ ]
+}

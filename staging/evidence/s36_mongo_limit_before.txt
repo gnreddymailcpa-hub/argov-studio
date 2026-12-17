@@ -1,0 +1,3 @@
+MongoDB open-file soft limit 1024
+Below 64000. Request a persistent platform increase before heavy tests.
+exit 1
