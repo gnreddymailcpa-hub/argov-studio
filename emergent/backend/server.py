@@ -58,6 +58,30 @@ async def readyz():
     return JSONResponse({"ok": ready}, status_code=200 if ready else 503, headers=headers)
 
 
+class ApiProtection:
+    """Apply the same privacy headers to successes, redirects and denied requests."""
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope["path"].startswith("/api/"):
+            return await self.app(scope, receive, send)
+        from starlette.datastructures import MutableHeaders
+
+        async def protected(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["Cache-Control"] = "no-store"
+                headers["X-Content-Type-Options"] = "nosniff"
+                headers["Referrer-Policy"] = "no-referrer"
+            await send(message)
+
+        if len(Request(scope).query_params.getlist("org")) > 1:
+            response = JSONResponse({"error": "Choose one organization."}, 400)
+            return await response(scope, receive, protected)
+        await self.app(scope, receive, protected)
+
+
 class MaintenanceMiddleware:
     def __init__(self, app):
         self.app = app
@@ -84,6 +108,9 @@ app.include_router(governance_router)
 app.include_router(tenant_router)
 app.include_router(studio_router)
 app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=[], allow_methods=["GET", "POST", "PUT"], allow_headers=["*"])
+
+
+app.add_middleware(ApiProtection)
 
 
 @app.on_event("startup")

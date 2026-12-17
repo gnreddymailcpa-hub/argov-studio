@@ -77,11 +77,12 @@ export function TenantPanel({api,getToken}){
     </div>
     <section>
       <h2>Staging checks</h2>
-      <button onClick={async()=>{setChecks(null);try{setChecks(await api("/release-check",getToken));}catch(e){setError(e.message);}}}>Check deployment</button>
+      <button onClick={async()=>{setChecks(null);setError("");try{setChecks(await api("/release-check",getToken));}catch(e){setError(e.message);}}}>Check deployment</button>
       {checks&&<>
+        <p role="status"><strong>{checks.ready ? "Automated checks passed" : "Review required"}</strong> · {Object.values(checks.checks).filter(Boolean).length} of {Object.keys(checks.checks).length} passed</p>
         <p>Configured commit · {checks.revision||"Unknown"}</p>
         {Object.entries(checks.checks).map(([k,v])=><p key={k}>{k} · {v?"Pass":"Review"}</p>)}
-        <p>Confirm the running code matches the configured commit before acceptance.</p>
+        <p>Confirm the running commit, restore results and independent security review before release.</p>
       </>}
     </section>
     {error&&<p role="alert">{error}</p>}

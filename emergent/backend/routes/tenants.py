@@ -76,5 +76,7 @@ async def release_check(request: Request, ident: Identity = Depends(limited)):
               "Expected collections present":not missing,
               "No active restore":clean,
               "Verified administrator session":True}
+    from core.assurance import security_checks
+    checks.update(security_checks(request.app.state))
     return j({"checks":checks,"revision":revision if checks["Release identifier configured"] else None,
               "ready":all(checks.values())})
