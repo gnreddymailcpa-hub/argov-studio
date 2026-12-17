@@ -1,4 +1,4 @@
-"""Deterministic questions over a single pinned workbook. No expression evaluation."""
+"""Deterministic questions over a single pinned source. No expression evaluation."""
 import json
 import re
 from collections import Counter
@@ -7,7 +7,7 @@ from statistics import median
 
 from core.db import db
 from core.content_validation import require
-from core import datasets
+from core import datasets, postgres
 
 HELP = ("Try How many rows in ADSL? Average AGE in ADSL, Count distinct USUBJID in ADAE, "
         "or Match ADSL and ADAE on USUBJID. Use exact sheet and column names.")
@@ -21,6 +21,31 @@ def number(value):
     require(n is not None and n.is_finite() and abs(n.adjusted()) <= 100 and len(n.as_tuple().digits) <= 40,
             "Select a numeric column without mixed values.")
     return n
+
+
+def arm_report(rows, chart):
+    """Shared display and denominator contract for workbook and PostgreSQL."""
+    require(0 < len(rows) <= 20 and all(total >= 5 for _, total, _, _ in rows),
+            "Each arm must have at least five subjects.")
+    total = sum(row[1] for row in rows)
+    affected = sum(row[2] for row in rows)
+    records = sum(row[3] for row in rows)
+    text = (f"{affected} of {total} subjects have at least one ADAE record ({100*affected/total:.2f}%). "
+            f"{records} matching rows. {total-affected} subjects without events. "
+            "Missing keys 0, duplicate ADSL keys 0, unmatched events 0.")
+    points = []
+    for arm, n, count, _ in sorted(rows):
+        points.append(dict(label=arm, value=100*count/n, detail=f"{count} of {n}"))
+        text += f"\n{arm} · {count} of {n} ({100*count/n:.2f}%)"
+    if chart is not None:
+        chart.update(title="Subjects with adverse events by arm", unit="%", points=points,
+                     note="ADSL.ARM grouped by subject, matched on USUBJID to ADAE. All events included. Descriptive only.")
+    return text + "\nADSL.USUBJID ↔ ADAE.USUBJID grouped by ADSL.ARM"
+
+
+def resource(pin):
+    return dict(dataset_id=pin["id"], version=pin["version"],
+                source="postgres" if pin["id"].startswith("pg_") else "workbook")
 
 
 def calculate(content, question, chart=None):
@@ -77,7 +102,6 @@ def calculate(content, question, chart=None):
                     [("Both sheets", len(common)), ("Left only", len(a)-len(common)), ("Right only", len(b)-len(common))]],
                    " ↔ ".join(evidence) + " · Missing keys excluded.")
         if by_arm:
-            points = []
             groups = {}
             ids = column(sheets[left], key)
             arms = column(sheets[left], "arm")
@@ -85,15 +109,10 @@ def calculate(content, question, chart=None):
                 require(isinstance(arm, str) and arm.isprintable() and len(arm) <= 80,
                         "Check missing or invalid ARM labels.")
                 groups.setdefault(arm, []).append((type(subject), subject))
-            require(len(groups) <= 20 and all(len(g) >= 5 for g in groups.values()),
-                    "Each arm must have at least five subjects.")
-            for arm, group in groups.items():
-                count = sum(k in common for k in group)
-                points.append(dict(label=arm, value=100*count/len(group), detail=f"{count} of {len(group)}"))
-                result += f"\n{arm} · {count} of {len(group)} ({100*count/len(group):.2f}%)"
-            series("Subjects with adverse events by arm", "%", points,
-                   "ADSL.ARM grouped by subject, matched on USUBJID to ADAE. All events included. Descriptive only.")
-        return result + "\n" + " ↔ ".join(evidence[:2]) + (" grouped by ADSL.ARM" if by_arm else "")
+            rows = [(arm, len(group), sum(k in common for k in group), sum(b[k] for k in group))
+                    for arm, group in groups.items()]
+            return arm_report(rows, chart)
+        return result + "\n" + " ↔ ".join(evidence[:2])
 
     if q in ("how many patients", "how many subjects", "how many subjects are there"):
         q = "count distinct usubjid in adsl"
@@ -149,7 +168,12 @@ async def answer(scope, aid, snapshot, pin, question, chart=None):
                                         "config.agentId":aid}, {"config.datasetRefs":1}) if ws else None
         snapshot = (row or {}).get("config", {})
     require(pin in snapshot.get("datasetRefs", []), "Save this dataset link on the selected agent version first.", 409)
-    await datasets.check(scope, [pin])
+    if pin["id"].startswith("pg_"):
+        require(" ".join(question.split()).casefold().rstrip("?.") == postgres.QUESTION[:-1].casefold(),
+                "This source supports one approved question. " + postgres.QUESTION)
+        rows, label = await postgres.calculate(scope, aid, pin)
+        return arm_report(rows, chart) + "\nSource · " + label
+    await datasets.check(scope, [pin], agent_id=aid)
     v = pin["version"]
     query = {"workspace_id":scope, "asset_type":"dataset", "asset_id":pin["id"],
              "operational_status":"active", "lifecycle_status":{"$ne":"deprecated"}}

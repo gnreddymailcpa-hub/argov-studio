@@ -2,7 +2,7 @@ let flowSession=null,flowIndex=0
 function stopFlowSession(){
  if(flowSession){flowSession.cancelled=true;clearTimeout(flowSession.timer);flowSession=null}
 }
-const kinds={team:'Run team',text:'Format text',branch:'Condition',review:'Owner review',approval:'Confirm in this tab',ai:'Ask agent',local:'Local tool',remote:'REST or MCP'}
+const kinds={incidence:'Adverse events by arm',team:'Run team',text:'Format text',branch:'Condition',review:'Owner review',approval:'Confirm in this tab',ai:'Ask agent',local:'Local tool',remote:'REST or MCP'}
 function newNode(type){
  return {type,value:type==='text'?'{{value}}':'',...(type==='branch'?{yes:[],no:[]}:{})}
 }
@@ -25,9 +25,15 @@ async function flowAI(x,prompt,s,retries){
  await new Promise(resolve=>setTimeout(resolve,1000*2**attempt))
  }
 }
+function hasIncidence(nodes){
+ return nodes.some(n=>n.type==='incidence'||(n.type==='branch'&&(hasIncidence(n.yes)||hasIncidence(n.no))))
+}
 async function runSavedFlow(f,s){
  const simple=nodes=>Array.isArray(nodes)&&nodes.every(n=>['text','review'].includes(n.type)||(n.type==='branch'&&simple(n.yes)&&simple(n.no)))
- if(!simple(f.nodes)){
+ if(hasIncidence(f.nodes)){
+  if(f.nodes.at(-1)?.type!=='incidence'||!simple(f.nodes.slice(0,-1)))throw Error('Place the calculation last, after server routing steps only.')
+  if(!f.nodes.at(-1).dataset)throw Error('Choose a linked dataset.')
+ }else if(!simple(f.nodes)){
   const review=nodes=>nodes.some(n=>n.type==='review'||(n.type==='branch'&&(review(n.yes)||review(n.no))))
   if(review(f.nodes))throw Error('Owner review requires a server route. Use only conditions and text with this step.')
   return walkFlow(f.nodes,s.input,s)
@@ -161,8 +167,15 @@ function flowPage(){
  field(card,'Compare text · ignores case',n,'value')
  for(let k of ['yes','no']){let path=el(card,'div');path.style.cssText='margin:10px 0;border-left:2px solid #dcd1fb;padding-left:9px';el(path,'b',k==='yes'?'Yes ↓':'No ↓');lane(path,n[k],depth+1)}
  el(card,'small','Both paths rejoin below.')
+ }else if(n.type==='incidence'){
+ const refs=x.datasetRefs||[]
+ el(card,'p','Use as the final step. Counts each subject once across all event records. No AI call or scheduling.')
+ const menu=pick(card,[['','Choose a linked dataset'],...refs.map(ref=>[ref.id,(ref.id.startsWith('pg_')?'PostgreSQL':'Workbook')+' · #'+ref.id.slice(0,8)+' · v'+ref.version])],
+  refs.find(ref=>ref.id===n.dataset?.id&&ref.version===n.dataset?.version)?.id||'',id=>{n.dataset=refs.find(ref=>ref.id===id);saveFlow()})
+ menu.setAttribute('aria-label','Linked dataset')
+ if(!refs.length)el(card,'small','Link an approved source in Knowledge Base → Dataset Library first.')
  }else if(n.type==='review'){
- el(card,'p','When this path matches, a different owner must approve the saved route in Governance before results are released. Text and condition steps only.')
+ el(card,'p','When this path matches, a different owner must approve the saved route in Governance before results are released. Use server routing steps and an optional final calculation.')
  }else if(n.type==='team'){
  pick(card,[['','Choose a team'],...teams.map(t=>[t.id,t.name])],n.team,v=>{n.team=v;saveFlow()})
  if(!teams.length)action(card,'Create a team',()=>go('p14'))
@@ -180,7 +193,7 @@ function flowPage(){
  if(['ai','local'].includes(n.type))pick(card,[['stop','Stop on error'],['skip','Keep previous value on error']],n.skip?'skip':'stop',v=>{n.skip=v==='skip';saveFlow()})
  })
  let r=el(parent,'div','','row')
- let menu=pick(r,Object.entries(kinds).filter(([k])=>depth<3||k!=='branch'),'text',()=>{})
+ let menu=pick(r,Object.entries(kinds).filter(([k])=>(depth<3||k!=='branch')&&(!depth||k!=='incidence')),'text',()=>{})
  action(r,'＋ Add step',()=>{nodes.push(newNode(menu.value));saveFlow();draw()})
  }
  draw()
@@ -219,6 +232,7 @@ function flowPage(){
  }catch(e){feedback.textContent=e.message}
  }
  action(section,'Schedule on server',async()=>{
+ if(hasIncidence(f.nodes)){feedback.textContent='Run this calculation manually.';return}
  if(cloud.pending&&!cloud.saving)await flush()
  if(cloud.saving||cloud.pending||cloud.conflict||!x.agentId){feedback.textContent='Wait for your changes to save.';return}
  await refreshJobs({agentId:x.agentId,version:cloud.version,index:x.flows.indexOf(f),minutes:+interval.value})
@@ -239,7 +253,7 @@ function flowPage(){
    panel.replaceChildren()
    if(body)el(panel,'p','Routing policy saved').setAttribute('role','status')
    el(panel,'h2','Server routing')
-   el(panel,'small','Applies to saved text and condition routes in this workspace. AI, teams and connected tools run interactively under separate permissions.')
+   el(panel,'small','Applies to saved routes and linked calculations in this workspace. AI, teams and connected tools run interactively under separate permissions.')
    const policy=data.policy
    if(data.owner){
     const mode=pick(panel,[['scheduled','Manual and scheduled'],['manual','Manual only'],['review','Owner approval for every run'],['paused','Pause server routing']],policy.mode,()=>{})
@@ -275,6 +289,7 @@ function flowPage(){
  function finish(msg){status.textContent=msg;lock(false);flowSession=null}
  function begin(minutes){
  if(locked||!f.nodes.length){status.textContent='Add a step first';return}
+ if(minutes&&hasIncidence(f.nodes)){status.textContent='Run this calculation manually.';return}
  if(minutes&&!confirm('Run every '+minutes+' minutes while this page is open? AI runs may incur charges.'))return
  lock(true)
  let s=flowSession={agent:x,input:f.input,cancelled:false}

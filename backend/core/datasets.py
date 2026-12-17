@@ -4,7 +4,7 @@ import json
 
 from fastapi import HTTPException
 
-from core import safe
+from core import safe, postgres
 from core.db import db
 from core.document_import import parse
 from core.knowledge import READERS
@@ -80,6 +80,7 @@ async def manage(tenant, ident, data):
                 item["history"] = [dict(number=v["number"], name=v["content"]["name"], uploadedAt=v.get("at"),
                                         profile=v["content"]["profile"]) for v in item["history"]]
                 items.append(item)
+        items.extend(await postgres.catalog(tenant.tenant_id))
         return dict(items=items, personal=tenant.personal, role=tenant.role)
     require(action in ("preview", "create", "edit", "submit", "approve", "reject", "deprecate"), "Invalid action.")
     payload = {**data, "kind": "dataset"}
@@ -100,7 +101,7 @@ async def manage(tenant, ident, data):
     return await change(tenant, ident, payload, ("dataset",))
 
 
-async def check(scope, refs, existing=()):
+async def check(scope, refs, existing=(), agent_id=None):
     require(isinstance(refs, list) and len(refs) <= 5, "Link up to five datasets.")
     seen = set()
     for ref in refs:
@@ -109,6 +110,9 @@ async def check(scope, refs, existing=()):
         seen.add(ref["id"])
         # A withdrawn pin must not block unrelated saves. Always recheck publication.
         if ref in existing:
+            continue
+        if ref["id"].startswith("pg_"):
+            await postgres.resolve(scope, agent_id, ref)
             continue
         query = {"workspace_id": scope, "asset_type": "dataset", "asset_id": ref["id"],
                  "operational_status": "active", "lifecycle_status": {"$ne": "deprecated"}}

@@ -1,0 +1,6 @@
+XLSX duplicate, agent choice, auto-open, cancel, v2, v1 pin and calculation PASS
+Download filtered CSV PASS
+Download report PASS
+No matches and widths PASS
+Separate dataset and original link PASS
+Published chat, references, v1 over draft v2, AI isolation, reload, ambiguous and draft-only links PASS

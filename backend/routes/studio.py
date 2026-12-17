@@ -349,7 +349,7 @@ async def publish_gate(wid, agents_in, ident, role):
     previous_configs = {r["config"].get("agentId"): r["config"] for r in await db.agents.find({"workspace_id": wid, "version": ws["version"]}).to_list(None)} if ws else {}
     prev = {aid: config.get("published") for aid, config in previous_configs.items()}
     for a in agents_in:
-        await datasets.check(wid, a.get("datasetRefs", []), previous_configs.get(a["agentId"], {}).get("datasetRefs", []))
+        await datasets.check(wid, a.get("datasetRefs", []), previous_configs.get(a["agentId"], {}).get("datasetRefs", []), a["agentId"])
         refs = a.get("knowledgeRefs",[])
         if not isinstance(refs,list) or len(refs)>5 or any(
             not isinstance(r,dict) or not isinstance(r.get("id"),str) or type(r.get("version")) is not int for r in refs
@@ -365,7 +365,7 @@ async def publish_gate(wid, agents_in, ident, role):
             changes.append((a["agentId"], None, None, None))
             continue
         if isinstance(snap, dict):
-            await datasets.check(wid, snap.get("datasetRefs", []))
+            await datasets.check(wid, snap.get("datasetRefs", []), agent_id=a["agentId"])
         if isinstance(snap,dict) and "knowledgeRefs" in snap:
             await knowledge.resolve(wid,snap["knowledgeRefs"])
         decision = None
@@ -636,7 +636,15 @@ async def connections_api(request: Request, ident: Identity = Depends(limited)):
     result = {}
     aid = body.get("agentId")
     try:
-        if action == "authorize" and provider in lib.OAUTH:
+        if provider == "postgres":
+            from fastapi import HTTPException
+            from core import postgres
+            try:
+                result = await postgres.manage(d, lib.pg_profile(scope, key, digest), action, aid)
+            except HTTPException as exc:
+                await Audit.log(scope, ident.email, "connection_failed", key)
+                return j({"error": exc.detail}, exc.status_code)
+        elif action == "authorize" and provider in lib.OAUTH:
             result["url"] = await lib.start(provider, d, ident.user_id)
         elif action == "disconnect":
             await lib.save(d, token=None, agents=[], binding=new_id(), pending=None, check=None)
@@ -976,7 +984,7 @@ async def execute_agent(request, ident, body):
                 set(pin) != {"id","version"} or not isinstance(pin["id"],str) or not 0 < len(pin["id"]) <= 100 or type(pin["version"]) is not int:
             return j({"error": "Choose a dataset and ask one short question."}, 400)
         query = {"input": question, "instructions": "Local dataset analysis " + json.dumps(pin, sort_keys=True)}
-        resource = {"dataset_id":pin["id"], "version":pin["version"]}
+        resource = analytics.resource(pin)
         if exporting:
             spec = report_export.selection(body["export"])
             resource.update(run=spec["run"], format=spec["format"], selection_hash=gov._hash(spec))

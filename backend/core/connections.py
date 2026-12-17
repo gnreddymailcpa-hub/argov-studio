@@ -14,7 +14,7 @@ from cryptography.fernet import InvalidToken
 from core.sovereignty import vault
 from pymongo.errors import DuplicateKeyError
 
-from core import connectors
+from core import connectors, postgres
 from core.db import db, new_id
 
 MS = "https://login.microsoftonline.com/organizations/oauth2/v2.0/"
@@ -30,7 +30,7 @@ READ = {
 }
 
 
-def profiles(scope):
+def profiles(scope, *, private_pg=False):
     try:
         rows = json.loads(os.getenv("ARGOV_CONNECTIONS", "[]"))
     except ValueError:
@@ -45,6 +45,11 @@ def profiles(scope):
         # Server credentials are keyed by ID, so duplicates across tenants fail closed.
         if sum(isinstance(r, dict) and r.get("id") == key for r in rows) != 1:
             continue
+        if provider == "postgres" and isinstance(p.get("label"), str) and postgres.valid(p):
+            row = dict(id=key, label=p["label"], kind="PostgreSQL", url="Read-only approved views",
+                       operation="Adverse events by arm", cutoff=p["cutoff"], version=p["version"])
+            result[key] = (provider, p if private_pg else row, postgres.digest(p))
+            continue
         if provider not in (*READ, "postgrest", "mcp") or not isinstance(p.get("label"), str):
             continue
         op = p.get("operation") if provider == "mcp" else provider+"_read"
@@ -57,6 +62,13 @@ def profiles(scope):
         digest = hashlib.sha256(json.dumps([scope, provider, row, p.get("version"), os.getenv("ARGOV_"+provider.upper()+"_CLIENT_ID")]).encode()).hexdigest()
         result[key] = (provider, row, digest)
     return result
+
+
+def pg_profile(scope, key, fingerprint):
+    provider, profile, actual = profiles(scope, private_pg=True)[key]
+    if provider != "postgres" or actual != fingerprint:
+        raise ValueError
+    return profile
 
 
 def oauth_config(provider, scope):
@@ -101,6 +113,8 @@ async def save(d, **changes):
 async def listing(scope, aid=None):
     result = {}
     for key, (provider, row, digest) in profiles(scope).items():
+        if aid and provider == "postgres":
+            continue  # never expose a database as an HTTP or model tool
         d = await state(scope, key, digest)
         connected = ready(provider, d)
         if aid:
@@ -165,6 +179,8 @@ async def credential(provider, d):
 
 async def run(scope, row, args, aid=None, rev=None):
     provider, fixed, digest = profiles(scope)[row["id"]]
+    if provider == "postgres":
+        raise ValueError
     d = await state(scope, row["id"], digest)
     if not ready(provider, d) or (not aid and rev != d["rev"]):
         raise ValueError

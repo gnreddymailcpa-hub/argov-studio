@@ -1,0 +1,14 @@
+11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatched events 0.
+Pilot · 6 of 10 (60.00%)
+Reference · 5 of 10 (50.00%)
+ADSL.USUBJID ↔ ADAE.USUBJID grouped by ADSL.ARM
+PostgreSQL parity and rejection cases passed
+2026-12-17 15:55:43,605 - httpx - INFO - HTTP Request: POST https://testserver/api/connections?org=a2202d9f-63e3-4ece-8058-4069d1abe53c "HTTP/1.1 200 OK"
+2026-12-17 15:55:43,757 - httpx - INFO - HTTP Request: POST https://testserver/api/datasets?org=a2202d9f-63e3-4ece-8058-4069d1abe53c "HTTP/1.1 200 OK"
+2026-12-17 15:55:43,815 - httpx - INFO - HTTP Request: POST https://testserver/api/run?org=a2202d9f-63e3-4ece-8058-4069d1abe53c "HTTP/1.1 200 OK"
+2026-12-17 15:55:43,982 - httpx - INFO - HTTP Request: POST https://testserver/api/workflows/run?org=a2202d9f-63e3-4ece-8058-4069d1abe53c "HTTP/1.1 200 OK"
+2026-12-17 15:55:44,004 - httpx - INFO - HTTP Request: POST https://testserver/api/connections?org=a2202d9f-63e3-4ece-8058-4069d1abe53c "HTTP/1.1 200 OK"
+2026-12-17 15:55:44,009 - httpx - INFO - HTTP Request: POST https://testserver/api/datasets?org=a2202d9f-63e3-4ece-8058-4069d1abe53c "HTTP/1.1 200 OK"
+2026-12-17 15:55:44,070 - httpx - INFO - HTTP Request: POST https://testserver/api/datasets?org=a2202d9f-63e3-4ece-8058-4069d1abe53c "HTTP/1.1 200 OK"
+2026-12-17 15:55:44,104 - httpx - INFO - HTTP Request: POST https://testserver/api/run?org=a2202d9f-63e3-4ece-8058-4069d1abe53c "HTTP/1.1 409 Conflict"
+PostgreSQL published chat, saved workflow and revocation after reload PASS

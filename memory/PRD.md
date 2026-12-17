@@ -178,3 +178,10 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - One unplanned $0.00011 AI call (test request without dataset field).
 - Flaky test_stage39 "001"; Mongo restarted at 1024 again.
 - Report: staging/STAGE42_PUBLISHED_CHAT_8f670eb.md
+
+## 2026-12-17 — f2394af Stages 42-43
+- psycopg 3.2.13 installed. Tests: 84 passed.
+- PostgreSQL drill and browser harnesses PASS (PG15, user pgdrill).
+- Hosted Excel routes 13/13.
+- Hosted PostgreSQL BLOCKED (not provisioned).
+- Report: staging/STAGE43_ACCEPTANCE_f2394af.md

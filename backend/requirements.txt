@@ -132,3 +132,6 @@ zipp==4.1.2
 pypdf==6.21.4
 python-docx==1.2.0
 openpyxl==3.1.5
+
+# Stage 43 approved PostgreSQL views
+psycopg[binary]==3.2.13

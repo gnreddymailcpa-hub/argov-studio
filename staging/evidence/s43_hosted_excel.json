@@ -1,0 +1,70 @@
+{
+ "candidate": "f2394af",
+ "results": [
+  {
+   "check": "Connection library lists no PostgreSQL profile (unprovisioned)",
+   "result": "PASS",
+   "detail": "{\"connections\": []}"
+  },
+  {
+   "check": "Owner saves two routes ending in 'Adverse events by arm' (Excel source)",
+   "result": "PASS",
+   "detail": "[]"
+  },
+  {
+   "check": "Manual route returns 11 of 20, Pilot 6/10, Reference 5/10",
+   "result": "PASS",
+   "detail": "11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatched events 0"
+  },
+  {
+   "check": "Owner-review route held for Editor",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Editor cannot self-approve",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Other Owner approves",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Approved route reruns once with the same result",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Replay refused",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Viewer cannot run route",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Route with incidence step cannot be scheduled",
+   "result": "PASS",
+   "detail": "400 'Use only text and branch steps for background schedules.' (rechecked with full payload)"
+  },
+  {
+   "check": "Published chat on Excel still answers 11 of 20 (Stage 42 regression)",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Unapproved question refused without model fallback",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Zero AI usage across all checks",
+   "result": "PASS",
+   "detail": ""
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatched events 0.
+Pilot · 6 of 10 (60.00%)
+Reference · 5 of 10 (50.00%)
+ADSL.USUBJID ↔ ADAE.USUBJID grouped by ADSL.ARM
+PostgreSQL parity and rejection cases passed
