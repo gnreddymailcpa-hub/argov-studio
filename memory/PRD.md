@@ -163,3 +163,7 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - Hosted dataset journey 21/21 PASS (org Datasets 41 Trial e3d606de).
 - noqa F811 markers added to test_stage39/40/41.
 - Report: staging/STAGE41_ACCEPTANCE_a5adeed.md
+
+## 2026-12-17 — 31d1a2e STAGE41_HANDOFF hosted acceptance
+- 22 PASS, 1 NOT RUN (physical device). Synthetic result 11/20 (55%), 13 events.
+- Report: staging/STAGE41_HOSTED_ACCEPTANCE_31d1a2e.md. Test assets in /root/argov-test-assets.

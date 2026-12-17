@@ -1,0 +1,24 @@
+pin {'id': '68573a31-d243-4ef8-9864-e4e47543c8fb', 'version': 1}
+overall 200 11 subjects have at least one ADAE record. All events included. 11 of 20 distinct keys matched (55.00%). 13 matching rows on the right. Left only 9, right only 0. Missing keys excluded left 0, right 0. Exact matches by value and type.
+ADSL.USUBJID ↔ ADAE.USUBJID
+Source · Argov-41-synthetic.xlsx v1 | usage events added 0 | cost None
+latest audit null
+match 11 of 20 distinct keys matched (55.00%). 13 matching rows on the right. Left only 9, right only 0. Missing keys excluded left 0, right 0. Exact matches by value and type.
+ADSL.USUBJID ↔ ADAE.USUBJID
+Source · Argov-41-synthetic.xlsx v1
+missing ADSL · 0 missing cells in 20 rows
+Source · Argov-41-synthetic.xlsx v1
+viewer run 403 viewer preview 403
+outsider list 403 outsider run 403
+editor uploads private v2 200
+pin after private v2 [{'id': '68573a31-d243-4ef8-9864-e4e47543c8fb', 'version': 1}] | run still uses v1 11 subjects have at least one ADAE record. All events included. 11 of 20 distinct keys matched (55.00%). 13 matching rows on the right. Left only 9, right only 0. Missing keys excluded left 0, right 0. Exact matches by value and type.
+ADSL.USUBJID ↔ ADAE.USUBJID
+Source · Argov-41-synthetic.xlsx v1
+v2 pin attempt 409
+EXECUTION AUDIT in execution_audit {"event_id": "2159d400-50f4-48be-ac93-c20be844b431", "execution_id": "906c9e39-35db-46e1-af5a-afc23c56b1f0", "tenant_id": "org-baafcdf2-68de-4dee-b538-9a149b3b439a", "step": "dataset", "agent_id": "71b669d1-97e1-4e94-8aad-95fc328391c1", "agent_version": 2, "agent_name": "Synthetic analyst", "kind": "Chat", "mode": "draft", "published_version": null, "model": "local:dataset", "tool_name": "dataset_analysis", "decision": {"effect": "MONITOR", "reasons": ["Draft test run (browser configuration) is monitored."], "policy_ids": []}, "outcome": "completed", "input_hash": "7d35a6c8d2aacfbc2c8a3d3ca270
+AFTER RESTART pin {'id': '68573a31-d243-4ef8-9864-e4e47543c8fb', 'version': 1} | calc 11 subjects have at least one ADAE record. All events included. 11 of 20 distinc
+bob before revoke 200
+revoke bob 200 | bob next request 403 403
+withdraw by Owner 200 {'id': '68573a31-d243-4ef8-9864-e4e47543c8fb'}
+linked version after withdrawal 409 Remove or replace the unavailable dataset version.
+unrelated save after withdrawal 200
