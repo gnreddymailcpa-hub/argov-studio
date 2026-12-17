@@ -1,0 +1,37 @@
+--- a/emergent/frontend/craco.config.js	2026-12-10 12:59:37.000000000 +0000
++++ b/emergent/frontend/craco.config.js	2026-12-17 05:37:40.931682335 +0000
+@@ -137,6 +137,16 @@
+   },
+ };
+ 
++// Same embedding origins as the backend STUDIO_FRAME_ANCESTORS; script sources stay open for Clerk and the dev server
++const SECURITY_HEADERS = {
++  "Content-Security-Policy": "frame-ancestors 'self' https://app.emergent.sh https://emergent.sh https://www.emergent.sh; object-src 'none'; base-uri 'self'; form-action 'self'",
++  "X-Content-Type-Options": "nosniff",
++  "Referrer-Policy": "strict-origin-when-cross-origin",
++  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
++  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
++};
++
++
+ webpackConfig.devServer = (devServerConfig) => {
+   // Add health check endpoints if enabled
+   if (config.enableHealthCheck && setupHealthEndpoints && healthPluginInstance) {
+@@ -155,6 +165,7 @@
+     };
+   }
+ 
++  devServerConfig.headers = { ...devServerConfig.headers, ...SECURITY_HEADERS };
+   return devServerConfig;
+ };
+ 
+--- a/emergent/backend/server.py	2026-12-17 05:28:37.540677863 +0000
++++ b/emergent/backend/server.py	2026-12-17 05:38:20.844682663 +0000
+@@ -74,6 +74,7 @@
+                 headers["Cache-Control"] = "no-store"
+                 headers["X-Content-Type-Options"] = "nosniff"
+                 headers["Referrer-Policy"] = "no-referrer"
++                headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+             await send(message)
+ 
+         if len(Request(scope).query_params.getlist("org")) > 1:

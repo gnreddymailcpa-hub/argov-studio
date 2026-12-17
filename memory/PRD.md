@@ -136,3 +136,11 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - Pilot 24/24.
 - Failures: Mongo limit 1024 (platform); React shell lacks security headers / no HSTS.
 - Report: staging/STAGE36_ACCEPTANCE_832117f.md
+
+## 2026-12-17 — Stage 36 final remediation
+- Security headers added to craco devServer (all frontend routes) and HSTS on /api.
+- Real AI retrieval: 30 days, cites returns.csv v1, 335/22 tokens, $0.000169.
+- Suspended Owner is denied approval.
+- Tests: 64 passed.
+- Patch for Codex: staging/sync/stage36_headers.patch.
+- MongoDB support request: staging/SUPPORT_REQUEST_MONGODB_NOFILE.md
