@@ -2112,3 +2112,83 @@ def test_stage33_returns_journey(client, fake_llm):
     request("GET", "governance/operations", "V", expected=403)
     report = request("GET", "governance/operations", "A", scope=q + "&export=true")
     assert report["events"] and "case-33-private" not in str(report)
+
+
+def test_stage34_readiness(client, monkeypatch):
+    from core import gate
+    from pymongo.errors import ServerSelectionTimeoutError
+    import server
+
+    def check(ready):
+        assert client.get("/api/healthz").status_code == 200
+        r = client.get("/api/readyz")
+        assert r.status_code == (200 if ready else 503)
+        assert r.json() == {"ok": ready} and r.headers["cache-control"] == "no-store"
+        if not ready:
+            assert r.headers["retry-after"] == "10"
+
+    check(True)
+    # State stores attributes dynamically. Restore the original flag explicitly.
+    previous = server.app.state.reconciled
+    try:
+        server.app.state.reconciled = False
+        check(False)
+    finally:
+        server.app.state.reconciled = previous
+    check(True)
+    async def outage(db):
+        raise ServerSelectionTimeoutError("private database details")
+    with monkeypatch.context() as patch:
+        patch.setattr(gate, "active", outage)
+        check(False)
+    check(True)
+    db = DB()
+    marker = db.restore_journal.insert_one({"state": "applying"}).inserted_id
+    try:
+        check(False)
+    finally:
+        db.restore_journal.delete_one({"_id": marker})
+    check(True)
+
+
+def test_stage34_recovery_drill(client, tmp_path, monkeypatch):
+    from scripts.recovery_drill import drill
+    from scripts.portable import transfer
+    from cryptography.fernet import Fernet
+    import gzip
+
+    call = call_as(client)
+    oid, q = _setup_org(call, "Recovery pilot")
+    assert _save(call, q, [dict(nameInput="Returns", goal="Returns", steps=["Review"])])[0] == 200
+    root = Path(__file__).resolve().parent.parent
+    def backup(dest):
+        return subprocess.run([sys.executable, "scripts/backup.py", "--out", str(dest)],
+                              cwd=root, capture_output=True, text=True)
+    assert "outside the repository" in backup(root).stderr
+    copy = backup(tmp_path)
+    assert copy.returncode == 0, copy.stderr
+    folder = Path(json.loads(copy.stdout)["backup"])
+    assert folder.stat().st_mode & 0o077 == 0
+    monkeypatch.setenv("ARGOV_TRANSFER_KEY", Fernet.generate_key().decode())
+    transfer(folder, tmp_path/"encrypted", True)
+    plain = tmp_path/"restored"
+    transfer(tmp_path/"encrypted", plain, False)
+    # Both databases are on the test-only disposable Mongo instance.
+    uri = os.environ["MONGO_URL"]
+    monkeypatch.setenv("ARGOV_DRILL_MONGO_URL", uri)
+    with pytest.raises(SystemExit, match="separate recovery"):
+        drill(plain)
+    monkeypatch.delenv("MONGO_URL")
+    with MongoClient(uri) as mongo:
+        report = drill(plain)
+        assert report["ok"], report
+        db = mongo[report["database"]]
+        try:
+            assert db.organizations.find_one({"org_id": oid})
+            assert db.workspaces.count_documents({}) > 0
+        finally:
+            mongo.drop_database(report["database"])
+        (plain/"workspaces.json.gz").write_bytes(gzip.compress(b"[]"))
+        failed = drill(plain)
+        assert not failed["ok"] and failed["step"] == "restore"
+        assert failed["database"] not in mongo.list_database_names()

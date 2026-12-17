@@ -10,13 +10,17 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 from bson import json_util  # noqa: E402
 from core.db import COLLECTIONS, db  # noqa: E402
 
+from scripts.portable import code_root
+
 EXCLUDE = {"connection_vault", "rate_limits", "leases", "inflight"}
 
 
 async def main(out):
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     folder = Path(out) / f"argov-{stamp}"
-    folder.mkdir(parents=True, exist_ok=False)
+    if folder.resolve().is_relative_to(code_root(__file__)):
+        raise ValueError("Keep backups outside the repository")
+    folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     manifest = {"created": stamp, "database": os.environ["DB_NAME"], "collections": {}}
     for name in COLLECTIONS:
         if name in EXCLUDE:

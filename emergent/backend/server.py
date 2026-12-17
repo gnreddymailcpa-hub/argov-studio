@@ -36,12 +36,34 @@ async def healthz():
     return {"ok": True}
 
 
+async def service_ready():
+    from core import gate
+    from core.db import db
+    jobs = getattr(app.state, "jobs", None)
+    if not getattr(app.state, "reconciled", False) or jobs is None or jobs.done():
+        return False
+    return not await gate.active(db)
+
+
+@app.get("/api/readyz")
+async def readyz():
+    from pymongo.errors import PyMongoError
+    try:
+        ready = await asyncio.wait_for(service_ready(), timeout=2)
+    except (PyMongoError, asyncio.TimeoutError):
+        ready = False
+    headers = {"Cache-Control": "no-store"}
+    if not ready:
+        headers["Retry-After"] = "10"
+    return JSONResponse({"ok": ready}, status_code=200 if ready else 503, headers=headers)
+
+
 class MaintenanceMiddleware:
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["path"] == "/api/healthz":
+        if scope["type"] != "http" or scope["path"] in ("/api/healthz", "/api/readyz"):
             return await self.app(scope, receive, send)
         from core import gate
         from core.db import db
@@ -66,6 +88,7 @@ app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=[], all
 
 @app.on_event("startup")
 async def startup():
+    app.state.reconciled = False
     from core.governance import backfill_inventory
     from core import gate
     from core.db import db
@@ -84,6 +107,7 @@ async def startup():
             await reconcile(rebuild=True)
             await db.routing_runs.update_many({"status":"running"},{"$set":{"status":"interrupted"}})
             await db.schedules.update_many({"status": "running"}, {"$set": {"status": "paused", "reason": "Interrupted. Restart this schedule."}})
+        app.state.reconciled = True
     except gate.Locked as e:
         logging.warning("Startup reconciliation skipped: %s", e)
     from core.schedules import worker
