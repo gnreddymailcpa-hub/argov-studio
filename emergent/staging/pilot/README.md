@@ -1,6 +1,6 @@
 # Stage 36 — Private staging pilot
 
-The application baseline is e866b777b9bdee246d868288ce9f646797d3d45f.
+The application baseline is fd7a463db681472c67624aad78a5ee5217b1dfbd.
 This kit adds no runtime code. Keep live payments, external actions and customer
 access disabled. Record the actual imported commit separately from the baseline.
 
