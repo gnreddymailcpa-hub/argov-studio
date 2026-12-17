@@ -1,0 +1,19 @@
+agent 5198d1b1-b48e-4533-b59a-5935725de1c2 datasetRefs [{'id': '430bce1e-a063-4273-ba94-5e29e79cb261', 'version': 1}]
+200 Average AGE in ADSL => {"text": "ADSL.AGE \u00b7 mean\nmean 49.8\n10 populated of 10 rows \u00b7 0 missing\nSource \u00b7 fictional_trial.xlsx v1", "error": null, "chart": {}, "cost_nanousd": null, "usage": null}
+200 Summary AGE in ADSL => {"text": "ADSL.AGE \u00b7 summary\nmin 29 \u00b7 max 70 \u00b7 mean 49.8 \u00b7 median 50 \u00b7 sum 498\n10 populated of 10 rows \u00b7 0 missing\nSource \u00b7 fictional_trial.xlsx v1", "error": null, "chart": {"title": "Numeric summary", "unit": "value", "points": [{"label": "min", "value": 29.0}, {"label": "median", "value": 50.0}, {"label": "mean", "value": 49.8}, {"label": "max", "value": 70.0}], "note": "ADSL.AGE \u00b7 10 populated \u00b7 0 missing \u00b7 Sum excluded from chart"}, "cost
+400 How many subjects had adverse events? => {"text": null, "error": "Check missing, duplicate or unmatched subject IDs before estimating a proportion.", "chart": null, "cost_nanousd": null, "usage": null}
+400 How many subjects had adverse events by arm? => {"text": null, "error": "Check missing, duplicate or unmatched subject IDs before estimating a proportion.", "chart": null, "cost_nanousd": null, "usage": null}
+200 Match ADSL and ADAE on USUBJID => {"text": "3 of 10 distinct keys matched (30.00%). 4 matching rows on the right. Left only 7, right only 1. Missing keys excluded left 0, right 0. Exact matches by value and type.\nADSL.USUBJID \u2194 ADAE.USUBJID\nSource \u00b7 fictional_trial.xlsx v1", "error": null, "chart": {"title": "Distinct key overlap", "unit": "keys", "points": [{"label": "Both sheets", "value": 3}, {"label": "Left only", "value": 7}, {"label": "Right only", "value": 1}], "note": "ADSL.USUBJID \u2194 ADAE.USUBJID \u00b7 
+200 Missing values in ADSL => {"text": "ADSL \u00b7 1 missing cells in 10 rows\nSource \u00b7 fictional_trial.xlsx v1", "error": null, "chart": {"title": "Missing values by column", "unit": "missing", "points": [{"label": "USUBJID", "value": 0}, {"label": "AGE", "value": 0}, {"label": "ARM", "value": 0}, {"label": "SEX", "value": 1}], "note": "ADSL \u00b7 10 rows"}, "cost_nanousd": null, "usage": null}
+200 Count by ARM in ADSL => {"text": "ADSL.ARM \u00b7 count by\nA \u00b7 5\nB \u00b7 5\n10 populated of 10 rows \u00b7 0 missing\nSource \u00b7 fictional_trial.xlsx v1", "error": null, "chart": {"title": "Category counts", "unit": "rows", "points": [{"label": "A", "value": 5}, {"label": "B", "value": 5}], "note": "ADSL.ARM \u00b7 0 missing rows excluded"}, "cost_nanousd": null, "usage": null}
+item keys ['id', 'kind', 'mine', 'owner', 'sharedVersion', 'shareCount', 'revision', 'released', 'version', 'review', 'history', 'deprecated', 'source'] revision 3
+edit v2 200 {'id': '430bce1e-a063-4273-ba94-5e29e79cb261'}
+submit 200 {'id': '430bce1e-a063-4273-ba94-5e29e79cb261'}
+viewer create 403 viewer list 403
+editor approve own 403
+owner approve v2 200 {'id': '430bce1e-a063-4273-ba94-5e29e79cb261'}
+viewer calculate 403
+editor calculate 200
+other org with this dataset ref not visible 403
+bob (not member) reads other org datasets 403
+unlinked v1 pin 409 Save this dataset link on the selected agent version first.

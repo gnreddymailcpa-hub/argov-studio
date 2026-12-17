@@ -157,3 +157,9 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 - 6 files updated; test_stage37.py kept with the local noqa.
 - Document format tests 2/2.
 - Browser: Knowledge Base Import document with a 402-row xlsx -> "Imported returns_test.xlsx - 402 passages" (private version). Evidence: staging/evidence/kb_xlsx_*.jpeg
+
+## 2026-12-17 — a5adeed (Stages 39-41) dataset acceptance
+- Imported 17 files. Tests: 76 passed.
+- Hosted dataset journey 21/21 PASS (org Datasets 41 Trial e3d606de).
+- noqa F811 markers added to test_stage39/40/41.
+- Report: staging/STAGE41_ACCEPTANCE_a5adeed.md

@@ -63,7 +63,7 @@ async def restore_revisions(staged, saved, now):
     """Restore content while retaining live authority and immutable version numbers."""
     for before in saved:
         kind = before["asset_type"]
-        if kind not in ("skill", "template", "knowledge"):
+        if kind not in ("skill", "template", "knowledge", "dataset"):
             continue
         aid = before["asset_id"]
         current = await staged.assets.find_one({"asset_id":aid})
@@ -92,7 +92,7 @@ async def restore_revisions(staged, saved, now):
             raise SystemExit(f"Incomplete history for {aid}")
         desired = old[-1]["content"]
         if history[-1]["content"] != desired:
-            if len(history) >= (10 if kind=="knowledge" else 50):
+            if len(history) >= (10 if kind in ("knowledge", "dataset") else 50):
                 raise SystemExit(f"Cannot safely append restored revision for {aid}. Restore to a separate database.")
             history.append({"number":len(history)+1,"content":desired,"at":now.isoformat()})
         if history != current["revisions"]:

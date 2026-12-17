@@ -7,7 +7,7 @@ import sys
 import zipfile
 
 
-def read(raw, ext):
+def read(raw, ext, structured=False):
     f = io.BytesIO(raw)
     if ext in ("docx", "xlsx"):
         with zipfile.ZipFile(f) as z:
@@ -34,12 +34,20 @@ def read(raw, ext):
                 yield f"Table {i} row {j}", " | ".join(c.text for c in row.cells)
     elif ext == "xlsx":
         from openpyxl import load_workbook
-        book = load_workbook(f, read_only=True, data_only=True, keep_links=False)
+        book = load_workbook(f, read_only=True, data_only=not structured, keep_links=False)
         for sheet in book:
             if sheet.sheet_state == "visible":
-                yield from rows(sheet.title, sheet.iter_rows(values_only=True))
+                if structured:
+                    sheet.reset_dimensions()
+                    yield sheet.title, cells(sheet)
+                else:
+                    yield from rows(sheet.title, sheet.iter_rows(values_only=True))
     elif ext == "csv":
-        yield from rows("CSV", csv.reader(io.StringIO(raw.decode("utf-8-sig"))))
+        reader = csv.reader(io.StringIO(raw.decode("utf-8-sig")), strict=structured)
+        if structured:
+            yield "CSV", reader
+        else:
+            yield from rows("CSV", reader)
     elif ext in ("txt", "md"):
         yield "Text", raw.decode("utf-8-sig")
     else:
@@ -58,9 +66,49 @@ def rows(title, iterator):
             for j,v in enumerate(row) if v is not None and v != "")
 
 
+def cells(sheet):
+    for row in sheet.iter_rows():
+        if any(c.data_type in ("f", "e") for c in row):
+            sys.exit(22)
+        yield [c.value if not hasattr(c.value, "isoformat") else c.value.isoformat() for c in row]
+
+
+def tables(raw, ext):
+    result = []
+    total = size = 0
+    for name, iterator in read(raw, ext, True):
+        headers, records = [], []
+        for row in iterator:
+            values = [None if isinstance(v, str) and not v.strip() else v for v in row]
+            while values and values[-1] is None:
+                values.pop()
+            if not values:
+                continue
+            if not headers:
+                headers = [str(v).strip() if v is not None else "" for v in values]
+                if "" in headers or len({h.casefold() for h in headers}) != len(headers):
+                    sys.exit(23)
+                continue
+            if len(values) > len(headers):
+                sys.exit(23)
+            total += 1
+            if total > 5000 or len(headers) > 100:
+                sys.exit(24)
+            records.append(values + [None] * (len(headers)-len(values)))
+        if records:
+            size += len(json.dumps([name, headers, records], allow_nan=False).encode())
+            if size > 800000 or len(result) >= 20:
+                sys.exit(24)
+            result.append([name, headers, records])
+    return result
+
+
 if __name__ == "__main__":
     resource.setrlimit(resource.RLIMIT_AS, (600000000,600000000))
     resource.setrlimit(resource.RLIMIT_CPU, (7,7))
+    if sys.argv[2:] == ["tables"]:
+        print(json.dumps(tables(sys.stdin.buffer.read(), sys.argv[1])))
+        sys.exit(0)
     passages = []
     size = 0
     limit = 250000 if sys.argv[1] in ('xlsx', 'csv') else 100000
