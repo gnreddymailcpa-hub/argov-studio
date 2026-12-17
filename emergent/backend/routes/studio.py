@@ -25,7 +25,7 @@ from core.identity import Identity, current_identity, same_origin
 
 router = APIRouter(prefix="/api")
 UI = Path(__file__).resolve().parent.parent / "studio_ui"
-SCRIPTS = ['studio.js', 'extensions.js', 'library.js', 'knowledge.js', 'datasets.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
+SCRIPTS = ['studio.js', 'extensions.js', 'library.js', 'knowledge.js', 'datasets.js', 'reports.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
            'activation.js', 'catalog.js', 'provider-ui.js', 'costs.js', 'billing.js', 'market-schema.js', 'marketplace.js', 'privacy.js', 'legal.js']
 MODEL = ("openai", "gpt-4.1-mini")
 UNPORTED = {"billing", "market", "cost-admin", "providers", "admin", "deployment", "operations", "launch", "manual", "activation", "access", "support",
@@ -992,12 +992,13 @@ async def execute_agent(request, ident, body):
         try:
             if decision.grant_id and not await gov.consume_grant(decision.grant_id, actor=ctx):
                 raise HTTPException(409, "Approval expired or already used.")
-            result = await analytics.answer(scope, asset_id, pub["snapshot"] if mode == "published" else None, pin, question)
+            chart = {}
+            result = await analytics.answer(scope, asset_id, pub["snapshot"] if mode == "published" else None, pin, question, chart)
         except HTTPException as exc:
             await gov.audit(execution_id, ctx, agent, "dataset", decision, "refused")
             return j({"error": exc.detail}, exc.status_code)
         await gov.audit(execution_id, ctx, agent, "dataset", decision, "completed")
-        return j({"text": result, "executionId": execution_id})
+        return j({"text": result, "executionId": execution_id, "chart": chart})
     cap = round(float(os.environ["STAGING_AI_BUDGET_USD"]) * 1e9)
     try:
         ticket = await meter.reserve(scope, name, body, 30, cap, route.get("rates"), model_id)

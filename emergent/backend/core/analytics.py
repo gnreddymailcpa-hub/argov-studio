@@ -23,7 +23,11 @@ def number(value):
     return n
 
 
-def calculate(content, question):
+def calculate(content, question, chart=None):
+    def series(title, unit, points, note):
+        if chart is not None:
+            chart.update(title=title, unit=unit, points=points, note=note)
+
     q = " ".join(question.strip().rstrip("?.").split()).casefold()
     sheets = {p["sheet"].casefold(): (p, rows) for p, rows in
               zip(content["profile"], json.loads(content["tables"]))}
@@ -39,6 +43,9 @@ def calculate(content, question):
         return [r[i] for r in rows]
 
     if q in ("summary", "summarize the dataset", "what sheets are available"):
+        series("Workbook overview", "rows",
+               [dict(label=p["sheet"], value=len(rows), detail=f'{len(p["columns"])} columns')
+                for p, rows in sheets.values()], "Row counts describe each sheet independently.")
         return "\n".join(f'{p["sheet"]} · {len(rows)} rows · {len(p["columns"])} columns'
                          for p, rows in sheets.values())
     match = re.fullmatch(r"match (.+?) and (.+?) on (.+)", q)
@@ -64,7 +71,13 @@ def calculate(content, question):
                   f"Missing keys excluded left {ma}, right {mb}. Exact matches by value and type.")
         if clinical:
             result = f"{len(common)} subjects have at least one ADAE record. All events included. " + result
+        if not by_arm:
+            series("Distinct key overlap", "keys",
+                   [dict(label=label, value=n) for label, n in
+                    [("Both sheets", len(common)), ("Left only", len(a)-len(common)), ("Right only", len(b)-len(common))]],
+                   " ↔ ".join(evidence) + " · Missing keys excluded.")
         if by_arm:
+            points = []
             groups = {}
             ids = column(sheets[left], key)
             arms = column(sheets[left], "arm")
@@ -76,7 +89,10 @@ def calculate(content, question):
                     "Each arm must have at least five subjects.")
             for arm, group in groups.items():
                 count = sum(k in common for k in group)
+                points.append(dict(label=arm, value=100*count/len(group), detail=f"{count} of {len(group)}"))
                 result += f"\n{arm} · {count} of {len(group)} ({100*count/len(group):.2f}%)"
+            series("Subjects with adverse events by arm", "%", points,
+                   "ADSL.ARM grouped by subject, matched on USUBJID to ADAE. All events included. Descriptive only.")
         return result + "\n" + " ↔ ".join(evidence[:2]) + (" grouped by ADSL.ARM" if by_arm else "")
 
     if q in ("how many patients", "how many subjects", "how many subjects are there"):
@@ -91,6 +107,10 @@ def calculate(content, question):
     expr = q[:-len(key)-4]
     if expr in ("count rows", "count records", "row count"):
         return f'{len(rows)} rows · {p["sheet"]}'
+    if expr == "missing values":
+        points = [dict(label=c["name"], value=c["missing"]) for c in p["columns"]]
+        series("Missing values by column", "missing", points, f'{p["sheet"]} · {len(rows)} rows')
+        return f'{p["sheet"]} · {sum(pt["value"] for pt in points)} missing cells in {len(rows)} rows'
     m = re.fullmatch(r"(?:count )?(distinct|unique|missing|average|mean|median|sum|min|max|minimum|maximum|summary|count by) (?:of )?(.+)", expr)
     require(m, HELP)
     op, field = m.groups()
@@ -105,6 +125,8 @@ def calculate(content, question):
         counts = Counter(map(str, valid))
         require(0 < len(counts) <= 20 and min(counts.values()) >= 5 and all(len(k)<=60 and k.isprintable() for k in counts),
                 "Choose up to 20 short categories with at least five records each.")
+        series("Category counts", "rows", [dict(label=k, value=n) for k,n in counts.most_common()],
+               f"{evidence[0]} · {missing} missing rows excluded")
         answer = "\n".join(f"{k} · {n}" for k, n in counts.most_common())
     else:
         require(valid, "No numeric values available.")
@@ -114,10 +136,13 @@ def calculate(content, question):
             stats = dict(min=min(nums), max=max(nums), mean=sum(nums)/len(nums), median=median(nums), sum=sum(nums))
             op = {"average":"mean", "maximum":"max", "minimum":"min"}.get(op, op)
             answer = " · ".join(f"{k} {v:.10g}" for k,v in stats.items() if k == op or op == "summary")
+            if op == "summary":
+                series("Numeric summary", "value", [dict(label=k, value=float(stats[k])) for k in ("min","median","mean","max")],
+                       f"{evidence[0]} · {len(valid)} populated · {missing} missing · Sum excluded from chart")
     return f"{evidence[0]} · {op}\n{answer}\n{len(valid)} populated of {len(values)} rows · {missing} missing"
 
 
-async def answer(scope, aid, snapshot, pin, question):
+async def answer(scope, aid, snapshot, pin, question, chart=None):
     if snapshot is None:
         ws = await db.workspaces.find_one({"workspace_id":scope, "saved":True}, {"version":1})
         row = await db.agents.find_one({"workspace_id":scope, "version":(ws or {}).get("version"),
@@ -133,4 +158,4 @@ async def answer(scope, aid, snapshot, pin, question):
     row = await db.assets.find_one(query, {"revisions":{"$slice":[v-1,1]}})
     require(row and row["revisions"] and row["revisions"][0]["number"] == v, "Dataset unavailable.", 409)
     content = row["revisions"][0]["content"]
-    return calculate(content, question) + f'\nSource · {content["name"]} v{v}'
+    return calculate(content, question, chart) + f'\nSource · {content["name"]} v{v}'

@@ -105,11 +105,13 @@ async function datasetPage(wrap,message=''){
     const panel=el(list,'details')
     el(panel,'summary','Ask dataset · '+mode+' · '+version.name+' v'+ref.version)
     const sheet=version.profile[0].sheet
-    const examples=['Summary','How many rows in '+sheet+'?','Count distinct '+version.profile[0].columns[0].name+' in '+sheet]
+    const examples=['Summary','Missing values in '+sheet,'How many rows in '+sheet+'?','Count distinct '+version.profile[0].columns[0].name+' in '+sheet]
     const names=version.profile.map(p=>p.sheet)
     if(names.includes('ADSL')&&names.includes('ADAE'))examples.push('How many subjects had adverse events?','Match ADSL and ADAE on USUBJID')
     if(names.includes('ADAE')&&version.profile.some(p=>p.sheet==='ADSL'&&p.columns.some(c=>c.name==='ARM')))examples.push('How many subjects had adverse events by arm?')
-    if(version.profile.some(p=>p.sheet==='ADSL'&&p.columns.some(c=>c.name==='AGE')))examples.push('Average AGE in ADSL')
+    if(version.profile.some(p=>p.sheet==='ADSL'&&p.columns.some(c=>c.name==='AGE')))examples.push('Average AGE in ADSL','Summary AGE in ADSL')
+    const group=version.profile.flatMap(p=>p.columns.filter(c=>c.distinct>1&&c.distinct<=20&&p.rows>=5*c.distinct).map(c=>'Count by '+c.name+' in '+p.sheet))
+    examples.push(...group.slice(0,2))
     el(panel,'p','Use exact column names. Try summary, missing, count by or median followed by a column and “in” plus the sheet name.')
     const input=el(panel,'input')
     input.style.width='100%'
@@ -117,7 +119,7 @@ async function datasetPage(wrap,message=''){
     input.maxLength=300
     input.setAttribute('aria-label','Dataset question')
     input.value=examples[0]
-    const result=el(panel,'p')
+    const result=el(panel,'div')
     result.style.whiteSpace='pre-wrap'
     result.style.overflowWrap='anywhere'
     result.setAttribute('role','status')
@@ -132,7 +134,7 @@ async function datasetPage(wrap,message=''){
        body:JSON.stringify({agentId:agent.agentId,kind:'Chat',mode,dataset:ref,input:question})})
       const payload=await response.json()
       if(!response.ok)throw Error(payload.error||payload.detail||'Calculation unavailable.')
-      result.textContent=question+'\n'+payload.text
+      if(question===input.value.trim())datasetReport(result,question,payload,mode,agent.agentId)
      }catch(e){result.textContent=e.message}
      status.textContent=''
     },true)
