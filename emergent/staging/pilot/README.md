@@ -1,6 +1,6 @@
 # Stage 36 — Private staging pilot
 
-The application baseline is b134c9126588925e3295595b144dcb9ef97ce5e5.
+The application baseline is ac19e175f7b1032290944977d5f3484470148d4b.
 This kit adds no runtime code. Keep live payments, external actions and customer
 access disabled. Record the actual imported commit separately from the baseline.
 
@@ -55,3 +55,7 @@ See [the Stage 44 handoff](../STAGE44_ACCEPTANCE.md) for accountable roles, the 
 ## Stage 45 · Bounded agent
 
 See [the Stage 45 handoff](../STAGE45_ACCEPTANCE.md) for the read-only shadow policy, 30 paired scenarios, desktop and phone-width Chromium checks and hosted acceptance steps. All 121 backend tests passed locally. The fixed calculation remains the default. Hosted acceptance is pending.
+
+## Stages 46–47 · Outcome checks and private review memory
+
+See [the Stage 47 handoff](../STAGE47_ACCEPTANCE.md) for the supported event, private retention limits, opt-in and erasure controls and verification steps. The 75 local backend checks outside the MongoDB integration module passed. The full database suite, final browser rerun and hosted acceptance remain pending.
