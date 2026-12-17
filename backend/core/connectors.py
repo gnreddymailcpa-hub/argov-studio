@@ -6,9 +6,12 @@ import re
 from urllib.parse import urlsplit
 
 import httpx
+from core import private_routes
 
 
 def catalog(scope, aid):
+    if private_routes.enabled():
+        return {}
     try:
         rows = json.loads(os.getenv("ARGOV_CONNECTORS", "[]"))
     except ValueError:
@@ -36,6 +39,8 @@ def catalog(scope, aid):
 
 
 async def exchange(client, row, args, *, credential=None, probe=False):
+    if private_routes.enabled():
+        raise ValueError("Only private read profiles are available.")
     headers = {"Accept": "application/json"}
     token = credential if credential is not None else os.getenv("ARGOV_TOKEN_" + row["id"].upper())
     if token:

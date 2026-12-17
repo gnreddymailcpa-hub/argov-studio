@@ -1,0 +1,67 @@
+{
+ "candidate": "0e6b843",
+ "org": "b7098cc1-6398-43e2-bcb6-66c3c2266f39",
+ "agent": "0e7bc6bf-faf8-4f0a-a815-190407a48c29",
+ "results": [
+  {
+   "check": "Private settings absent from backend env",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Owner: standard library loads, privateOnly false, no configured profiles",
+   "result": "PASS",
+   "detail": "{'connections': [], 'privateOnly': False}"
+  },
+  {
+   "check": "Editor cannot open connection library",
+   "result": "PASS",
+   "detail": "(403, 'Owner access required.')"
+  },
+  {
+   "check": "Viewer cannot open connection library",
+   "result": "PASS",
+   "detail": "(403, 'Organization access denied.')"
+  },
+  {
+   "check": "Outsider cannot open connection library",
+   "result": "PASS",
+   "detail": "(403, 'Organization access denied.')"
+  },
+  {
+   "check": "Unknown connection refused",
+   "result": "PASS",
+   "detail": "(404, 'Connection unavailable.')"
+  },
+  {
+   "check": "Standard mode keeps previous validation (no private-field error)",
+   "result": "PASS",
+   "detail": "(404, 'Connection unavailable.')"
+  },
+  {
+   "check": "Owner: agent tool catalog loads (standard mode, none configured)",
+   "result": "PASS",
+   "detail": "(200, {'tools': []})"
+  },
+  {
+   "check": "Editor: agent tool catalog loads (standard mode, none configured)",
+   "result": "PASS",
+   "detail": "(200, {'tools': []})"
+  },
+  {
+   "check": "Outsider cannot read agent tool catalog",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Unconfigured connector preview refused",
+   "result": "PASS",
+   "detail": "(403, 'Connector unavailable or changed. Review the saved destination again.')"
+  },
+  {
+   "check": "Zero AI usage",
+   "result": "PASS",
+   "detail": ""
+  }
+ ]
+}

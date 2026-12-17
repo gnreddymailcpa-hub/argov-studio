@@ -7,6 +7,7 @@ import re
 
 from fastapi import HTTPException
 from core.content_validation import require
+from core import private_routes
 from core.db import new_id, now_iso
 
 QUESTION = "How many subjects had adverse events by arm?"
@@ -100,7 +101,14 @@ GROUP BY arm ORDER BY arm LIMIT 21
 
 async def fetch(p, password):
     import psycopg
+    params = {}
+    if private_routes.enabled():
+        route = private_routes.resolve(p)
+        require(route.secret == password, DENIED, 409)
+        # libpq connects to hostaddr and authenticates host with verify-full.
+        params["hostaddr"] = route.policy["address"]
     async with await psycopg.AsyncConnection.connect(
+        **params,
         host=p["host"], port=p["port"], dbname=p["database"], user=p["user"], password=password,
         sslmode="verify-full", sslrootcert=p["ca"], gssencmode="disable", connect_timeout=4,
         options="-c search_path=pg_catalog -c default_transaction_read_only=on -c statement_timeout=4000 "

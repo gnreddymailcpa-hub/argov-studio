@@ -1,0 +1,32 @@
+== dataset42.cjs
+XLSX duplicate, agent choice, auto-open, cancel, v2, v1 pin and calculation PASS
+Download filtered CSV PASS
+Download report PASS
+No matches and widths PASS
+Separate dataset and original link PASS
+Shadow workbook, published pin, changed goal, isolated draft, 390px PASS
+Private check opt-in, goal isolation, persistence across reload, comparison and erasure PASS
+Shadow desktop, in-flight change clears draft PASS
+Published chat, references, v1 over draft v2, AI isolation, reload, ambiguous and draft-only links PASS
+exit 0
+== postgres43.cjs
+11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatched events 0.
+Pilot · 6 of 10 (60.00%)
+Reference · 5 of 10 (50.00%)
+ADSL.USUBJID ↔ ADAE.USUBJID grouped by ADSL.ARM
+PostgreSQL parity and rejection cases passed
+Shadow PostgreSQL aggregates, restricted goals, 390px PASS
+Shadow review refuses revoked connection PASS
+PostgreSQL published chat, saved workflow and revocation after reload PASS
+exit 0
+== postgres43.cjs --review
+11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatched events 0.
+Pilot · 6 of 10 (60.00%)
+Reference · 5 of 10 (50.00%)
+ADSL.USUBJID ↔ ADAE.USUBJID grouped by ADSL.ARM
+PostgreSQL parity and rejection cases passed
+Shadow PostgreSQL aggregates, restricted goals, 390px PASS
+Delayed independent review, reload, same-run recovery, cancellation and mobile layout PASS
+Shadow review refuses revoked connection PASS
+PostgreSQL published chat, saved workflow and revocation after reload PASS
+exit 0

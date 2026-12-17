@@ -18,7 +18,7 @@ except ModuleNotFoundError as exc:
     LlmChat = None  # Portable installations use provisioned model routes only.
 
 from core import actions, report_export, routing, datasets, knowledge, models, assets, governance as gov, instructions as instr, meter, safe
-from core import review_memory, subscriptions, private_history, workflow, team_runtime, schedules
+from core import private_routes, review_memory, subscriptions, private_history, workflow, team_runtime, schedules
 from core.publication_status import request_status
 from core.authz import UUID, load_org
 from core.admin_mfa import mfa_elevated
@@ -79,7 +79,8 @@ def is_json(request: Request):
 
 @router.get("/studio", response_class=HTMLResponse)
 async def studio(ident: Identity = Depends(current_identity)):
-    csp = (f"default-src 'self'; img-src 'self' data:; script-src 'sha256-{SCRIPT_HASH}'; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; "
+    destinations = "'self'" if private_routes.enabled() else "'self' https:"
+    csp = (f"default-src 'self'; img-src 'self' data:; script-src 'sha256-{SCRIPT_HASH}'; style-src 'self' 'unsafe-inline'; connect-src {destinations}; "
            f"object-src 'none'; base-uri 'none'; frame-ancestors {FRAME_ANCESTORS}; worker-src 'none'; form-action 'self'")
     return HTMLResponse(HTML, headers={"Content-Security-Policy": csp, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"})
 
@@ -619,7 +620,7 @@ async def connections_api(request: Request, ident: Identity = Depends(limited)):
     if member["role"] != "Owner":
         return j({"error":"Owner access required."}, 403)
     if request.method == "GET":
-        return j({"connections":list((await lib.listing(scope)).values())})
+        return j({"connections":list((await lib.listing(scope)).values()), "privateOnly":private_routes.enabled()})
     if not same_origin(request) or not is_json(request):
         return j({"error":"Invalid request."}, 403)
     body, err = await body_json(request, 4096)
@@ -627,13 +628,15 @@ async def connections_api(request: Request, ident: Identity = Depends(limited)):
         return err
     if not isinstance(body, dict) or not isinstance(body.get("id"), str):
         return j({"error":"Choose a connection."}, 400)
+    if private_routes.enabled() and set(body) - {"id", "rev", "action", "agentId"}:
+        return j({"error":"Private settings are managed on the server."}, 400)
     key, action = body["id"], body.get("action")
     profile = lib.profiles(scope).get(key)
     if not profile:
         return j({"error":"Connection unavailable."}, 404)
     provider, row, digest = profile
     d = await lib.state(scope, key, digest)
-    if body.get("rev") != d["rev"]:
+    if d.get("blocked") or body.get("rev") != lib.revision(d):
         return j({"error":"Connection changed. Refresh and try again."}, 409)
     result = {}
     aid = body.get("agentId")
@@ -672,7 +675,9 @@ async def connections_api(request: Request, ident: Identity = Depends(limited)):
     except lib.ERRORS:
         await Audit.log(scope,ident.email,"connection_failed",key)
         return j({"error":"Check provider settings or refresh and retry."}, 409)
-    await Audit.log(scope,ident.email,"connection_"+action,key+" "+result.get("status",""),
+    route = lib.private_route(d)
+    detail = key + (f" · credential generation {route.generation}" if route else "")
+    await Audit.log(scope,ident.email,"connection_"+action,detail+" "+result.get("status",""),
                     aid if action in ("grant","revoke") else None)
     return j(result)
 
@@ -698,6 +703,9 @@ async def connectors_api(request: Request, ident: Identity = Depends(limited)):
     body, err = await body_json(request, 20000)
     if err:
         return err
+    if private_routes.enabled() and (not isinstance(body, dict) or
+            set(body) != {"id", "args", "confirmed", "reviewed"} or body["args"] != {}):
+        return j({"error":"Private previews accept no custom arguments."}, 400)
     if not isinstance(body, dict) or not isinstance(body.get("id"), str) or not isinstance(body.get("args"), dict):
         return j({"error": "Choose a connector and enter JSON arguments."}, 400)
     row = catalog.get(body["id"])
@@ -723,6 +731,16 @@ async def connectors_api(request: Request, ident: Identity = Depends(limited)):
     try:
         if "revision" in row:
             output = await lib.run(scope, row, body["args"], aid)
+            if private_routes.enabled():
+                latest, denied = await run_scope(request, ident)
+                check = ctx.copy()
+                verdict, current_agent = await gov.evaluate(check, consume=False, check_only=True)
+                if (denied or latest[2] != scope or latest[1]["role"] != member["role"]
+                        or latest[1].get("created_at") != member.get("created_at")
+                        or verdict.effect == "DENY" or (verdict.effect == "REQUIRE_APPROVAL" and not decision.approval_id)
+                        or gov.binding(check, current_agent) != gov.binding(ctx, agent)
+                        or (await lib.listing(scope, aid)).get(row["id"]) != row):
+                    raise ValueError("Private access changed.")
         else:
             output = await connectors.invoke(row, body["args"])
     except lib.ERRORS:

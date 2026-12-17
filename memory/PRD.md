@@ -195,3 +195,6 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 ## 2026-12-17 Stages 46-47 (fd72cb7)
 - Imported private review memory. 127/127 tests, local drills pass, hosted API 32/32, browser desktop/390px pass. FAIL: Forget-all button missing for non-admin (limited) Security page. check.py exit 1 (noqa markers). "undefined" in chat box persists. Report: staging/STAGE47_ACCEPTANCE_fd72cb7.md
 - Drill setup: user pgdrill, /opt/s47drill (git archive + npm playwright), python wrapper to /root/.venv, chmod 711 /root during runs.
+
+## 2026-12-17 Stage 48 (0e6b843)
+- Imported private connector restrictions (private mode OFF). 163/163 tests, stage48 36/36, node card check, preflight exit 2 disabled, drills pass, hosted standard library 12/12, S47 regression 32/32, browser roles desktop/390px pass. Private mode/rotation/network BLOCKED (needs isolated env). Report: staging/STAGE48_ACCEPTANCE_0e6b843.md

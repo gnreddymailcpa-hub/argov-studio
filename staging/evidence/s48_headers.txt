@@ -1,0 +1,5 @@
+== /
+HTTP/2 200 
+content-security-policy: base-uri 'none'; object-src 'none'; frame-ancestors 'self' https://app.emergent.sh
+== /api/studio/
+HTTP/2 401 

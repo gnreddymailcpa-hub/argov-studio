@@ -1,0 +1,2 @@
+Private, blocked, unavailable and standard connection cards PASS
+exit 0

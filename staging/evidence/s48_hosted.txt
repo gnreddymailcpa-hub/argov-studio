@@ -1,0 +1,13 @@
+PASS Private settings absent from backend env 
+PASS Owner: standard library loads, privateOnly false, no configured profiles {'connections': [], 'privateOnly': False}
+PASS Editor cannot open connection library (403, 'Owner access required.')
+PASS Viewer cannot open connection library (403, 'Organization access denied.')
+PASS Outsider cannot open connection library (403, 'Organization access denied.')
+PASS Unknown connection refused (404, 'Connection unavailable.')
+PASS Standard mode keeps previous validation (no private-field error) (404, 'Connection unavailable.')
+PASS Owner: agent tool catalog loads (standard mode, none configured) (200, {'tools': []})
+PASS Editor: agent tool catalog loads (standard mode, none configured) (200, {'tools': []})
+PASS Outsider cannot read agent tool catalog 403
+PASS Unconfigured connector preview refused (403, 'Connector unavailable or changed. Review the saved destination again.')
+PASS Zero AI usage 
+ORG b7098cc1-6398-43e2-bcb6-66c3c2266f39 TOTAL 12 / 12

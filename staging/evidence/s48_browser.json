@@ -1,0 +1,23 @@
+{
+ "alice_desktop": "Argov Studio | Argov Technologies | Dashboard | BUILD | My Agents | Create Agent | Templates | Workflows | Teams | Asset Library \u00b7 Skills | CONNECT | Knowledge Base | Apps & Integrations | Tools Library | OPERATE | Operations & alerts | Activity | Analytics | AI Usage & Costs | Memory | GOVERN | Governance | Security & Privacy | WORKSPACE | Organ",
+ "alice_desktop_private_text": false,
+ "alice_desktop_overflow": false,
+ "alice_phone": "\u2630 Integrations | Argov AI \u00b7 Studio | Stage 48 Standard 1797551749 \u00b7 Owner | Cloud ready \u00b7 alice+clerk_test@example.com | Dark mode | Integrations | AI models and providers |  | Review the workspace model, processing region and token prices before sending data. |  | Manage models |  | To try a workflow without an API key, o",
+ "alice_phone_private_text": false,
+ "alice_phone_overflow": false,
+ "bob_desktop": "Argov Studio | Argov Technologies | Dashboard | BUILD | My Agents | Create Agent | Templates | Workflows | Teams | Asset Library \u00b7 Skills | CONNECT | Knowledge Base | Apps & Integrations | Tools Library | OPERATE | Activity | Analytics | Memory | GOVERN | Governance | Security & Privacy | WORKSPACE | Organizations | Account | Settings | Quick guide",
+ "bob_desktop_private_text": false,
+ "bob_desktop_overflow": false,
+ "bob_phone": "\u2630 Integrations | Argov AI \u00b7 Studio | Stage 48 Standard 1797551749 \u00b7 Editor | Cloud ready \u00b7 bob+clerk_test@example.com | Dark mode | Integrations | AI models and providers |  | Review the workspace model, processing region and token prices before sending data. |  | Ask an Owner to change the model. |  | To try a workflow wi",
+ "bob_phone_private_text": false,
+ "bob_phone_overflow": false,
+ "carol_desktop": "Argov Studio | Argov Technologies | Dashboard | BUILD | My Agents | GOVERN | Governance | Security & Privacy | WORKSPACE | Organizations | Quick guide | Support desk | Argov AI \u00b7 Studio | Stage 48 Standard 1797551749 \u00b7 Viewer | Cloud ready \u00b7 carol+clerk_test@example.com | Dark mode | Dashboard | Read-only agent catalog |  | Ask a worksp",
+ "carol_desktop_private_text": false,
+ "carol_desktop_overflow": false,
+ "carol_phone": "\u2630 Dashboard | Argov AI \u00b7 Studio | Stage 48 Standard 1797551749 \u00b7 Viewer | Cloud ready \u00b7 carol+clerk_test@example.com | Dark mode | Dashboard | Read-only agent catalog |  | Ask a workspace Owner for Editor access to create or run agents. |  | Connector check \u00b7 Draft",
+ "carol_phone_private_text": false,
+ "carol_phone_overflow": false,
+ "studio_csp": {
+  "https://argov-staging--40sc7m6l.preview.emergentagent.com/api/studio?org=b7098cc1-6398-43e2-bcb6-66c3c2266f39": "default-src 'self'; img-src 'self' data:; script-src 'sha256-7vOxr5iPOVePq1V/AhWusV4Zp/2nw/cWOd/z/oPy47Q='; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; object-src 'none'; base-uri 'none'; frame-ancestors 'self' https://app.emergent.sh https://emergent.sh https://www.emergent.sh; worker-src 'none'; form-action 'self'"
+ }
+}

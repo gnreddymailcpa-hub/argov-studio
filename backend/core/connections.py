@@ -14,7 +14,7 @@ from cryptography.fernet import InvalidToken
 from core.sovereignty import vault
 from pymongo.errors import DuplicateKeyError
 
-from core import connectors, postgres
+from core import connectors, postgres, private_routes
 from core.db import db, new_id
 
 MS = "https://login.microsoftonline.com/organizations/oauth2/v2.0/"
@@ -30,25 +30,37 @@ READ = {
 }
 
 
-def profiles(scope, *, private_pg=False):
+def profiles(scope, *, private_pg=False, route_for=None):
     try:
-        rows = json.loads(os.getenv("ARGOV_CONNECTIONS", "[]"))
-    except ValueError:
+        rows = json.loads(os.getenv("ARGOV_CONNECTIONS", "[]"),
+                          object_pairs_hook=private_routes.distinct if private_routes.enabled() else None)
+    except (ValueError, RecursionError):
         return {}
     result = {}
     for p in rows if isinstance(rows, list) else []:
         if not isinstance(p, dict) or p.get("scope") != scope:
             continue
         key, provider = p.get("id"), p.get("provider")
+        if route_for is not None and key != route_for:
+            continue
         if not isinstance(key, str) or not re.fullmatch(r"lib_[a-z0-9_]{1,30}", key):
             continue
         # Server credentials are keyed by ID, so duplicates across tenants fail closed.
         if sum(isinstance(r, dict) and r.get("id") == key for r in rows) != 1:
             continue
+        route = None
+        if private_routes.enabled():
+            try:
+                route = private_routes.resolve(p)
+            except ValueError:
+                continue
+            if route_for is not None:
+                result[key] = route
+                continue
         if provider == "postgres" and isinstance(p.get("label"), str) and postgres.valid(p):
             row = dict(id=key, label=p["label"], kind="PostgreSQL", url="Read-only approved views",
                        operation="Adverse events by arm", cutoff=p["cutoff"], version=p["version"])
-            result[key] = (provider, p if private_pg else row, postgres.digest(p))
+            result[key] = (provider, p if private_pg else row, route.digest if route else postgres.digest(p))
             continue
         if provider not in (*READ, "postgrest", "mcp") or not isinstance(p.get("label"), str):
             continue
@@ -60,6 +72,9 @@ def profiles(scope, *, private_pg=False):
             continue
         row = dict(id=key, label=p["label"][:100], url=url, operation=op, kind="MCP" if provider=="mcp" else "GET")
         digest = hashlib.sha256(json.dumps([scope, provider, row, p.get("version"), os.getenv("ARGOV_"+provider.upper()+"_CLIENT_ID")]).encode()).hexdigest()
+        if route:
+            row["url"] = "Private read · " + route.policy["region"]
+            digest = route.digest
         result[key] = (provider, row, digest)
     return result
 
@@ -72,6 +87,8 @@ def pg_profile(scope, key, fingerprint):
 
 
 def oauth_config(provider, scope):
+    if private_routes.enabled():
+        raise ValueError
     uri = os.environ["ARGOV_OAUTH_REDIRECT_URI"]
     parsed = urlsplit(uri)
     prefix = "ARGOV_"+provider.upper()
@@ -82,7 +99,17 @@ def oauth_config(provider, scope):
     return dict(client_id=client, redirect_uri=uri), secret
 
 
+def private_route(d):
+    if not private_routes.enabled() or d.get("blocked"):
+        return None
+    route = profiles(d["scope"], route_for=d["key"]).get(d["key"])
+    return route if route and route.digest == d["_id"] else None
+
+
 def key_for(d):
+    if private_routes.enabled() or d.get("_id", "").startswith("private-"):
+        route = private_route(d)
+        return route.secret if route else None
     return os.getenv("ARGOV_KEY_"+d["key"].upper())
 
 
@@ -97,10 +124,30 @@ def ready(provider, d):
 
 
 async def state(scope, key, digest):
-    return await db.connection_vault.find_one({"_id":digest}) or dict(_id=digest, scope=scope, key=key, rev="", agents=[])
+    empty = dict(_id=digest, scope=scope, key=key, rev="", agents=[])
+    if private_routes.enabled() or digest.startswith("private-"):
+        route = private_route(empty)
+        if not route or not await private_routes.observe(db.connection_vault, route):
+            return dict(empty, blocked=True)
+    return await db.connection_vault.find_one({"_id":digest}) or empty
+
+
+def revision(d):
+    # An empty vault must still distinguish the exact profile reviewed by the Owner.
+    if d["_id"].startswith("private-"):
+        return hashlib.sha256((d["_id"] + ":" + d["rev"]).encode()).hexdigest()
+    return d["rev"]
+
+
+async def current(d):
+    fresh = await state(d["scope"], d["key"], d["_id"])
+    if fresh.get("blocked") or fresh["rev"] != d["rev"]:
+        raise ValueError("Private connection changed.")
 
 
 async def save(d, **changes):
+    if private_routes.enabled() or d["_id"].startswith("private-"):
+        await current(d)
     try:
         r = await db.connection_vault.update_one({"_id":d["_id"], "rev":d["rev"]},
             {"$set":dict(scope=d["scope"], key=d["key"], rev=new_id(), **changes)}, upsert=not d["rev"])
@@ -122,7 +169,11 @@ async def listing(scope, aid=None):
                 result[key] = dict(row, revision=d["binding"])
         else:
             result[key] = dict(row, provider=provider, oauth=provider in OAUTH, connected=connected,
-                               rev=d["rev"], agents=d["agents"], check=d.get("check"))
+                               rev=revision(d), agents=d["agents"], check=d.get("check"))
+            if private_routes.enabled():
+                route = private_route(d)
+                result[key]["private"] = (dict(region=route.policy["region"], generation=route.generation)
+                                          if route else {"blocked":True})
     return result
 
 
@@ -191,6 +242,14 @@ async def run(scope, row, args, aid=None, rev=None):
             raise ValueError
         args = READ[provider][1] if provider in READ else {"limit":10}
     async with asyncio.timeout(25):
+        if private_routes.enabled() or digest.startswith("private-"):
+            await current(d)
+            route = private_route(d)
+            if not route or provider != "postgrest":
+                raise ValueError
+            result = await private_routes.preview(route)
+            await current(d)
+            return result
         token = await credential(provider, d)
         if not token or (d["rev"] and not await db.connection_vault.find_one({"_id":digest, "rev":d["rev"]})):
             raise ValueError
