@@ -1,6 +1,6 @@
 # Stage 36 — Private staging pilot
 
-The application baseline is 8d132ba3ab815901790a42dbb8464e2f0ec80cab.
+The application baseline is b134c9126588925e3295595b144dcb9ef97ce5e5.
 This kit adds no runtime code. Keep live payments, external actions and customer
 access disabled. Record the actual imported commit separately from the baseline.
 
@@ -51,3 +51,7 @@ See [the Stage 43 handoff](../STAGE43_ACCEPTANCE.md) for the server profile, rol
 ## Stage 44 · Workflow recovery
 
 See [the Stage 44 handoff](../STAGE44_ACCEPTANCE.md) for accountable roles, the disposable crash drill, local tests and hosted checks. The final local run passed 87 backend tests, concurrent import verification, the synthetic worker termination and restore drill, and Chromium checks for Excel, PostgreSQL and delayed review. Real delivery remains disabled. Hosted acceptance is pending.
+
+## Stage 45 · Bounded agent
+
+See [the Stage 45 handoff](../STAGE45_ACCEPTANCE.md) for the read-only shadow policy, 30 paired scenarios, desktop and phone-width Chromium checks and hosted acceptance steps. All 121 backend tests passed locally. The fixed calculation remains the default. Hosted acceptance is pending.
