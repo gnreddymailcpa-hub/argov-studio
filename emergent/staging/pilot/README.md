@@ -67,3 +67,7 @@ See [the Stage 48 handoff](../STAGE48_ACCEPTANCE.md) for read-only private route
 ## Stage 49 · Advanced governance
 
 See the [Stage 49 handoff](../STAGE49_ACCEPTANCE.md) for versioned release approval, drift reviews and rollback. Keep the shared preview on its current policy. Locally 124 Python tests, the Node checks and the esbuild app bundle passed. Full database integration, hosted browser checks and provider verification remain pending.
+
+## Stage 50 · End-to-end validation and commercial readiness
+
+[Stage 50 assessment and handoff](../STAGE50_ASSESSMENT.md) covers the full local suite, browser journeys, recovery rehearsal and comparison of fixed and shadow calculations. The Stage 49 application baseline is unchanged. Commercial release remains on hold pending hosted and independent evidence. Run the read-only evidence inventory with `python staging/launch/assessment50.py`.
