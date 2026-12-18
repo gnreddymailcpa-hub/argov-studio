@@ -1,6 +1,6 @@
 # Stage 36 — Private staging pilot
 
-The application baseline is 8df25c67ee46fa3d6e80e0b0fbe52987c93386b6.
+The application baseline is 21972416c680218cb6f272b1bdbae0b84c8989c5.
 This kit adds no runtime code. Keep live payments, external actions and customer
 access disabled. Record the actual imported commit separately from the baseline.
 
@@ -63,3 +63,7 @@ See [the Stage 47 handoff](../STAGE47_ACCEPTANCE.md) for the supported event, pr
 ## Stage 48 · Enterprise connectors and private infrastructure
 
 See [the Stage 48 handoff](../STAGE48_ACCEPTANCE.md) for read-only private routes, credential rotation, an offline preflight and deployment checks. Keep private mode disabled on the shared preview. The local run passed 114 Python tests and the Node card checks. Full database integration, hosted browser and network isolation checks are pending.
+
+## Stage 49 · Advanced governance
+
+See the [Stage 49 handoff](../STAGE49_ACCEPTANCE.md) for versioned release approval, drift reviews and rollback. Keep the shared preview on its current policy. Locally 124 Python tests, the Node checks and the esbuild app bundle passed. Full database integration, hosted browser checks and provider verification remain pending.
