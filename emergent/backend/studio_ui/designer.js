@@ -33,11 +33,67 @@ function designAgent(parent,showTemplates=false,adapt=null){
   input.value=value
   return input
  }
- function discuss(){
+ function icon(host,path){
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg')
+  svg.setAttribute('viewBox','0 0 24 24')
+  svg.setAttribute('aria-hidden','true')
+  const shape=document.createElementNS(ns,'path')
+  shape.setAttribute('d',path)
+  svg.append(shape)
+  host.prepend(svg)
+ }
+ function welcome(){
+  const hero=el(root,'div','','build-start')
+  const mark=el(hero,'div','','build-mark')
+  icon(mark,'M10 3Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 3Z M19 2V8 M16 5H22')
+  el(hero,'h2','What should your agent do?')
+  el(hero,'p','Describe a task in your own words. You can edit the draft before saving.')
+  const box=el(hero,'div','','build-box')
+  const input=el(box,'textarea')
+  input.setAttribute('aria-label',questions[0][0])
+  input.placeholder='Example: Turn meeting notes into follow-up emails…'
+  input.maxLength=800
+  input.rows=3
+  const hint=el(box,'p')
+  hint.setAttribute('role','status')
+  const tools=el(box,'div','','build-tools')
+  const attach=button(tools,'Upload SOP',()=>{panel.open=!panel.open})
+  icon(attach,'M20 11L11 20A6 6 0 0 1 3 12L13 2A4 4 0 0 1 19 8L9 18A2 2 0 0 1 6 15L15 6')
+  function begin(quick){
+   if(request||!current())return
+   if(!input.value.trim()){hint.textContent='Describe a task to get started.';input.focus();return}
+   answers.push(input.value.trim())
+   if(quick)review()
+   else discuss()
+  }
+  const guide=button(tools,'Guide me',()=>input.value.trim()?begin(false):discuss(true))
+  guide.title='Answer three more questions about your audience, sources and reviewer'
+  const preview=button(tools,'Preview draft',()=>begin(true),true)
+  icon(preview,'M4 12H20 M13 5L20 12L13 19')
+  input.onkeydown=e=>{
+   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing){e.preventDefault();begin(true)}
+  }
+  const panel=procedure(box)
+  attach.setAttribute('aria-expanded','false')
+  panel.ontoggle=()=>attach.setAttribute('aria-expanded',String(panel.open))
+  input.oninput=()=>{hint.textContent=''}
+  const samples=el(hero,'div','','build-samples')
+  for(const [title,text] of [
+   ['Analyze a dataset','Summarize an approved dataset, flag missing values and compare results by group.'],
+   ['Draft replies','Draft replies to customer questions using our approved returns policy.'],
+   ['Summarize meetings','Turn meeting notes into a summary with decisions, owners and next steps.']
+  ])button(samples,title,()=>{input.value=text;hint.textContent='';input.focus()})
+  const more=el(hero,'div','','build-links')
+  button(more,'Browse templates',catalogue)
+  if(agents.length)button(more,'Adapt an agent',chooseAgent)
+  button(more,'Start blank',()=>review({name:'',goal:'',steps:[''],back:reset}))
+ }
+ function discuss(guided=false){
   root.replaceChildren()
+  if(!answers.length&&!guided)return welcome()
   el(root,'small','GUIDED SETUP   ·   '+(answers.length+1)+' / 4')
   el(root,'h2','Describe your process')
-  el(root,'p','Answer four questions or go straight to a draft. Discussion stays on this page. Keep confidential data out of your answers.')
+  el(root,'p','Keep sensitive details out of your answers.')
   for(const [i,text] of answers.entries()){
    el(root,'small',questions[i][0])
    el(root,'div',text,'design-reply')
@@ -55,19 +111,9 @@ function designAgent(parent,showTemplates=false,adapt=null){
    else discuss()
   }
   button(row,i===3?'Review draft':'Continue',()=>next(false),true)
-  if(!i)button(row,'Quick draft',()=>next(true))
+  button(row,'Back',()=>{const last=answers.pop();discuss();root.querySelector('textarea').value=last||''})
   button(row,'Cancel',reset)
-  if(!i){
-   procedure()
-   const row=el(root,'div','','row')
-   button(row,'Start blank',()=>review({name:'',goal:'',steps:[''],back:reset}))
-   button(row,'Browse templates',catalogue)
-   if(agents.length)button(row,'Adapt an agent',chooseAgent)
-  }
-  if(i){
-   button(row,'Back',()=>{const last=answers.pop();discuss();root.querySelector('textarea').value=last})
-   input.focus()
-  }
+  input.focus()
  }
  function catalogue(){
   root.replaceChildren()
@@ -95,8 +141,8 @@ function designAgent(parent,showTemplates=false,adapt=null){
   review({name:(agent.nameInput||'Agent').slice(0,75)+' copy',goal:agent.goal||'',
    steps:agent.steps?.length?[...agent.steps]:[''],back:chooseAgent})
  }
- function procedure(){
-  const panel=el(root,'details','','procedure')
+ function procedure(box){
+  const panel=el(box,'details','','procedure')
   el(panel,'summary','Start from a procedure (SOP)')
   el(panel,'p','Preview sends a file to the workspace server for text extraction. No AI call or library upload. Use non-sensitive text, up to 2 MB and 200 lines. Scans need OCR.')
   const file=el(panel,'input')
@@ -134,6 +180,7 @@ function designAgent(parent,showTemplates=false,adapt=null){
     if(request===controller)request=null
    }
   })
+  return panel
  }
  function choose(filename,data){
   root.replaceChildren()
@@ -206,10 +253,14 @@ function designAgent(parent,showTemplates=false,adapt=null){
   button(edit,'Remove last step',()=>{
    if(!request&&fields.length>1)fields.pop().parentElement.remove()
   })
-  const included=discoverDraft(root,current,()=>[name.value,purpose.value,...(sourceDraft?fields.map(f=>f.value):[])].join(' '))
-  const change=field(root,'Optional guidance for AI','',400)
+  const extras=el(root,'details','','build-extra')
+  el(extras,'summary','Skills and related work')
+  const included=discoverDraft(extras,current,()=>[name.value,purpose.value,...(sourceDraft?fields.map(f=>f.value):[])].join(' '))
+  const ai=el(root,'details','','build-extra')
+  el(ai,'summary','Refine steps with AI')
+  const change=field(ai,'Optional guidance for AI','',400)
   change.placeholder='For example, add a check for duplicate records.'
-  el(root,'small','Suggest steps sends the goal, current steps and guidance to the workspace model and may incur charges. It replaces the proposed steps only.')
+  el(ai,'small','Suggest steps sends the goal, current steps and guidance to the workspace model and may incur charges. It replaces the proposed steps only.')
   const notice=el(root,'p')
   notice.setAttribute('role','status')
   const row=el(root,'div','','row')
@@ -230,7 +281,7 @@ function designAgent(parent,showTemplates=false,adapt=null){
    save()
    go('edit-'+(agents.length-1))
   },true)
-  const suggest=button(row,'Suggest steps with AI',async()=>{
+  const suggest=button(ai,'Suggest steps with AI',async()=>{
    if(request||!current()||!purpose.value.trim())return
    const input=[purpose.value.trim(),'Current steps:',...fields.map(f=>f.value.trim()),'Guidance: '+change.value.trim()].join('\n')
    if(input.length>4000){notice.textContent='Shorten the goal, steps or guidance to fit 4,000 characters.';return}

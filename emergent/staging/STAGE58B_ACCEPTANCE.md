@@ -15,3 +15,7 @@ Run staging/pilot/designer52.cjs with Playwright from a synthetic test environme
 5. Check Viewer access to both hashes and the limited catalogue. Check cancellation creates no agent. Use no paid AI. Preserve evidence with the exact revision and role.
 
 Versioned Asset Library use and package installation have separate provenance and installation rules and are unchanged. This stage does not change editing, publication, workflow planning or team review policy. Carry forward the outstanding isolated and hosted checks in STAGE58A_AUDIT.md.
+
+## Prompt-first layout
+
+Verify that Preview draft and Ctrl/Command + Enter show an unsaved proposal. Try an editable example, return via Edit answers, and check the original prompt. Guide me works with an empty prompt or continues from a filled one. Upload SOP expands the file picker. Check Skills and related work and Refine steps with AI are collapsed until opened. Avoid paid requests. Check both themes and phone width.
