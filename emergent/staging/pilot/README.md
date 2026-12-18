@@ -1,6 +1,6 @@
 # Stage 36 — Private staging pilot
 
-The application baseline is a168321658a56109ecf1349b2e5aa879fd8d4eae.
+The application baseline is 975264dd27f6d6f78bfe48f12c7b835466b1ad34.
 This kit adds no runtime code. Keep live payments, external actions and customer
 access disabled. Record the actual imported commit separately from the baseline.
 
@@ -81,3 +81,7 @@ ARG-S47-01 · In Security & Privacy as a regular Owner and Editor, cancel then c
 ARG-S45-01 · Open draft and published chats without a sample question. Check that the message starts empty. Select a dataset, then compare in shadow. Verify an existing typed question survives. Check a real sample still prefills.
 
 The local Chromium dataset journey and five Stage 47 tests passed. Repeat hosted role checks on this candidate. Earlier Stage 50 results apply to the prior baseline. Keep isolated drift and rollback, PostgreSQL and the database restart check pending until provisioned.
+
+## Stage 52 · Guided agent creation
+
+See [Stage 52 handoff](../STAGE52_ACCEPTANCE.md) for the guided builder checks and comparison with manual creation.
