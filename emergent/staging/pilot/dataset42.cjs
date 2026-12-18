@@ -120,6 +120,8 @@ async function testChat(browser,input,call){
   const pin=config.published.datasetRefs[0]
   config.datasetRefs=[{...pin,version:2}]
   let holdReview
+  let privacyRole='Editor'
+  const erasures=[]
   const runs=[]
   await page.route('**/*',async route=>{
     const req=route.request()
@@ -130,8 +132,10 @@ async function testChat(browser,input,call){
       const data=await call('datasets','Editor',{action:'list'})
       return route.fulfill({status:data.status,json:data.body})
     }
+    if(path==='/api/security')return route.fulfill({json:{limited:true,policy:{idle:15}}})
     if(path==='/api/shadow-memory'){
-      const data=await call('shadow-memory','Editor',req.postDataJSON())
+      if(req.postDataJSON().operation==='forget_all')erasures.push(privacyRole)
+      const data=await call('shadow-memory',privacyRole,req.postDataJSON())
       return route.fulfill({status:data.status,json:data.body})
     }
     if(path==='/api/run'){
@@ -152,6 +156,7 @@ async function testChat(browser,input,call){
   }
   await page.goto(url)
   await source.locator('option').filter({hasText:/test.xlsx · v1/}).waitFor({state:'attached'})
+  assert.equal(await page.locator("#message").inputValue(),"")
   const age='Average AGE in ADSL'
   await send(age)
   await page.locator('#chat .datasetResult').filter({hasText:/mean 30.5/}).waitFor()
@@ -169,6 +174,7 @@ async function testChat(browser,input,call){
   await compare.click()
   const draft=page.locator('#runner [role=status]')
   await draft.getByText(/11 of 20 subjects/).first().waitFor()
+  assert.equal(await page.locator("#message").inputValue(),'List all records')
   await draft.getByText(/Fixed result and checks .5 of 5/).click()
   await draft.getByText(/Repeated events found/).waitFor()
   await page.getByText(/Reference saved · 1 of 100/).waitFor()
@@ -231,4 +237,22 @@ async function testChat(browser,input,call){
   await page.locator('#notice').getByText(/publish the updated draft/).waitFor()
   assert.equal(runs.length,total)
   console.log('Published chat, references, v1 over draft v2, AI isolation, reload, ambiguous and draft-only links PASS')
+  for(const role of ['Owner','Editor']){
+    privacyRole=role
+    await page.goto('https://testserver/studio?role='+role+'#p20')
+    const forget=page.getByRole('button',{name:'Forget all my review references'})
+    const before=erasures.length
+    page.once('dialog',d=>d.dismiss())
+    await forget.click()
+    assert.equal(erasures.length,before)
+    page.once('dialog',d=>d.accept())
+    const cleared=page.waitForEvent('dialog',d=>d.type()==='alert').then(async d=>{
+      await d.accept()
+      return d.message()
+    })
+    await forget.click()
+    assert.equal(await cleared,'Private review references cleared.')
+    assert.equal(erasures[before],role)
+  }
+  console.log('Empty published chat and confirmed Owner/Editor erasure PASS')
 }
