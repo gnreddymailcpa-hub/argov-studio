@@ -8,11 +8,23 @@ async function test(browser,role,width){
  const page=await browser.newPage({viewport:{width,height:840}})
  page.setDefaultTimeout(4000)
  page.on('pageerror',e=>console.error(e.message))
+ let denied=false
  const writes=[],calls=[],org='11111111-1111-4111-8111-111111111111'
- let data={agents:[{agentId:'old',nameInput:'Returns helper',goal:'Review returns',steps:['Review'],tone:'Warm and concise',notes:'',sample:''}]}
+ let data={agents:[{agentId:'old',nameInput:'Returns helper',goal:'Review returns',flows:[{name:'Refund routing',nodes:[]}],steps:['Review'],tone:'Warm and concise',notes:'',sample:''}]}
  await page.route('**/*',async r=>{
   const req=r.request(),url=new URL(req.url())
   if(url.pathname==='/studio')return r.fulfill({contentType:'text/html',body:html})
+  if(['/api/library','/api/datasets'].includes(url.pathname)){
+   assert.equal(req.method(),'GET')
+   assert.equal(url.searchParams.get('org'),org)
+   if(denied)return r.fulfill({status:403,json:{error:'Forbidden'}})
+   const skill=url.pathname.endsWith('library')
+   const item={kind:skill?'skill':'dataset',released:1,version:2,history:[
+    {number:1,name:'Returns workbook',content:{name:'Refund policy'}},
+    {number:2,name:'Returns private',content:{name:'Refund private'}}]}
+   return r.fulfill({json:{role,personal:false,items:[item,
+    {...item,released:null},{...item,deprecated:true,released:2},{...item,kind:'postgres',released:2}]}})
+  }
   if(url.pathname==='/api/workspace'){
    if(req.method()==='PUT'){
     assert.equal(url.searchParams.get('org'),org)
@@ -21,6 +33,15 @@ async function test(browser,role,width){
     return r.fulfill({json:{version:'v2',ids:['old','new']}})
    }
    return r.fulfill({json:{account:'Synthetic',version:'v1',organization:{name:'Example',role},data}})
+  }
+  if(url.pathname==='/api/procedure-preview'){
+   assert.equal(url.searchParams.get('org'),org)
+   const {name,content}=req.postDataJSON()
+   assert.equal(name,'Support.txt')
+   assert.equal(Buffer.from(content,'base64').toString(),'Review returns')
+   return r.fulfill({json:{context:{reviewer:'Sam'},candidates:[
+    {text:'Review returns',listed:true,location:'Text · line 1'},
+    {text:'<img src=x>',location:'Text · line 2'}]}})
   }
   if(url.pathname==='/api/run'){
    assert.equal(url.searchParams.get('org'),org)
@@ -36,6 +57,32 @@ async function test(browser,role,width){
  else{
   await d.waitFor()
   assert.ok(await page.locator('.cards section').count())
+  await d.locator('summary').click()
+  await d.locator('input[type=file]').setInputFiles({name:'Support.txt',mimeType:'text/plain',buffer:Buffer.from('Review returns')})
+  await click('Preview procedure')
+  await click('Review selected steps')
+  await d.getByText(/Select 1–12/).waitFor()
+  assert.equal(await d.locator('img').count(),0)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await d.getByRole('checkbox').first().check()
+  await click('Review selected steps')
+  await click('Edit answers')
+  await click('Review selected steps')
+  assert.equal(await d.getByLabel('Step 1').inputValue(),'Review returns')
+  assert.equal(writes.length+calls.length,0)
+  if(role==='Owner'){
+   await click('Create draft')
+   await page.waitForTimeout(1400)
+   assert.equal(writes.length,1)
+   assert.deepEqual(data.agents[1].steps,['Review returns'])
+   assert.match(data.agents[1].goal,/Sam/)
+   assert.ok(!data.agents[1].published)
+   assert.equal(calls.length,0)
+   console.log('Owner SOP save pass')
+   await page.close()
+   return
+  }
+  await click('Cancel')
   const input=d.locator('textarea').first()
   await input.fill('Returns helper')
   await click('Quick draft')
@@ -45,12 +92,26 @@ async function test(browser,role,width){
   await click('Cancel')
   await page.waitForTimeout(750)
   assert.equal(writes.length+calls.length,0)
-  for(const answer of ['Draft returns email','Support','<img src=x>','Manager']){
+  for(const answer of ['Draft returns email and average','Support','<img src=x>','Manager']){
    await input.fill(answer)
    await click(answer==='Manager'?'Review draft':'Continue')
   }
   assert.equal(await d.locator('img').count(),0)
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await click('Find library matches')
+  await d.getByText('Returns workbook',{exact:true}).waitFor()
+  await d.getByText('Refund policy',{exact:true}).waitFor()
+  await d.getByText('Number summary',{exact:true}).waitFor()
+  await d.getByText('Open Refund routing',{exact:true}).waitFor()
+  assert.equal(await d.locator('.discovery').getByText(/private/i).count(),0)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await d.getByLabel('Include Email drafting').check()
+  denied=true
+  await click('Refresh matches')
+  await d.getByText(/Could not check/).waitFor()
+  assert.equal(await d.getByText('Returns workbook',{exact:true}).count(),0)
+  assert.equal(await d.getByText('Refund policy',{exact:true}).count(),0)
+  assert.ok(await d.getByLabel('Include Email drafting').isChecked())
   await d.getByLabel('Optional guidance').fill('Check policy')
   await click('Suggest steps with AI')
   await d.getByText(/unchanged/).waitFor()
@@ -67,6 +128,8 @@ async function test(browser,role,width){
   const agent=data.agents[1]
   assert.deepEqual(agent.steps,['Check','Draft','Review'])
   assert.deepEqual(agent.permissions,{})
+  assert.deepEqual(agent.skills.map(s=>s.name),['Email drafting'])
+  assert.doesNotMatch(calls[1].input,/Returns workbook|Refund policy|Refund routing/)
   assert.ok(!agent.published&&!agent.datasetRefs?.length)
  }
  console.log(role,width,'pass')

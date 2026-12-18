@@ -1,0 +1,47 @@
+[
+ {
+  "check": "Exactly 3 agents, no duplicates (cancels saved nothing)",
+  "result": "PASS",
+  "detail": "['Returns helper', 'Returns assistant', 'Returns email averager']"
+ },
+ {
+  "check": "Returns helper unchanged with Refund routing",
+  "result": "PASS",
+  "detail": "(['Review'], [{'name': 'Refund routing', 'nodes': []}])"
+ },
+ {
+  "check": "SOP draft: name, purpose, reviewer, three selected steps, excluded line absent",
+  "result": "PASS",
+  "detail": "('Draft a response for review\\nAudience: Support\\nSources: Approved returns policy\\nReview by: Support manager', ['Verify the order against the policy.', 'Draft a response.', 'Request human review.'])"
+ },
+ {
+  "check": "Discovery draft: only Email drafting built-in copied",
+  "result": "PASS",
+  "detail": "[{'name': 'Email drafting', 'body': 'Draft a specific subject, short message and one clear next step.'}]"
+ },
+ {
+  "check": "Returns assistant: no dataset, tools, schedules, permissions, publication, approval rules",
+  "result": "PASS",
+  "detail": "{'datasetRefs': None, 'permissions': {}, 'published': None, 'tools': None, 'flows': None}"
+ },
+ {
+  "check": "Returns email averager: no dataset, tools, schedules, permissions, publication, approval rules",
+  "result": "PASS",
+  "detail": "{'datasetRefs': None, 'permissions': {}, 'published': None, 'tools': None, 'flows': None}"
+ },
+ {
+  "check": "Opening workflow ran nothing",
+  "result": "PASS",
+  "detail": "0"
+ },
+ {
+  "check": "Viewer cannot save a draft",
+  "result": "PASS",
+  "detail": "403"
+ },
+ {
+  "check": "Zero AI usage",
+  "result": "PASS",
+  "detail": "23"
+ }
+]

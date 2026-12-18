@@ -1,0 +1,33 @@
+{
+ "sop.docx_fields": [
+  "Returns assistant",
+  "Draft a response for review",
+  "Support manager"
+ ],
+ "sop.docx_labels": [
+  "Paragraph 6 \u00b7 line 1 \u00b7 List item",
+  "Paragraph 7 \u00b7 line 1 \u00b7 List item",
+  "Paragraph 8 \u00b7 line 1 \u00b7 List item",
+  "Paragraph 9 \u00b7 line 1"
+ ],
+ "sop.docx_checked": 0,
+ "sop.pdf_fields": [
+  "Returns assistant",
+  "Draft a response for review",
+  "Support manager"
+ ],
+ "sop.pdf_labels": [
+  "Page 1 \u00b7 line 6 \u00b7 List item",
+  "Page 1 \u00b7 line 7 \u00b7 List item",
+  "Page 1 \u00b7 line 8 \u00b7 List item",
+  "Page 1 \u00b7 line 9"
+ ],
+ "sop.pdf_checked": 0,
+ "sop_discovery": "Reuse what you have |  | Matches use names and related words. Only checked built-in skills are copied when you create the draft. Opening another page discards this proposal. |  | Agent \u00b7 Related terms \u00b7 return, assistant, response, support | Returns assistant | Open Returns assistant | Library skill \u00b7 Related terms \u00b7 return, policy | Refund policy |  | Released \u00b7 v1 \u00b7 Use from Asset Library after saving. |  | Workflow \u00b7 Related terms \u00b7 return | Refund routing |  | In Returns helper |  | Open Refund routing | Agent \u00b7 Related terms \u00b7 return | Returns email averager | Open Returns email averager | Dataset \u00b7 Related terms \u00b7 return | Returns workbook.xlsx |  | Released \u00b7 v1 \u00b7 Link from Dataset Library after saving. |  | Built-in skill \u00b7 Related te",
+ "denied_text": "s. |  | Include Complaint resolution | Built-in skill \u00b7 Related terms \u00b7 request | Sales follow-up |  | Recap the prospect\u2019s needs and request one concrete next step. |  | Include Sales follow-up |  | Could not check library. Unavailable results omitted. |  | Refresh matches",
+ "denied_remote_gone": false,
+ "personal_discovery": "Reuse what you have |  | Matches use names and related words. Only checked built-in skills are copied when you create the draft. Opening another page discards this proposal. |  | Built-in skill \u00b7 Related terms \u00b7 email | Email drafting |  | Draft a specific subject, short message and one clear next step. |  | Include Email drafting | Library skill \u00b7 Related terms \u00b7 return | Returns personal note |  | Personal \u00b7 v1 \u00b7 Use from Asset Library after saving. |  | Library skill \u00b7 Related terms \u00b7 return | Returns personal note |  | Personal \u00b7 v1 \u00b7 Use from Asset Library after saving. |  | Tool \u00b7 Related terms \u00b7 average | Number summary |  | Disabled in new drafts. Review in Tools Library. |  | Agent \u00b7 Related terms \u00b7 return | Support assistant | Open Su",
+ "personal_has_own": true,
+ "personal_has_org": false,
+ "error": "Page.evaluate: e: This sign in token has already been used. Each token can only be used once.\n    at iv._baseFetch (https://new-beagle-4870.clerk.accounts.dev/npm/@clerk/clerk-js@6/dist/clerk.browser.js:46:171)\n    at async ib.execute (https://new-beagle-4870.clerk.accounts.dev/npm/@clerk/clerk-js@6/dist/clerk.browser.js:45:6930)\n    at async n9._baseMutate (https://new-beagle-4870.clerk.accounts."
+}

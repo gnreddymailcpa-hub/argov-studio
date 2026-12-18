@@ -27,7 +27,7 @@ from core.identity import Identity, current_identity, same_origin
 
 router = APIRouter(prefix="/api")
 UI = Path(__file__).resolve().parent.parent / "studio_ui"
-SCRIPTS = ['studio.js', 'designer.js', 'extensions.js', 'library.js', 'knowledge.js', 'datasets.js', 'reports.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
+SCRIPTS = ['studio.js', 'designer.js', 'discovery.js', 'extensions.js', 'library.js', 'knowledge.js', 'datasets.js', 'reports.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
            'activation.js', 'catalog.js', 'provider-ui.js', 'costs.js', 'billing.js', 'market-schema.js', 'marketplace.js', 'privacy.js', 'legal.js']
 MODEL = ("openai", "gpt-4.1-mini")
 UNPORTED = {"billing", "market", "cost-admin", "providers", "admin", "deployment", "operations", "launch", "manual", "activation", "access", "support",
@@ -1415,6 +1415,28 @@ async def model_settings(request: Request, ident: Identity = Depends(limited)):
               "paused":bool(control.get("blocked")),
               "pinned":[pin["agent"] for pin in (control.get("active") or {}).get("pins", [])],
               "profiles":list(models.catalog(scope).values()),"active":await models.active(scope)})
+
+
+@router.post("/procedure-preview")
+async def procedure_preview(request: Request, ident: Identity = Depends(limited)):
+    from core.authz import resolve
+    from core.procedure import outline
+    if not same_origin(request) or not is_json(request):
+        return j({"error": "Invalid request."}, 403)
+    tenant, err = await resolve(request, ident)
+    if err:
+        return err
+    if tenant.role not in ("Owner", "Editor"):
+        return j({"error": "Draft creation is unavailable."}, 403)
+    data, err = await body_json(request, 2700000)
+    if err:
+        return err
+    if not isinstance(data, dict) or set(data) != {"name", "content"}:
+        return j({"error": "Choose a procedure file."}, 400)
+    reason = await gov.inspect_upload(tenant, ident, data, procedure=True)
+    if reason:
+        return j({"error": reason}, 403)
+    return j(await asyncio.to_thread(outline, data["name"], data["content"]))
 
 
 @router.api_route("/datasets",methods=["GET","POST"])

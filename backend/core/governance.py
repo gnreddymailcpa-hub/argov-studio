@@ -275,18 +275,20 @@ async def backfill_inventory():
                 await assets.set_published(a["asset_id"], h, "system:reconcile")
 
 
-async def inspect_upload(tenant, ident, data):
-    """A workbook preview has no agent or model. Gate direct imports too."""
+async def inspect_upload(tenant, ident, data, *, procedure=False):
+    """An upload preview has no agent or model. Gate direct imports too."""
     scope = tenant.tenant_id
     ctx = dict(tenant_id=scope, workspace_id=scope, user_id=ident.user_id, role=tenant.role,
                email=getattr(ident, "email", None), kind="Preview", mode="upload",
-               input_hash=_hash(data), **actions.describe(actions.PREVIEW))
+               input_hash=_hash(data), **actions.describe(actions.PROCEDURE if procedure else actions.PREVIEW))
     execution = new_id()
     d = Decision()
     actions.apply(ctx, d)
     await apply_policies(ctx, d)
     if d.effect == "REQUIRE_APPROVAL":
-        await _approval_gate(d, ctx, {"asset_id":"dataset-import", "name":"Workbook upload", "version":1}, consume=False)
+        upload = {"asset_id": "procedure-import" if procedure else "dataset-import",
+                  "name": "Procedure preview" if procedure else "Workbook upload", "version": 1}
+        await _approval_gate(d, ctx, upload, consume=False)
     if d.grant_id and not await consume_grant(d.grant_id, actor=ctx):
         d.add("DENY", "Approval expired or already used.")
     allowed = d.effect in ("ALLOW", "MONITOR")

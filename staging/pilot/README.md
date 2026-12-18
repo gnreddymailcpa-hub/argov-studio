@@ -1,6 +1,6 @@
 # Stage 36 — Private staging pilot
 
-The application baseline is 975264dd27f6d6f78bfe48f12c7b835466b1ad34.
+The application baseline is 247a957feb174b66f3569f983a0aaf6bab84f6ff.
 This kit adds no runtime code. Keep live payments, external actions and customer
 access disabled. Record the actual imported commit separately from the baseline.
 
@@ -85,3 +85,11 @@ The local Chromium dataset journey and five Stage 47 tests passed. Repeat hosted
 ## Stage 52 · Guided agent creation
 
 See [Stage 52 handoff](../STAGE52_ACCEPTANCE.md) for the guided builder checks and comparison with manual creation.
+
+## Stage 53 · Procedure to draft
+
+See [Stage 53 handoff](../STAGE53_ACCEPTANCE.md) for the procedure preview, selection and persistence checks.
+
+## Stage 54 · Capability discovery
+
+See [Stage 54 handoff](../STAGE54_ACCEPTANCE.md) for scoped recommendations, reuse and permission checks.

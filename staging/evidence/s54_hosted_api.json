@@ -1,0 +1,93 @@
+{
+ "org": "a7996400-cb5e-47f2-bc4b-378c913ff969",
+ "other": "d3622c31-8816-473f-9c3f-103a6dbbbfae",
+ "skill": "fac3b7df-3fa5-45b0-89d2-315e24e24b1f",
+ "dataset": "b61f779f-5c53-40f2-a2c6-f8761311d6ac",
+ "results": [
+  {
+   "check": "sop.txt: five fields, three numbered steps, example line unlisted, source locations",
+   "result": "PASS",
+   "detail": "(200, {'title': 'Returns assistant', 'purpose': 'Draft a response for review', 'audience': 'Support', 'sources': 'Approved returns policy', 'reviewer': 'Support manager'}, ['Verify the order against the policy.', 'Draft a response.', 'Request human review.'], ['Text \u00b7 line 6', 'Text \u00b7 line 7'])"
+  },
+  {
+   "check": "sop.md: five fields, three numbered steps, example line unlisted, source locations",
+   "result": "PASS",
+   "detail": "(200, {'title': 'Returns assistant', 'purpose': 'Draft a response for review', 'audience': 'Support', 'sources': 'Approved returns policy', 'reviewer': 'Support manager'}, ['Verify the order against the policy.', 'Draft a response.', 'Request human review.'], ['Text \u00b7 line 6', 'Text \u00b7 line 7'])"
+  },
+  {
+   "check": "sop.docx: five fields, three numbered steps, example line unlisted, source locations",
+   "result": "PASS",
+   "detail": "(200, {'title': 'Returns assistant', 'purpose': 'Draft a response for review', 'audience': 'Support', 'sources': 'Approved returns policy', 'reviewer': 'Support manager'}, ['Verify the order against the policy.', 'Draft a response.', 'Request human review.'], ['Paragraph 6 \u00b7 line 1', 'Paragraph 7 \u00b7 "
+  },
+  {
+   "check": "sop.pdf: five fields, three numbered steps, example line unlisted, source locations",
+   "result": "PASS",
+   "detail": "(200, {'title': 'Returns assistant', 'purpose': 'Draft a response for review', 'audience': 'Support', 'sources': 'Approved returns policy', 'reviewer': 'Support manager'}, ['Verify the order against the policy.', 'Draft a response.', 'Request human review.'], ['Page 1 \u00b7 line 6', 'Page 1 \u00b7 line 7'])"
+  },
+  {
+   "check": "Owner can preview",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Viewer refused",
+   "result": "PASS",
+   "detail": "(403, 'Draft creation is unavailable.')"
+  },
+  {
+   "check": "Outsider refused",
+   "result": "PASS",
+   "detail": "(403, 'Organization access denied.')"
+  },
+  {
+   "check": "Empty file refused",
+   "result": "PASS",
+   "detail": "(400, 'Choose a non-empty file up to 2 MB.')"
+  },
+  {
+   "check": "Unsupported file refused",
+   "result": "PASS",
+   "detail": "(400, 'Choose a TXT, Markdown, PDF or DOCX procedure.')"
+  },
+  {
+   "check": "Scan (no OCR) file refused",
+   "result": "PASS",
+   "detail": "(400, 'No readable text found. Scanned PDFs need OCR before import.')"
+  },
+  {
+   "check": "Oversized file refused",
+   "result": "PASS",
+   "detail": "(413, 'Workspace too large. Reduce stored content.')"
+  },
+  {
+   "check": "procedure.preview policy blocks",
+   "result": "PASS",
+   "detail": "(403, 'Policy: S54 block SOP')"
+  },
+  {
+   "check": "Preview allowed again after policy off",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Upload authorization audit events recorded",
+   "result": "PASS",
+   "detail": "execution_audit procedure.preview events=10 outcomes=['authorized', 'deny']; no document text stored=True (harness first queried audit_log)"
+  },
+  {
+   "check": "Fixture: Returns helper with Refund routing workflow",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Fixture: Refund policy released v1 + private v2",
+   "result": "PASS",
+   "detail": "(200, 200)"
+  },
+  {
+   "check": "Fixture: Returns workbook released v1 + private v2",
+   "result": "PASS",
+   "detail": "(200, 200)"
+  }
+ ]
+}

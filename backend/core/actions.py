@@ -13,11 +13,13 @@ class Contract:
     review: tuple = ()
 
 
+PROCEDURE = "procedure.preview"
 PREVIEW = "dataset.preview"
 CALCULATE = "dataset.calculate"
 EXPORT = "report.export"
 DELIVER = "report.deliver"
 CONTRACTS = {c.action: c for c in (
+    Contract(PROCEDURE, "Preview a procedure for agent drafting", "workspace"),
     Contract(PREVIEW, "Inspect workbook structure for import", "workspace"),
     Contract(CALCULATE, "Calculate aggregates from a linked dataset", "workspace"),
     Contract(EXPORT, "Download a local report", "browser", review=("Editor",)),

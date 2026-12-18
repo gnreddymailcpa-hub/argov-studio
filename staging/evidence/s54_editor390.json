@@ -1,0 +1,26 @@
+{
+ "picked": [
+  0,
+  1,
+  2
+ ],
+ "overflow_choose": false,
+ "review_steps": [
+  "Verify the order against the policy.",
+  "Draft a response citing the policy section.",
+  "Request human review."
+ ],
+ "step4_present": 0,
+ "back_to_selection": true,
+ "after_cancel_reload": 1,
+ "sop_create_hash": "#edit-1",
+ "sop_duplicate_warning": true,
+ "related_initial": "Reuse what you have |  | Matches use names and related words. Only checked built-in skills are copied when you create the draft. Opening another page discards this proposal. |  | Built-in skill \u00b7 Related terms \u00b7 email | Email drafting |  | Draft a specific subject, short message and one clear next step. |  | Include Email drafting | Workflow \u00b7 Related terms \u00b7 return | Refund routing |  | In Returns helper |  | Open Refund routing | Agent \u00b7 Related terms \u00b7 return | Returns assistant | Open Returns assistant | Agent \u00b7 Related terms \u00b7 return | Returns helper | Open Returns helper | Tool \u00b7 Related terms \u00b7 average | Number summary |  | Disabled in",
+ "open_workflow_btn": 1,
+ "library_matches": "Reuse what you have |  | Matches use names and related words. Only checked built-in skills are copied when you create the draft. Opening another page discards this proposal. |  | Built-in skill \u00b7 Related terms \u00b7 email | Email drafting |  | Draft a specific subject, short message and one clear next step. |  | Include Email drafting | Library skill \u00b7 Related terms \u00b7 return | Refund policy |  | Released \u00b7 v1 \u00b7 Use from Asset Library after saving. |  | Workflow \u00b7 Related terms \u00b7 return | Refund routing |  | In Returns helper |  | Open Refund routing | Agent \u00b7 Related terms \u00b7 return | Returns assistant | Open Returns assistant | Agent \u00b7 Related terms \u00b7 return | Returns helper | Open Returns helper | Dataset \u00b7 Related terms \u00b7 return | Returns workbook.xlsx |  | Released \u00b7 v1 \u00b7 Link from Dataset Library after saving. |  | Tool \u00b7 Related terms \u00b7 average | Number summary |  | Disabled in new drafts. Review in Tools Library. |  | Updated using current draft wording. No ",
+ "forbidden_shown": [],
+ "overflow_discovery": false,
+ "discovery_create_hash": "#edit-2",
+ "open_workflow_hash": "#p13",
+ "open_workflow_text": "\u2630 Workflows | Argov AI \u00b7 Studio | Stage 54 1797583768 \u00b7 Editor | Cloud ready \u00b7 bob+clerk_test@example.com | Dark mode | Workflows | Draft agent | Returns helper | Returns assistant | Returns email averager | Refund routing | \uff0b New workflow | Try priority routing | Workflow name | Trigger input \u00b7 saved with this workflow | Each s"
+}
