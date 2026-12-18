@@ -1,0 +1,48 @@
+{
+ "r13_dialog": [
+  "Send the business request to the workspace model? AI charges may apply even if the plan is rejected or cancelled. No dataset rows are sent."
+ ],
+ "r13_blocked_after_dismiss": [],
+ "r12_after_save": [
+  "Priority routing"
+ ],
+ "r12_after_new_sample": [
+  "Priority routing",
+  "Workflow 2",
+  "Priority routing"
+ ],
+ "r12_reuse": "Reuse saved steps |  | Copy a route or one of its steps. The copy is independent. Trigger inputs, history and agent permissions stay behind. |  | Returns helper \u00b7 Refund routing | Intake agent \u00b7 Priority routing | Intake agent \u00b7 Priority routing | Copy as new workflowAppend 1 \u00b7 ConditionAppend 2 \u00b7 O",
+ "r14_empty_prompt": 1,
+ "r14_after_reload_team": [
+  "New team"
+ ],
+ "r15_buttons": {
+  "Preview handoffs": 1,
+  "Run team": 1,
+  "Run for Owner review": 1
+ },
+ "r14_preview_text": 6,
+ "r15_review_dialog": [
+  "Use up to 3 potentially paid AI calls and share the final draft with organization Owners for seven days?"
+ ],
+ "teams_768_overflow": false,
+ "r16_inbox": [
+  true,
+  true
+ ],
+ "r16_open_href": "/reviews?org=9166130e-a1a5-45cc-9aea-a82b8b53f576",
+ "r19_owner_text": "SEEDED synthesis S58: release text only.",
+ "r19_after": "Team reviews |  | Latest 50 submissions \u00b7 Available for seven days. Owners review the submitted text. Approval releases it to the requester only within Studio. |  | Choose a submission to view its status. |  | Decision brief \u00b7 approved \u00b7 fb73dc37 | Refresh reviews",
+ "inbox_768_overflow": false,
+ "r16_open_url": "https://argov-staging--40sc7m6l.preview.emergentagent.com/reviews?org=9166130e-a1a5-45cc-9aea-a82b8b53f576",
+ "r18_gov_text": "STAGING | Synthetic test data only \u00b7 Payments disabled | Governance | Sign out | Reviews |  | Review requests in the selected workspace. Approval rules depend on the action. |  | Workspace | Personal workspace | M3D Acceptance 43785 | Suspension test 1797486902 | Stage 45 Shadow 1797524498 | Stage 47 API 1797551836 | Acceptanc",
+ "r19_wf_approve_btn": 1,
+ "r19_wf_status": 0,
+ "ws_options_n": 0,
+ "blocked": [],
+ "dialogs": [
+  "Send the business request to the workspace model? AI charges may apply even if the plan is rejected or cancelled. No dataset rows are sent.",
+  "Use up to 3 potentially paid AI calls and share the final draft with organization Owners for seven days?",
+  "Approve this exact team result?"
+ ]
+}

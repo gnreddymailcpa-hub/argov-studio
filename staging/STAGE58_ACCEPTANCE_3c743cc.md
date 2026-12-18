@@ -1,50 +1,48 @@
-# Stage 58A–E acceptance · commit 3c743cc4f2a788c8493603ee7e71e9734db37fc9 — STOPPED
+# Stage 58A–E acceptance · commit 3c743cc4f2a788c8493603ee7e71e9734db37fc9 (manifest source 53480bc)
 
-## Stop reason
-During row 13 ("Dismiss Plan with AI"), my browser script's dialog handler was set to **accept** every dialog, so it confirmed the dialog instead of dismissing it. One real model call was made:
+Org `9166130e-a1a5-45cc-9aea-a82b8b53f576`.
 
-- usage event `f03bb12a-ce7a-4f37-bcfa-042e2410d48c`
-- kind Builder, `openai:gpt-4.1-mini`, 169 input and 22 output tokens
-- charge 102800 (about USD 0.0001028); state Completed
-- scope: test org `org-9166130e-a1a5-45cc-9aea-a82b8b53f576`
+Usage journal: 23 before the first session. 24 after the earlier harness error (event f03bb12a, about USD 0.0001028). **24 after the continuation (zero additional).**
 
-Usage events went from 23 to 24. This was a harness error, not an application defect: the app showed the required confirmation ("Send the business request to the workspace model? AI charges may apply…") before calling the model. Testing stopped at that point.
+During the continuation, AI endpoints were blocked by browser routing before reaching the server: `/api/run`, `/api/workflows/plan-ai`, `/api/teams/run`, `/api/chat`, `/api/build` and `/api/suggest`. All dialogs were dismissed except "Approve this exact team result?". "Run team" (direct, no confirmation) was never clicked. No request hit the block list.
 
-## Evidence-storage correction
-Screenshots from Stages 51D–57 were saved by the screenshot tool under `/root/.emergent/automation_output/`, not `staging/evidence/`. 55 files were copied into `staging/evidence/` (no content changed), so earlier report references now resolve.
+## Matrix
+| # | Check | Session | Result | Evidence |
+|---|---|---|---|---|
+| 1 | 219/219 files match, no local edits; lint passes | local | PASS | s58_pilot_check.txt |
+| 2 | Audit mapping: (1) one catalogue covered by row 6; (2) unified commit covered by rows 7, 7a and 8; (3) AI step controls collapsed, row 5; (4) shared planning screen with AI confirmation and no autosave, rows 11–13; (5) role-aware review entry, text release separate from run, rows 16–19 | desk + rows | PASS | this table |
+| 3 | designer52, planner55, team57, inbox58 | simulated | PASS | s58_local_node.txt |
+| 4 | Prompt-first: example, Ctrl+Enter unsaved review, Edit answers restores prompt | real, Editor 390 | PASS | s58_create_390_light.jpg |
+| 5 | Guide me empty (1/4) and filled (2/4); Upload SOP opens the picker; skills and AI collapsed | real, Editor 390 | PASS | s58_editor390_create.json |
+| 6 | One Create Agent entry, no Templates; #p3 is the same catalogue; Support assistant sample and notes; Back | real, Owner 1440/768, Editor 390 | PASS | s58_create_1440_light.jpg, s58_templates_{390,768,1440}.jpg |
+| 7 | Start blank refusals (empty, case-insensitive duplicate); add and remove step; unique draft with default tone and review after reload | real, Editor 390, API | PASS | s58_editor390_create.json |
+| 7a | Save conflict | real, Owner 1440 | PARTIAL (S58-01 open) | s58_conflict_1440.jpg |
+| 8 | Adapt as new copies goal, steps and name only; source unchanged | real, Owner 1440, API | PASS | s58_adapt_1440.jpg |
+| 9 | Viewer #p2/#p3/#p22 shows the read-only catalogue; no builder, inbox or nav entry | real, Viewer 390 | PASS | s58_viewer_p{2,3,22}_390.jpg |
+| 10 | Dark theme at 1440, 768 and 390 with no sideways scrolling. Note: the toggle did not persist across a full reload in one Editor session | real | PASS (observation S58-02) | s58_create_1440_dark.jpg, s58_create_768_dark.jpg, s58_workflows_390_dark.jpg |
+| 11 | Planner opens for an agent with no workflows; preview; edit invalidates; cancel and reload create nothing | real, Owner 1440/768 | PASS | s58_workflows_{1440,768}.jpg |
+| 12 | Only Save as workflow persists a plan; New workflow ("Workflow 2") and Save sample create editable workflows; Reuse saved steps lists copy and append options | real, Owner 1440 | PASS (observation S58-03) | s58_workflows_saved_1440.jpg |
+| 13 | Plan with AI confirmation shown, dismissed, 0 requests (AI endpoints also blocked). Resume after an independent Owner's approval in Governance: same run "completed · used", "Priority · URGENT refund" | real, Owner 1440 + Editor 390 | PASS (retest) | s58_resume_owner.json, s58_resume_done_390.jpg, s58_governance_1440.jpg |
+| 14 | Empty team list shows "What should your team achieve?"; Create team from objective, still present after reload; Preview handoffs "no AI calls" | real, Owner 1440/768 | PASS | s58_teams_empty_1440.jpg, s58_teams_{1440,768}.jpg |
+| 15 | Run team and Run for Owner review are separate buttons. Review has a confirmation ("Use up to 3 potentially paid AI calls…", dismissed). **Run team has no confirmation (code: teams.js startRun(false))**, so it was not clicked; direct-run behaviour unverified | real + static | PARTIAL | s58_resume_owner.json |
+| 16 | Review inbox (#p22): approvals card with Open approvals → `/reviews?org=<current org>`, opening Governance on that org; Team results; Back to Teams. Workspace switching covered by inbox58 only | real, Owner 1440/768, Editor 390 | PASS (switching: local only) | s58_inbox_{1440,768,390}.jpg |
+| 17 | Viewer and personal workspace: no inbox content and no nav entry | real, Viewer 390, Editor personal | PASS | s58_resume_editor_viewer.json |
+| 18 | Governance read-only journey: workspace list, filters, approve with data-testid | real, Owner 1440 | PASS | s58_governance_1440.jpg |
+| 19 | Team approval (in browser) released the seeded text to the Editor only, with no decision buttons for them. Workflow approval did not run anything; the original run needed Resume | real + SEEDED ticket | PASS (seeded) | s58_inbox_390.jpg |
+| 20 | Stage 56 confirmed AI planning | – | BLOCKED: isolated simulated model | – |
+| 21 | Stage 57 confirmed team run | – | BLOCKED: isolated simulated model | – |
+| 22 | PostgreSQL, Super Admin two-factor sign-in, HSTS, drift and rollback, DB restart limit, physical Android | – | BLOCKED | – |
 
-## Results so far
-| # | Check | Result | Evidence |
-|---|---|---|---|
-| 1 | 219/219 files match (manifest source 53480bc), no missing files, no local edits; lint passes | PASS | s58_pilot_check.txt |
-| 2 | Audit findings mapped | NOT RUN | – |
-| 3 | designer52, planner55, team57, inbox58 (simulated responses) | PASS | s58_local_node.txt |
-| 4 | Prompt-first: example fills the prompt, Ctrl+Enter shows an unsaved review, Edit answers restores the prompt | PASS (Editor 390) | s58_editor390_create.json, s58_create_390_light.jpg |
-| 5 | Guide me with an empty (1/4) and filled (2/4) prompt; Upload SOP expands the picker; skills and AI sections collapsed; empty prompt hint | PASS (Editor 390) | s58_editor390_create.json |
-| 6 | Sidebar has one Create Agent entry and no Templates entry; #p3 opens the catalogue (Create Agent highlighted); Support assistant sample and notes; Back returns to the catalogue | PASS (Owner 1440, Editor 390) | s58_create_1440_light.jpg, s58_templates_{390,768,1440}.jpg |
-| 7 | Start blank: empty refused; duplicate with different capitalization refused; add and remove step; unique draft saved with tone "Warm and concise", review on and edited steps (API) | PASS (Editor 390) | s58_editor390_create.json |
-| 7a | Save conflict: no cloud write and the other tab's edit is kept, but the UI opened the draft editor before the conflict was detected (see S58-01) | PARTIAL | s58_conflict_1440.jpg |
-| 8 | Adapt as new: "Returns helper copy" with goal and steps only. Source unchanged (permissions, skills, notes, flows, chat, recall kept). Copy has none of them (API) | PASS (Owner 1440) | s58_adapt_1440.jpg |
-| 9 | Viewer on #p2/#p3 | NOT RUN | – |
-| 10 | Dark theme at 1440 and 768, no sideways scrolling (390 dark not captured) | PARTIAL | s58_create_1440_dark.jpg, s58_create_768_dark.jpg |
-| 11 | Agent with no workflows opens the planner; Priority routing previews; edit invalidates; cancel and reload create nothing | PASS (Owner 1440, 768) | s58_workflows_{1440,768}.jpg |
-| 12 | Save as workflow, New workflow, Save sample, Reuse saved steps | NOT RUN | – |
-| 13 | Dismiss Plan with AI | **FAIL (harness)**: confirmed instead of dismissed; 1 paid call | s58_owner_wf_a.json |
-| 14–19 | Teams, run separation, Review inbox, Viewer, personal workspace, governance, release | NOT RUN | – |
-| 20–22 | Carried-forward isolated and hosted dependencies | BLOCKED | – |
+Totals: PASS 18 (1–14, 16–19, counting 7 and 10 as PASS); PARTIAL 2 (7a, 15); BLOCKED 3 (20–22).
 
-## Defects
-**S58-01 (Low): Start blank / review "Create draft" during an undetected save conflict.**
+The first session's row-13 harness failure is superseded by the retest. The paid call it caused remains recorded.
 
-Steps to reproduce:
-1. Open Create Agent → Start blank and fill in the fields.
-2. In a second tab, edit another agent and wait for its cloud save.
-3. In the first tab, click Create draft.
+## Defects for Codex
+- **S58-01 (Low, open):** Create draft during an undetected save conflict opens the editor ("Saved in session") while the header says "Unsaved · Workspace changed". Nothing is persisted. Reproduction is in the earlier section of this report's history (two tabs, edit in tab 2, Create draft in tab 1). File: `backend/studio_ui/designer.js` review().
+- **S58-04 (Medium):** "Run team" starts up to N+2 potentially paid AI calls without any confirmation. Only "Run for Owner review" confirms (`backend/studio_ui/teams.js` startRun / line 181).
+  1. Teams → choose a team with assigned agents.
+  2. Click Run team: no dialog appears.
 
-What happens: the editor opens showing "Saved in session". The header says "Unsaved · Workspace changed. Back up your edits and reload." Nothing is written to the cloud, and the draft is lost on reload unless the backup is downloaded.
-
-Expected: refuse before opening the editor (check the server version first, or block when the next save conflicts).
-
-Files: `backend/studio_ui/designer.js`, review() at the Create draft check (`cloud.conflict` is only known after a save attempt).
-
-Hosted org: `9166130e-a1a5-45cc-9aea-a82b8b53f576`.
+  Expected: the same paid-call confirmation as the review path.
+- **S58-02 (Low, observation):** a theme toggle made at 390 px in the Editor session showed light after a full page reload. In other sessions the toggle persisted through hash navigation. Needs confirmation.
+- **S58-03 (Low, observation):** Save sample workflow on an agent that already has "Priority routing" adds a second workflow with the same name. Workflows are named per click, with no uniqueness check.
