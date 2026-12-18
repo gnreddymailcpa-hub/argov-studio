@@ -264,22 +264,39 @@ function designAgent(parent,showTemplates=false,adapt=null){
   const notice=el(root,'p')
   notice.setAttribute('role','status')
   const row=el(root,'div','','row')
-  const saveButton=button(row,'Create draft',()=>{
+  const saveButton=button(row,'Create draft',async()=>{
    if(!current()||request)return
    if(!cloud.enabled||cloud.conflict||cloud.org?.role==='Viewer'){notice.textContent='Check workspace access and resolve any save conflict first.';return}
    const steps=fields.map(f=>f.value.trim())
    if(!name.value.trim()||!purpose.value.trim()||steps.some(s=>!s)){notice.textContent='Complete the name, goal and every step.';return}
    if(agents.some(item=>item.nameInput?.trim().toLowerCase()===name.value.trim().toLowerCase())){notice.textContent='An agent already has this name. Choose another name or open the existing agent.';return}
+   if(cloud.pending&&!cloud.saving){
+    root.inert=true
+    try{await flush()}finally{root.inert=false}
+   }
+   if(!current()||request||cloud.pending||cloud.saving||cloud.conflict){
+    notice.textContent='Wait for cloud sync or resolve the save conflict before creating a draft.'
+    return
+   }
    const picked=included()
-   done=true
    const draft=fresh([name.value.trim(),purpose.value.trim(),steps,proposal.notes||'',proposal.sample||''])
    draft.tone=prefs.tone
    draft.review=prefs.review
    draft.permissions={}
    if(picked.length)draft.skills=picked
-   agents.push(draft)
-   save()
-   go('edit-'+(agents.length-1))
+   done=true
+   root.inert=true
+   notice.textContent='Saving draft…'
+   try{await saveWorkspace(draft)}finally{root.inert=false}
+   if(!root.isConnected||workspace!==agents||endpoint!==scopedPath('/api/run'))return
+   if(!draft.agentId||!agents.includes(draft)){
+    done=false
+    notice.textContent=cloud.conflict
+     ?'Workspace changed. Draft not saved. Copy your answers before reloading.'
+     :'Save unconfirmed. Keep this tab open and check My Agents in another tab before retrying.'
+    return
+   }
+   go('edit-'+agents.indexOf(draft))
   },true)
   const suggest=button(ai,'Suggest steps with AI',async()=>{
    if(request||!current()||!purpose.value.trim())return

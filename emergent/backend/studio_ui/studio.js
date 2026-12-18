@@ -113,7 +113,7 @@ async function platformControls(){
  await update()
 }
 sidebar.setAttribute('aria-label','Workspace navigation')
-let themeStorage=null
+let themeStorage=null,themeChosen=false
 function setTheme(value){
  if(typeof window==='undefined')return
  document.documentElement.dataset.theme=value
@@ -121,7 +121,19 @@ function setTheme(value){
  try{if(themeStorage)localStorage.setItem(themeStorage,JSON.stringify(value))}catch{}
 }
 setTheme('light')
-$('theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark')
+$('theme').onclick=()=>{
+ themeChosen=true
+ if(!themeStorage){
+  let note=$('themeHint')
+  if(!note){
+   note=el($('theme').parentElement,'small')
+   note.id='themeHint'
+   note.setAttribute('role','status')
+  }
+  note.textContent='Theme resets on reload unless storage is enabled.'
+ }
+ setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark')
+}
 sidebar.prepend(document.querySelector('header strong').cloneNode(true))
 function el(parent,tag,t,cl){let x=document.createElement(tag);x.textContent=t||'';if(cl)x.className=cl;parent.append(x);return x}
 function action(parent,text,fn,primary){let b=btn(text,fn);if(primary)b.className='primary';parent.append(b)}

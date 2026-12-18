@@ -25,8 +25,9 @@ async function test(browser,role,width,empty=false){
   }
   if(url.pathname.startsWith('/api/teams/'))assert.equal(url.searchParams.get('org'),org)
   if(url.pathname==='/api/teams/run'){
-   assert.equal(req.postDataJSON().humanReview,true)
    runs++
+   if(!req.postDataJSON().humanReview)return r.fulfill({json:{plan:['Check'],contributions:[],text:'Direct fixture'}})
+   assert.equal(req.postDataJSON().humanReview,true)
    return r.fulfill({json:{reviewId:'ticket57',status:'pending'}})
   }
   if(url.pathname==='/api/teams/reviews'){
@@ -61,6 +62,17 @@ async function test(browser,role,width,empty=false){
   assert.equal(await page.getByText('Team reviews').count(),0)
  }
  else{
+  let prompt=''
+  page.once('dialog',d=>{prompt=d.message();return d.dismiss()})
+  await click('Run team')
+  assert.match(prompt,/3 potentially paid AI calls.*without Owner review/)
+  assert.equal(runs,0)
+  if(role==='Owner'){
+   page.once('dialog',d=>d.accept())
+   await click('Run team')
+   await page.getByText('Direct fixture',{exact:true}).waitFor()
+   assert.equal(runs,1)
+  }
   if(role==='Editor'){
    page.once('dialog',d=>d.dismiss())
    await click('Run for Owner review')
