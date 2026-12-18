@@ -1,0 +1,45 @@
+{
+ "s01_hash": "#p2",
+ "s01_notice": [
+  "Workspace changed. Draft not saved. Copy your answers before reloading."
+ ],
+ "s01_header": [
+  "Workspace changed \u00b7 Draft not saved",
+  "Workspace changed. Draft not saved. Copy your answers before reloading."
+ ],
+ "s01_normal_hash": "#edit-4",
+ "s01_normal_sync": [
+  "Saved in session \u00b7 see sync status"
+ ],
+ "s03_names": [
+  "Priority routing",
+  "Workflow 2",
+  "Priority routing",
+  "Priority routing (2)",
+  "Priority routing (3)"
+ ],
+ "s04_run_team_dialog": [
+  "Use up to 3 potentially paid AI calls? Show the final result directly without Owner review."
+ ],
+ "s04_review_dialog": [
+  "Use up to 3 potentially paid AI calls? Share the final draft with organization Owners for seven days for independent review."
+ ],
+ "s04_status": 1,
+ "s02_1440": {
+  "before": "light",
+  "chosen": "dark",
+  "after_reload": "light",
+  "hint": "Theme resets on reload unless storage is enabled."
+ },
+ "s02_390": {
+  "before": "light",
+  "chosen": "dark",
+  "after_reload": "light",
+  "hint": "Theme resets on reload unless storage is enabled."
+ },
+ "blocked": [],
+ "dialogs": [
+  "Use up to 3 potentially paid AI calls? Show the final result directly without Owner review.",
+  "Use up to 3 potentially paid AI calls? Share the final draft with organization Owners for seven days for independent review."
+ ]
+}

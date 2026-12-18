@@ -60,13 +60,21 @@ function queueSave(){
  cloud.pending=true;clearTimeout(cloud.timer)
  syncText('Saving to cloud…');cloud.timer=setTimeout(flush,450)
 }
-async function flush(){
- if(!cloud.pending||cloud.saving||cloud.conflict)return
+function flush(){return saveWorkspace()}
+async function saveWorkspace(draft){
+ if(!cloud.enabled||cloud.saving||cloud.conflict||(!draft&&!cloud.pending))return
+ if(draft)syncText('Saving draft…')
  cloud.saving=true;cloud.pending=false
  try{
- if(cloud.lastShared===sharedKey()&&agents.every(x=>x.agentId))return await saveConversations()
- let sent=agents.slice(),sentKey=sharedKey(),r=await fetch(scopedPath('/api/workspace'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({chatVersions:cloud.chatVersions,version:cloud.version,data:snapshot()})})
+ if(!draft&&cloud.lastShared===sharedKey()&&agents.every(x=>x.agentId))return await saveConversations()
+ // Keep an unconfirmed proposal out of the catalogue and unrelated autosaves.
+ const sent=draft?[...agents,draft]:agents.slice(),sentKey=sharedKey()
+ const r=await fetch(scopedPath('/api/workspace'),{method:'PUT',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json'},body:JSON.stringify({chatVersions:cloud.chatVersions,version:cloud.version,data:{...snapshot(),agents:sent}})})
  let j=await r.json()
+ if(draft&&r.ok){
+  if(!j.version||!Array.isArray(j.ids)||j.ids.length!==sent.length||!j.ids.at(-1))throw Error('Missing draft confirmation.')
+  agents.push(draft)
+ }
  if(r.ok&&Array.isArray(j.ids))j.ids.forEach((id,i)=>{let x=sent[i];if(x&&agents.includes(x))x.agentId=id})
  let blocked=r.ok&&Array.isArray(j.notices)?j.notices:[],x0=id=>agents.find(y=>y.agentId===id)?.nameInput
  for(let n of blocked){let x=agents.find(y=>y.agentId===n.agentId);if(x){if(n.published)x.published=n.published;else delete x.published}}
@@ -79,7 +87,12 @@ async function flush(){
  if(cloud.pending)return flush()
  syncText(cloud.notice?cloud.notice+' · Cloud saved':'Cloud saved · '+cloud.account)
  }catch(e){
- cloud.saving=false;cloud.pending=true
+ cloud.saving=false
+ if(draft&&!draft.agentId&&!cloud.pending){
+  syncText(cloud.conflict?'Workspace changed · Draft not saved':'Draft save unconfirmed · Check before retrying')
+  return
+ }
+ cloud.pending=true
  syncText('Unsaved · '+e.message+' ')
  if(!cloud.conflict)action($('sync'),'Retry',flush)
  action($('sync'),'Download backup',encryptedBackup)

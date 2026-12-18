@@ -110,7 +110,17 @@ function flowPage(){
  el(bar,'b','Draft agent')
  pick(bar,agents.map((item,i)=>[i,item.nameInput]),target,v=>{target=+v;flowIndex=0;render()}).setAttribute('aria-label','Draft agent')
  function saveFlow(){persist('studio1',agents)}
- function addFlow(f){x.flows??=[];x.flows.push(f);flowIndex=x.flows.length-1;saveFlow();render()}
+ function addFlow(f){
+  x.flows??=[]
+  const names=new Set(x.flows.map(item=>item.name.trim().toLowerCase()))
+  const base=f.name.trim().slice(0,80)
+  f.name=base
+  for(let n=2;names.has(f.name.toLowerCase());n++){
+   const suffix=' ('+n+')'
+   f.name=base.slice(0,80-suffix.length).trimEnd()+suffix
+  }
+  x.flows.push(f);flowIndex=x.flows.length-1;saveFlow();render()
+ }
  planWorkflow(x,addFlow)
  const flows=x.flows||[]
  if(flowIndex>=flows.length)flowIndex=0

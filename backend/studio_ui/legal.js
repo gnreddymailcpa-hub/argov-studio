@@ -11,7 +11,8 @@ function applyThemePreference(s,restore){
  try{
   if(previous&&previous!==themeStorage)localStorage.removeItem(previous)
   if(themeStorage){
-   const saved=restore?read(themeStorage,null):null
+   $('themeHint')?.remove()
+   const saved=restore&&!themeChosen?read(themeStorage,null):null
    setTheme(saved==='dark'||saved==='light'?saved:document.documentElement.dataset.theme)
   }
  }catch{}

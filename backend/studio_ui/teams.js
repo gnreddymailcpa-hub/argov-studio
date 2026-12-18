@@ -180,15 +180,17 @@ function teamPage(){
  el(monitor,'p','Live runs use up to '+(t.members.length+2)+' AI calls. Assigned drafts contribute their instructions, skills, reference notes and memory. Their outputs can reach other roles. External tools are disabled here.')
  let buttons=el(monitor,'div','','row'),preview=btn('Preview handoffs',()=>startRun(true)),live=btn('Run team',()=>startRun(false)),stop=btn('Stop',stopTeam)
  preview.className='primary';stop.disabled=true;buttons.append(preview,live,stop)
- if(refreshInbox)action(buttons,'Run for Owner review',()=>{
-  if(confirm('Use up to '+(t.members.length+2)+' potentially paid AI calls and share the final draft with organization Owners for seven days?'))startRun(false,true)
- })
+ if(refreshInbox)action(buttons,'Run for Owner review',()=>startRun(false,true))
  let status=el(monitor,'p','Ready'),result=el(monitor,'div'),trace=el(monitor,'div')
  const history=el(monitor,'details','','build-extra');el(history,'summary','Recent runs');let past=el(history,'div')
  function recent(){past.replaceChildren();for(let log of t.runs)el(past,'p',log.state+' · '+log.mode+' · '+new Date(log.time).toLocaleString())}
  recent()
  async function startRun(dry,humanReview=false){
  if(activeTeam)return
+ if(!dry){
+  const outcome=humanReview?'Share the final draft with organization Owners for seven days for independent review.':'Show the final result directly without Owner review.'
+  if(!confirm('Use up to '+(t.members.length+2)+' potentially paid AI calls? '+outcome))return
+ }
  if(!dry&&!key&&!server)return $('connect').click()
  let s=activeTeam={humanReview,controller:new AbortController(),cancelled:false,note(label,text){status.textContent=label;if(text){let d=el(trace,'details');el(d,'summary',label);let body=el(d,'p',text);body.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'}}}
  editor.inert=bar.inert=preview.disabled=live.disabled=true;stop.disabled=false
