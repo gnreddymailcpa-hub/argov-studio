@@ -1,0 +1,19 @@
+PASS Editor saves workflow with Owner review and final text step []
+PASS Run is pending with run ID and attempt ID {'runId': 'fc6e1f7d-d8bd-4921-81d1-4bf05cd53e5f', 'attemptId': '1fbda41e-acf5-46cf-8e41-82ec97c0be1c', 'claimNo': None, 'status': None, 'phase': None}
+PASS Requester cannot self-approve 
+PASS Separate Owner approves 
+PASS Resume completes once on the same run ID with a new attempt {'runId': 'fc6e1f7d-d8bd-4921-81d1-4bf05cd53e5f', 'attemptId': '18f0cbb9-da1b-44c4-86db-996eb22d566e', 'claimNo': None, 'status': None, 'output': 'Ready for review'}
+PASS Old tab (stale attempt) cannot resume again 
+PASS Completed run cannot be resumed with its new attempt either 
+PASS Replay of request ID returns conflict 
+PASS Timeline: stable run ID, claim 2, no workflow input/output stored {'claimNo': 2, 'status': 'completed', 'phases': ['validating', 'routing', 'authorizing', 'pending_approval', 'validating', 'routing', 'authorizing', 'executing', 'verifying', 'releasing', 'completed']}
+PASS Cancel while waiting: no output, review no longer usable invalidated
+PASS Cancelled run cannot be resumed 
+PASS Other user (Owner) cannot cancel or resume Editor's run 
+PASS Suspended approver denied 
+PASS Changed workflow refuses resume before release (409, 'Workspace changed. Reload before running.')
+PASS Paused policy denies before release Workspace policy blocks this routing mode.
+PASS Removed requester cannot resume 
+PASS Viewer cannot run or cancel 
+PASS Zero AI usage, no deliveries 
+ORG d1bd29d9-8e3d-4798-9723-5e54f718040d TOTAL 18 / 18

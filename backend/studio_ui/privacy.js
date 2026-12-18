@@ -82,6 +82,18 @@ async function replacePersonal(data){
  if(!response.ok)throw Error('Replacement not confirmed. Reload before retrying.')
  clearSession();location.reload()
 }
+function reviewReferenceControls(controls){
+ el(controls,'p','Clear your private shadow review references across all workspaces, including ones you have left. Audit records stay intact.')
+ action(controls,'Forget all my review references',async()=>{
+  if(!confirm('Turn off all your private consistency checks and erase their references?'))return
+  try{
+   const result=await fetch('/api/shadow-memory',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({operation:'forget_all'})})
+   if(!result.ok||(await result.json()).enabled!==false)throw Error()
+   alert('Private review references cleared.')
+  }catch{alert('Unable to confirm removal. Please retry.')}
+ })
+}
 async function privacyPage(){
  const root=el(page,'div'),status=el(root,'p','Checking security settings…')
  let state
@@ -96,6 +108,7 @@ async function privacyPage(){
   el(session,'h2','Security & Privacy')
   el(session,'p','Your private chat history and new activity records belong to your account. Organization drafts and approved documents can be shared with members.')
   el(session,'p','The workspace AI provider receives your requests and matching document passages. Check its processing region before sending sensitive information.')
+  reviewReferenceControls(session)
   if(visiblePage(17))action(session,'Review AI provider',()=>openCosts())
   if(visiblePage(18))action(session,'Download encrypted workspace copy',encryptedBackup)
   if(visiblePage(18))el(session,'small','Includes the workspace snapshot and saved chats. Library and document revision history require a server backup.')
@@ -145,16 +158,7 @@ async function privacyPage(){
  }
  el(controls,'p','Use Memory to disable recall and erase saved conversations for a specific agent.')
  action(controls,'Memory',()=>go('p11'))
- el(controls,'p','Clear your private shadow review references across all workspaces, including ones you have left. Audit records stay intact.')
- action(controls,'Forget all my review references',async()=>{
-  if(!confirm('Turn off all your private consistency checks and erase their references?'))return
-  try{
-   const result=await fetch('/api/shadow-memory',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({operation:'forget_all'})})
-   if(!result.ok||(await result.json()).enabled!==false)throw Error()
-   alert('Private review references cleared.')
-  }catch{alert('Unable to confirm removal. Please retry.')}
- })
+ reviewReferenceControls(controls)
  const requests=el(grid,'section');el(requests,'h2','Privacy request')
  el(requests,'p','Requests go to the Argov platform owner. Include the affected workspace and records. Do not include credentials or sensitive documents.')
  if(p.contact)el(requests,'p','Contact · '+p.contact)

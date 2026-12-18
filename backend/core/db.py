@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo import ASCENDING, DESCENDING, IndexModel, ReturnDocument
-from pymongo.errors import CollectionInvalid
+from pymongo.errors import CollectionInvalid, DuplicateKeyError
 
 client = AsyncIOMotorClient(os.environ["MONGO_URL"])
 db = client[os.environ["DB_NAME"]]
@@ -301,6 +301,43 @@ class Ledgers:
     async def platform_spend():
         rows = await db.usage_events.aggregate([{"$group": {"_id": None, "cost": {"$sum": "$cost"}}}]).to_list(1)
         return rows[0]["cost"] if rows else 0
+
+
+class ReleaseStore:
+    @staticmethod
+    async def read(scope):
+        return await db.platform_settings.find_one({"key": "models:"+scope}) or {}
+
+    @staticmethod
+    async def eligible(scope):
+        query = dict(workspace_id=scope, asset_type="agent", lifecycle_status="published",
+                     operational_status="active", risk_class={"$ne": "prohibited"})
+        ws = await db.workspaces.find_one({"workspace_id":scope, "saved":True}, {"version":1})
+        if not ws:
+            return
+        agents = await db.assets.find(query).limit(1000).to_list(1000)
+        configs = db.agents.find({"workspace_id":scope, "version":ws["version"],
+                                  "config.agentId":{"$in":[a["asset_id"] for a in agents]}},
+                                 {"config.agentId":1, "config.published":1})
+        snapshots = {r["config"]["agentId"]:r["config"].get("published") async for r in configs}
+        for agent in agents:
+            yield agent, snapshots.get(agent["asset_id"])
+
+    @staticmethod
+    async def registered(mid):
+        return await db.model_registry.find_one({"model_id":mid})
+
+    @staticmethod
+    async def replace(scope, doc, route, state, route_revision, revision):
+        # Unique key serializes first enrollment against AI Costs.
+        guard = {"key":"models:"+scope, "value.revision":route_revision,
+                 "release.revision":revision if "release" in doc else {"$exists":False}}
+        try:
+            result = await db.platform_settings.update_one(
+                guard, {"$set":{"release":state, "value":route}}, upsert=not doc)
+            return bool(result.modified_count or result.upserted_id)
+        except DuplicateKeyError:
+            return False
 
 
 class Settings:

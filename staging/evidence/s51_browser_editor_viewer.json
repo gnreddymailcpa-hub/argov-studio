@@ -1,0 +1,21 @@
+{
+ "bob_mobile_forget_btn": 1,
+ "bob_mobile_overflow": false,
+ "bob_desktop_forget_btn": 1,
+ "bob_desktop_overflow": false,
+ "bob_forget_dialogs": [
+  "Turn off all your private consistency checks and erase their references?",
+  "Private review references cleared."
+ ],
+ "bob_nav": "Argov Studio | Argov Technologies | Dashboard | BUILD | My Agents | Create Agent | Templates | Workflows | Teams | Asset Library \u00b7 Skills | CONNECT | Knowledge Base | Apps & Integrations | Tools Library | OPERATE | Activity | Analytics | Memory | GOVERN | Governance | Security & Privacy | WORKSPACE ",
+ "bob_draft_msg": "",
+ "carol_mobile_forget_btn": 1,
+ "carol_mobile_overflow": false,
+ "carol_desktop_forget_btn": 1,
+ "carol_desktop_overflow": false,
+ "carol_forget_dialogs": [
+  "Turn off all your private consistency checks and erase their references?",
+  "Private review references cleared."
+ ],
+ "carol_nav": "Argov Studio | Argov Technologies | Dashboard | BUILD | My Agents | GOVERN | Governance | Security & Privacy | WORKSPACE | Organizations | Quick guide | Support desk"
+}

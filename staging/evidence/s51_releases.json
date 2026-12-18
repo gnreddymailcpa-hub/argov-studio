@@ -1,0 +1,32 @@
+[
+ {
+  "check": "Owner views release panel",
+  "result": "PASS",
+  "detail": "{'control': {'revision': 0}, 'routeRevision': 0, 'profiles': [], 'agents': [], 'independent': False}"
+ },
+ {
+  "check": "Editor denied release panel",
+  "result": "PASS",
+  "detail": "403"
+ },
+ {
+  "check": "Viewer denied release panel",
+  "result": "PASS",
+  "detail": "403"
+ },
+ {
+  "check": "Outsider denied release panel",
+  "result": "PASS",
+  "detail": "403"
+ },
+ {
+  "check": "Editor cannot change releases",
+  "result": "PASS",
+  "detail": "422"
+ },
+ {
+  "check": "Personal workspace refused",
+  "result": "PASS",
+  "detail": "403"
+ }
+]

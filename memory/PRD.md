@@ -198,3 +198,6 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 
 ## 2026-12-17 Stage 48 (0e6b843)
 - Imported private connector restrictions (private mode OFF). 163/163 tests, stage48 36/36, node card check, preflight exit 2 disabled, drills pass, hosted standard library 12/12, S47 regression 32/32, browser roles desktop/390px pass. Private mode/rotation/network BLOCKED (needs isolated env). Report: staging/STAGE48_ACCEPTANCE_0e6b843.md
+
+## 2026-12-18 Stage 51D (7c1558a)
+- Imported; both carried defects fixed and verified in browser. Hosted: Excel 13/13, roles 12/12, releases 6/6, recovery 18/18, memory 32/32, 173/173 tests. Headers PARTIAL (no HSTS on preview), Super Admin MFA PARTIAL. Report staging/STAGE51D_ACCEPTANCE_7c1558a.md

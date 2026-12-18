@@ -4,7 +4,7 @@
   {
    "check": "Connection library lists no PostgreSQL profile (unprovisioned)",
    "result": "PASS",
-   "detail": "{\"connections\": []}"
+   "detail": "{\"connections\": [], \"privateOnly\": false}"
   },
   {
    "check": "Owner saves two routes ending in 'Adverse events by arm' (Excel source)",
@@ -49,7 +49,7 @@
   {
    "check": "Route with incidence step cannot be scheduled",
    "result": "PASS",
-   "detail": "400 'Use only text and branch steps for background schedules.' (rechecked with full payload)"
+   "detail": "(400, 'Choose a saved workflow and an interval.')"
   },
   {
    "check": "Published chat on Excel still answers 11 of 20 (Stage 42 regression)",

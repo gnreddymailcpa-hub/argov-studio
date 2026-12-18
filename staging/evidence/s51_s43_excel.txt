@@ -1,0 +1,14 @@
+PASS Connection library lists no PostgreSQL profile (unprovisioned) {"connections": [], "privateOnly": false}
+PASS Owner saves two routes ending in 'Adverse events by arm' (Excel source) []
+PASS Manual route returns 11 of 20, Pilot 6/10, Reference 5/10 11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatched events 0
+PASS Owner-review route held for Editor 403
+PASS Editor cannot self-approve 
+PASS Other Owner approves 
+PASS Approved route reruns once with the same result 200
+PASS Replay refused 
+PASS Viewer cannot run route 
+PASS Route with incidence step cannot be scheduled (400, 'Choose a saved workflow and an interval.')
+PASS Published chat on Excel still answers 11 of 20 (Stage 42 regression) 200
+PASS Unapproved question refused without model fallback 
+PASS Zero AI usage across all checks 
+TOTAL 13 / 13

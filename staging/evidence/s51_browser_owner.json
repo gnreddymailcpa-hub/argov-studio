@@ -1,0 +1,29 @@
+{
+ "signed_out_studio": "STAGING\nSynthetic test data only \u00b7 Payments disabled\nArgov Studio\nArgov Technologies\nBuild. Connect. Operate. Govern.\n\nC",
+ "pub_msg_initial": "",
+ "pub_msg_after_source": "",
+ "pub_msg_after_shadow": "",
+ "pub_answer": "\u2726\nTry your agent\nEdit the message below or write your own.",
+ "pub_after_reload_msg": "",
+ "pub_after_reload_source": "Choose a linked dataset",
+ "draft_msg": "",
+ "owner_forget_btn_desktop": 1,
+ "overflow_privacy_desktop": false,
+ "overflow_agents_desktop": false,
+ "releases_desktop": "NO RELEASE SECTION",
+ "overflow_reviews_desktop": false,
+ "owner_forget_btn_tablet": 1,
+ "overflow_privacy_tablet": false,
+ "overflow_agents_tablet": false,
+ "releases_tablet": "NO RELEASE SECTION",
+ "overflow_reviews_tablet": false,
+ "owner_forget_btn_mobile": 1,
+ "overflow_privacy_mobile": false,
+ "overflow_agents_mobile": false,
+ "releases_mobile": "NO RELEASE SECTION",
+ "overflow_reviews_mobile": false,
+ "owner_forget_dialogs": [
+  "Turn off all your private consistency checks and erase their references?",
+  "Private review references cleared."
+ ]
+}

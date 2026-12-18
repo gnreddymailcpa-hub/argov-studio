@@ -138,6 +138,12 @@ async def evaluate(ctx: dict, consume: bool = True, *, check_only=False) -> tupl
         ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], route["revision"], ctx["model"], route["region"]])
     from core.responsibility import enforce
     revisions = await enforce(ctx, agent, route, d)
+    if ctx.get("inference"):
+        from core import releases
+        if not await releases.check(ctx, route):
+            d.add("DENY", "Model release paused or changed. Use an approved published agent or request release review.")
+        if ctx.get("release_evidence"):
+            revisions.append(("release", ctx["release_evidence"]))
     if revisions:
         ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], revisions])
     if d.effect == "REQUIRE_APPROVAL" and not check_only:
@@ -224,7 +230,7 @@ async def audit(execution_id, ctx, agent, step, decision: Decision, outcome, usa
     u = usage or {}
     await db.execution_audit.insert_one({
         **actions.evidence(ctx),
-        **{key: ctx[key] for key in ("result_hash","artifact_hash") if key in ctx},
+        **{key: ctx[key] for key in ("result_hash","artifact_hash","release_evidence") if key in ctx},
         "event_id": new_id(), "execution_id": execution_id, "tenant_id": ctx["tenant_id"], "user_id": ctx["user_id"], "step": step,
         "agent_id": (agent or {}).get("asset_id"),
         "agent_version": ctx.get("published_version") if ctx.get("mode") == "published" else (agent or {}).get("version"), "agent_name": (agent or {}).get("name"), "kind": ctx["kind"], "mode": ctx.get("mode", "draft"),

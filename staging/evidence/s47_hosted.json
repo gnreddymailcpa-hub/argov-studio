@@ -1,13 +1,13 @@
 {
  "candidate": "fd72cb7",
- "org": "08cdb225-b77e-48d6-90ff-ae8c93a63cad",
- "agent": "db86f960-8c81-4f12-a442-59afb6469d9a",
- "dataset": "4789e227-a8d6-4df1-898e-def6cf0bc24c",
+ "org": "e93fb308-ad1e-4e4f-9c1e-4394b8629c9e",
+ "agent": "bcfcc4c8-fad9-48a3-a8c3-0a440dd53bfa",
+ "dataset": "ea8b29fd-9741-414e-b756-acdd259b390f",
  "results": [
   {
    "check": "Setup: Editor import, independent Owner approval, pinned v1 linked to draft",
    "result": "PASS",
-   "detail": "08cdb225-b77e-48d6-90ff-ae8c93a63cad"
+   "detail": "e93fb308-ad1e-4e4f-9c1e-4394b8629c9e"
   },
   {
    "check": "Private check starts off",
@@ -22,27 +22,27 @@
   {
    "check": "Enable for 7 days: count 0, expiry 7 days",
    "result": "PASS",
-   "detail": "{'enabled': True, 'count': 0, 'status': 'waiting', 'expiresAt': '2026-12-24T23:57:20.013000+00:00', 'lastAt': None}"
+   "detail": "{'enabled': True, 'count': 0, 'status': 'waiting', 'expiresAt': '2026-12-25T05:47:09.372000+00:00', 'lastAt': None}"
   },
   {
    "check": "Repeated enable does not extend expiry",
    "result": "PASS",
-   "detail": "{'enabled': True, 'count': 0, 'status': 'waiting', 'expiresAt': '2026-12-24T23:57:20.013000+00:00', 'lastAt': None}"
+   "detail": "{'enabled': True, 'count': 0, 'status': 'waiting', 'expiresAt': '2026-12-25T05:47:09.372000+00:00', 'lastAt': None}"
   },
   {
    "check": "First review: Reference saved, 11/20 (55.00%), 13 events, 6/10, 5/10",
    "result": "PASS",
-   "detail": "({'enabled': True, 'count': 1, 'status': 'first', 'expiresAt': '2026-12-24T23:57:20.013000+00:00', 'lastAt': '2026-12-17T23:57:20.305679+00:00'}, '11 of 20 subjects (55.00%) had at least one event. 13 event records contributed. Each subject counts once.\\nPilot \u00b7 6 of ')"
+   "detail": "({'enabled': True, 'count': 1, 'status': 'first', 'expiresAt': '2026-12-25T05:47:09.372000+00:00', 'lastAt': '2026-12-18T05:47:09.644844+00:00'}, '11 of 20 subjects (55.00%) had at least one event. 13 event records contributed. Each subject counts once.\\nPilot \u00b7 6 of ')"
   },
   {
    "check": "Status persists (reload)",
    "result": "PASS",
-   "detail": "{'enabled': True, 'count': 1, 'status': 'first', 'expiresAt': '2026-12-24T23:57:20.013000+00:00', 'lastAt': '2026-12-17T23:57:20.305679+00:00'}"
+   "detail": "{'enabled': True, 'count': 1, 'status': 'first', 'expiresAt': '2026-12-25T05:47:09.372000+00:00', 'lastAt': '2026-12-18T05:47:09.644844+00:00'}"
   },
   {
    "check": "Second review matches the first",
    "result": "PASS",
-   "detail": "{'enabled': True, 'count': 2, 'status': 'stable', 'expiresAt': '2026-12-24T23:57:20.013000+00:00', 'lastAt': '2026-12-17T23:57:20.624491+00:00'}"
+   "detail": "{'enabled': True, 'count': 2, 'status': 'stable', 'expiresAt': '2026-12-25T05:47:09.372000+00:00', 'lastAt': '2026-12-18T05:47:09.926745+00:00'}"
   },
   {
    "check": "Mean age 30.5; other question has no reference",
@@ -87,7 +87,7 @@
   {
    "check": "Second distinct event counted; differing digest flagged changed",
    "result": "PASS",
-   "detail": "{'enabled': True, 'count': 4, 'status': 'changed', 'expiresAt': '2026-12-24T23:57:20.013000+00:00', 'lastAt': '2026-12-17T23:57:21.802630+00:00'}"
+   "detail": "{'enabled': True, 'count': 4, 'status': 'changed', 'expiresAt': '2026-12-25T05:47:09.372000+00:00', 'lastAt': '2026-12-18T05:47:10.897984+00:00'}"
   },
   {
    "check": "Changed reference blocks shadow draft",
@@ -117,7 +117,7 @@
   {
    "check": "Re-enable starts a fresh reference",
    "result": "PASS",
-   "detail": "{'enabled': True, 'count': 1, 'status': 'first', 'expiresAt': '2026-12-24T23:57:22.641000+00:00', 'lastAt': '2026-12-17T23:57:22.780780+00:00'}"
+   "detail": "{'enabled': True, 'count': 1, 'status': 'first', 'expiresAt': '2026-12-25T05:47:11.647000+00:00', 'lastAt': '2026-12-18T05:47:11.788488+00:00'}"
   },
   {
    "check": "Old event cannot update a later enrollment",

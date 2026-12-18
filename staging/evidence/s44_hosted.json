@@ -1,6 +1,6 @@
 {
  "candidate": "8b91577",
- "org": "95bdeb71-ca44-49bf-9c75-fa948ef09acf",
+ "org": "d1bd29d9-8e3d-4798-9723-5e54f718040d",
  "results": [
   {
    "check": "Editor saves workflow with Owner review and final text step",
@@ -10,7 +10,7 @@
   {
    "check": "Run is pending with run ID and attempt ID",
    "result": "PASS",
-   "detail": "{'runId': '4e3f4738-14aa-4f9a-9611-c374ddc239b9', 'attemptId': 'bd413aed-f886-4ad8-a158-8a16faa7ab71', 'claimNo': None, 'status': None, 'phase': None}"
+   "detail": "{'runId': 'fc6e1f7d-d8bd-4921-81d1-4bf05cd53e5f', 'attemptId': '1fbda41e-acf5-46cf-8e41-82ec97c0be1c', 'claimNo': None, 'status': None, 'phase': None}"
   },
   {
    "check": "Requester cannot self-approve",
@@ -25,7 +25,7 @@
   {
    "check": "Resume completes once on the same run ID with a new attempt",
    "result": "PASS",
-   "detail": "{'runId': '4e3f4738-14aa-4f9a-9611-c374ddc239b9', 'attemptId': 'd0f51a34-28dc-44ef-b900-c7b7cffaff10', 'claimNo': None, 'status': None, 'output': 'Ready for review'}"
+   "detail": "{'runId': 'fc6e1f7d-d8bd-4921-81d1-4bf05cd53e5f', 'attemptId': '18f0cbb9-da1b-44c4-86db-996eb22d566e', 'claimNo': None, 'status': None, 'output': 'Ready for review'}"
   },
   {
    "check": "Old tab (stale attempt) cannot resume again",

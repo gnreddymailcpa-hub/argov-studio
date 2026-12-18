@@ -112,9 +112,12 @@ function modelPanel(wrap,data,request){
  el(panel,'p',current?.ready?current.provider+' · '+current.model+' · '+current.region+' · '+current.billing:'AI paused. Ask an owner to check the configured route.')
  el(panel,'small','Region labels come from administrator settings. Confirm data residency with the provider.')
  if(!data.owner)return
+ if(data.paused)el(panel,'p','Model calls paused for drift. Open Governance to review the release.')
+ if(data.reviewPending){el(panel,'p','Model release awaiting a decision in Governance.');return}
  const form=el(panel,'details')
  el(form,'summary','Manage workspace model')
- el(form,'p','Choose one provider and region for all runs, including drafting. Other routes are blocked. Ask your administrator to provision models and keys on the server.')
+ if(data.controlled)el(form,'p','Use Governance to change the model or reviewed agents. Here you can add an agent for publication before its independent review.')
+ else el(form,'p','Choose one provider and region for all runs, including drafting. Other routes are blocked. Ask your administrator to provision models and keys on the server.')
  const select=el(form,'select')
  select.style.maxWidth='100%'
  select.setAttribute('aria-label','Model and region')
@@ -124,6 +127,7 @@ function modelPanel(wrap,data,request){
   select.add(opt)
  }
  select.value=data.policy.id
+ select.disabled=!!data.controlled
  const detail=el(form,'div'),notice=el(form,'p')
  notice.setAttribute('role','status')
  function update(){
@@ -133,19 +137,20 @@ function modelPanel(wrap,data,request){
   const boxes=[]
   if(p.rates){
    el(detail,'p','USD per million tokens · Input '+p.rates.input+' · Cached '+p.rates.cached+' · Output '+p.rates.output)
-   el(detail,'p','Approve agents for this route. Unselected agents cannot run.')
+   if(!data.controlled)el(detail,'p','Approve agents for this route. Unselected agents cannot run.')
    for(const a of data.agents){
     const label=el(detail,'label')
     label.style.display='block'
     const box=el(label,'input')
     box.type='checkbox';box.value=a.asset_id
+    box.disabled=data.pinned?.includes(a.asset_id) || false
     box.checked=data.policy.id===p.id&&data.policy.agents.includes(a.asset_id)
     label.append(' '+a.name+' · '+a.asset_id.slice(0,8))
     boxes.push(box)
    }
   }
   action(detail,'Apply model policy',async()=>{
-   if(!confirm('Change the model for future requests, including published agents?'))return
+   if(!confirm(data.controlled?'Update publication permissions? Model calls still require an approved release.':'Change the model for future requests, including published agents?'))return
    try{
     await request(scopedPath('/api/models'),{revision:data.policy.revision,id:p.id,region:p.region,fingerprint:p.fingerprint,agents:boxes.filter(b=>b.checked).map(b=>b.value)})
     server=true;connection();render()

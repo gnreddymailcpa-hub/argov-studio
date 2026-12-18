@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 import re
 import os
-from core import models, sovereignty, operations
+from core import releases, models, sovereignty, operations
 
 from core import assets, actions
 from core import responsibility as rai
@@ -226,6 +226,26 @@ async def execution_audit(request: Request, ident: Identity = Depends(limited)):
 
 
 
+@router.get("/releases")
+async def release_view(request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident)
+    if err or (err := _owner(t, request)):
+        return err
+    if t.personal:
+        return deny("Use an organization with independent Owners.")
+    return j(await releases.view(t.tenant_id, ident.user_id))
+
+
+@router.post("/releases")
+async def release_update(body: releases.Command, request: Request, ident: Identity = Depends(limited)):
+    t, err = await resolve(request, ident)
+    if err or (err := _owner(t, request, True)):
+        return err
+    if t.personal:
+        return deny("Use an organization with independent Owners.")
+    return j(await releases.change(t.tenant_id, ident.user_id, body))
+
+
 @router.get("/reviews")
 async def reviews(request: Request, evidence: bool = False, ident: Identity = Depends(limited)):
     t, err = await resolve(request, ident)
@@ -237,8 +257,9 @@ async def reviews(request: Request, evidence: bool = False, ident: Identity = De
     if evidence:
         events = await db.ai_reviews.find(query, {"_id":0}).sort("time",-1).to_list(500)
         runs = await db.execution_audit.find(query, {"_id":0,"event_id":1,"timestamp":1,"agent_id":1,
-            "agent_version":1,"model":1,"decision.effect":1,"outcome":1}).sort("timestamp",-1).to_list(500)
-        return j({"workspace":t.tenant_id,"generated":now_iso(),"latestReviews":events,"latestExecutions":runs})
+            "agent_version":1,"model":1,"release_evidence":1,"decision.effect":1,"outcome":1}).sort("timestamp",-1).to_list(500)
+        return j({"workspace":t.tenant_id,"generated":now_iso(),"releaseControl":(await releases.read(t.tenant_id)).get("release"),
+                  "latestReviews":events,"latestExecutions":runs})
     pipeline = [{"$match":query},{"$sort":{"subject":1,"revision":-1}},
                 {"$group":{"_id":"$subject","row":{"$first":"$$ROOT"}}}]
     records = {r["_id"]:r["row"] async for r in db.ai_reviews.aggregate(pipeline)}

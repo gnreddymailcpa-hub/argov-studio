@@ -1,0 +1,96 @@
+{
+ "candidate": "8b91577",
+ "org": "d1bd29d9-8e3d-4798-9723-5e54f718040d",
+ "results": [
+  {
+   "check": "Editor saves workflow with Owner review and final text step",
+   "result": "PASS",
+   "detail": "[]"
+  },
+  {
+   "check": "Run is pending with run ID and attempt ID",
+   "result": "PASS",
+   "detail": "{'runId': 'fc6e1f7d-d8bd-4921-81d1-4bf05cd53e5f', 'attemptId': '1fbda41e-acf5-46cf-8e41-82ec97c0be1c', 'claimNo': None, 'status': None, 'phase': None}"
+  },
+  {
+   "check": "Requester cannot self-approve",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Separate Owner approves",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Resume completes once on the same run ID with a new attempt",
+   "result": "PASS",
+   "detail": "{'runId': 'fc6e1f7d-d8bd-4921-81d1-4bf05cd53e5f', 'attemptId': '18f0cbb9-da1b-44c4-86db-996eb22d566e', 'claimNo': None, 'status': None, 'output': 'Ready for review'}"
+  },
+  {
+   "check": "Old tab (stale attempt) cannot resume again",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Completed run cannot be resumed with its new attempt either",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Replay of request ID returns conflict",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Timeline: stable run ID, claim 2, no workflow input/output stored",
+   "result": "PASS",
+   "detail": "{'claimNo': 2, 'status': 'completed', 'phases': ['validating', 'routing', 'authorizing', 'pending_approval', 'validating', 'routing', 'authorizing', 'executing', 'verifying', 'releasing', 'completed']}"
+  },
+  {
+   "check": "Cancel while waiting: no output, review no longer usable",
+   "result": "PASS",
+   "detail": "invalidated"
+  },
+  {
+   "check": "Cancelled run cannot be resumed",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Other user (Owner) cannot cancel or resume Editor's run",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Suspended approver denied",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Changed workflow refuses resume before release",
+   "result": "PASS",
+   "detail": "(409, 'Workspace changed. Reload before running.')"
+  },
+  {
+   "check": "Paused policy denies before release",
+   "result": "PASS",
+   "detail": "Workspace policy blocks this routing mode."
+  },
+  {
+   "check": "Removed requester cannot resume",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Viewer cannot run or cancel",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Zero AI usage, no deliveries",
+   "result": "PASS",
+   "detail": ""
+  }
+ ]
+}

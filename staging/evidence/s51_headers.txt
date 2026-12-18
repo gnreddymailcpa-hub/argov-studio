@@ -1,0 +1,20 @@
+== /
+HTTP/2 200 
+content-security-policy: base-uri 'none'; object-src 'none'; frame-ancestors 'self' https://app.emergent.sh
+permissions-policy: camera=(), microphone=(), geolocation=()
+referrer-policy: no-referrer
+x-content-type-options: nosniff
+== /governance/releases
+HTTP/2 200 
+content-security-policy: base-uri 'none'; object-src 'none'; frame-ancestors 'self' https://app.emergent.sh
+permissions-policy: camera=(), microphone=(), geolocation=()
+referrer-policy: no-referrer
+x-content-type-options: nosniff
+== /api/studio/
+HTTP/2 401 
+referrer-policy: no-referrer
+x-content-type-options: nosniff
+== /api/health
+HTTP/2 401 
+referrer-policy: no-referrer
+x-content-type-options: nosniff
