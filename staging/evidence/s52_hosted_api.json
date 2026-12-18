@@ -1,0 +1,57 @@
+[
+ {
+  "check": "Guided org: original + 2 guided drafts, no duplicates",
+  "result": "PASS",
+  "detail": "['Returns helper', 'Returns email drafter', 'Draft a weekly summary of customer returns']"
+ },
+ {
+  "check": "Original unchanged",
+  "result": "PASS",
+  "detail": "('Review customer returns emails', ['Review'])"
+ },
+ {
+  "check": "Edited name and Step 2 saved; reviewer and source in goal",
+  "result": "PASS",
+  "detail": "('Draft a returns email for customers using the approved policy\\nAudience: Support team leads\\nSources: Approved returns policy v3\\nReview by: Support manager', ['Check that the required material is available and approved. Ask for missing information.', 'Prepare the requested draft for Support team leads. Use only supported facts. Quote the policy version.', 'Identify evidence and uncertainties. L"
+ },
+ {
+  "check": "Returns email drafter: unpublished, no permissions, links, tools or schedules",
+  "result": "PASS",
+  "detail": "{'published': None, 'permissions': {}, 'datasetRefs': None, 'tools': None, 'skills': None}"
+ },
+ {
+  "check": "Draft a weekly summary of cust: unpublished, no permissions, links, tools or schedules",
+  "result": "PASS",
+  "detail": "{'published': None, 'permissions': {}, 'datasetRefs': None, 'tools': None, 'skills': None}"
+ },
+ {
+  "check": "Manual org: 2 blank-template drafts, no duplicates",
+  "result": "PASS",
+  "detail": "[('Returns email drafter', ['']), ('Weekly returns summary', [''])]"
+ },
+ {
+  "check": "Manual drafts lack review/source steps (observation)",
+  "result": "PASS",
+  "detail": "[[''], ['']]"
+ },
+ {
+  "check": "Viewer cannot save",
+  "result": "PASS",
+  "detail": "403"
+ },
+ {
+  "check": "Viewer cannot call Builder model",
+  "result": "PASS",
+  "detail": "403"
+ },
+ {
+  "check": "Published Excel dataset chat still answers 11/20",
+  "result": "PASS",
+  "detail": "200"
+ },
+ {
+  "check": "Zero AI usage (Suggest steps not used)",
+  "result": "PASS",
+  "detail": "23"
+ }
+]

@@ -1,0 +1,14 @@
+{
+ "owner_cards": 4,
+ "owner_reuse": 1,
+ "owner_duplicate_warning": true,
+ "owner_overflow": false,
+ "guided_1440_seconds": 4.3,
+ "manual_1440_seconds": 4.1,
+ "viewer_p2_designer": 0,
+ "viewer_p2_cards": 0,
+ "viewer_p2_text": "\u2630 Dashboard | Argov AI \u00b7 Studio | Stage 52 guided 1797582529 \u00b7 Viewer | Cloud ready \u00b7 carol+clerk_test@example.com | Dark mode | Dashboard | Read-only agent catalog |  | Ask a workspace Owner for Editor access to create or run agents. |  | Returns helper \u00b7 Draft |  | Return",
+ "viewer_p1_designer": 0,
+ "viewer_p1_cards": 0,
+ "viewer_p1_text": "\u2630 My Agents | Argov AI \u00b7 Studio | Stage 52 guided 1797582529 \u00b7 Viewer | Cloud ready \u00b7 carol+clerk_test@example.com | Dark mode | My Agents | Read-only agent catalog |  | Ask a workspace Owner for Editor access to create or run agents. |  | Returns helper \u00b7 Draft |  | Return"
+}

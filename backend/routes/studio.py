@@ -27,7 +27,7 @@ from core.identity import Identity, current_identity, same_origin
 
 router = APIRouter(prefix="/api")
 UI = Path(__file__).resolve().parent.parent / "studio_ui"
-SCRIPTS = ['studio.js', 'extensions.js', 'library.js', 'knowledge.js', 'datasets.js', 'reports.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
+SCRIPTS = ['studio.js', 'designer.js', 'extensions.js', 'library.js', 'knowledge.js', 'datasets.js', 'reports.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
            'activation.js', 'catalog.js', 'provider-ui.js', 'costs.js', 'billing.js', 'market-schema.js', 'marketplace.js', 'privacy.js', 'legal.js']
 MODEL = ("openai", "gpt-4.1-mini")
 UNPORTED = {"billing", "market", "cost-admin", "providers", "admin", "deployment", "operations", "launch", "manual", "activation", "access", "support",

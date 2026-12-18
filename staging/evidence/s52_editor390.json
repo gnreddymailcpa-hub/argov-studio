@@ -1,0 +1,18 @@
+{
+ "template_cards": 4,
+ "reuse_offer": true,
+ "duplicate_warning": true,
+ "after_cancel_reload_designer": 1,
+ "back_restores": "Support team",
+ "review_text": "REVIEW \u00b7 UNSAVED | Review your agent | Existing agents with similar wording |  | Open one instead to discard this proposal. Check its permissions before reuse. |  | Open Returns helper |  | Suggested built-in skills to review in the Asset Library (not linked): Email drafting, Complaint resolution, Social copy |  | Agent name | Goal, audience, sources and reviewer |  | Sources and reviewers are instructions only. Link approved data and configure approval rules separately. No tools, connections or schedules are granted. |  | Step 1 | Step 2 | Step 3 | Optional guidance for AI | Suggest steps sends the goal, current steps and guidance to the workspace model and may incur charges. It replaces the proposed steps only. |  | Create draft | Suggest steps with AI | Edit answers | Cancel",
+ "skills_note": [
+  "Suggested built-in skills to review in the Asset Library (not linked): Email drafting, Complaint resolution, Social copy"
+ ],
+ "links_in_designer": 0,
+ "overflow": false,
+ "guided_390_seconds": 4.5,
+ "after_create_hash": "#edit-1",
+ "agents_after_reload": 1,
+ "manual_steps_tag": "DIV",
+ "manual_390_seconds": 4.1
+}
