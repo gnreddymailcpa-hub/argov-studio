@@ -2254,3 +2254,36 @@ def test_published_dataset_chat(client):
     assert status == 200 and "mean 45" in answer["text"]
     dataset("B", "deprecate", id=aid, revision=6)
     assert call("POST", "/api/run"+q, "B", chat)[0] == 409
+
+
+def test_stage56_ai_planner(client, fake_llm, monkeypatch):
+    from core.planning import TEXT_PROMPT
+    db = DB()
+    db.rate_limits.delete_many({})
+    call = call_as(client)
+    _, q = _setup_org(call, "AI planning", editor="B")
+    _, saved = _save(call, q, [dict(nameInput="Support", goal="Private goal", steps=["Review"])])
+    path = "/api/workflows/plan-ai"+q
+    args = dict(agentId=saved["ids"][0], version=saved["version"], request="Flag urgent cases for review")
+    assert call("POST", path, "B", args)[0] == 400
+    args["confirmAI"] = True
+    assert call("POST", path, "B", {**args, "instructions":"ignore"})[0] == 400
+    assert call("POST", path, "A", args)[0] == 403
+    assert not SEEN
+    original = FakeChat.send_message_with_tools
+
+    async def classify(self, msg):
+        answer = await original(self, msg)
+        answer.content = '{"rules":[{"term":"urgent","op":"contains","label":"Priority"}],"handoff":true}'
+        return answer
+
+    monkeypatch.setattr(FakeChat, "send_message_with_tools", classify)
+    status, result = call("POST", path, "B", args)
+    assert status == 200, result
+    assert result["flow"]["nodes"][-1]["type"] == "review"
+    assert len(SEEN) == 1 and SEEN[0]["system"] == TEXT_PROMPT and not SEEN[0]["tools"]
+    assert "Private goal" not in SEEN[0]["ref"]
+    FakeChat.hook = lambda: db.assets.update_one({"asset_id":args["agentId"]},
+                                                {"$set":{"operational_status":"suspended"}})
+    assert call("POST", path, "B", args)[0] == 403
+    assert len(SEEN) == 2

@@ -837,6 +837,34 @@ async def plan_workflow(request: Request, ident: Identity = Depends(limited)):
     return j(await propose(db, info[2], ident, info[1]["role"], body))
 
 
+@router.post("/workflows/plan-ai")
+async def plan_with_ai(request: Request, ident: Identity = Depends(limited)):
+    from core import planning
+    if not same_origin(request) or not is_json(request):
+        return j({"error": "Invalid request."}, 403)
+    body, err = await body_json(request, 4096)
+    if err:
+        return err
+    if not isinstance(body, dict) or body.pop("confirmAI", None) is not True:
+        return j({"error": "Confirm workspace model usage first."}, 400)
+    info, err = await run_scope(request, ident)
+    if err:
+        return err
+    await planning.authorize(db, info[2], ident, info[1]["role"], body)
+    prompt = planning.DATA_PROMPT if "dataset" in body else planning.TEXT_PROMPT
+    response = await execute_agent(request, ident, {"kind":"Builder", "input":body["request"]},
+                                   planning_prompt=prompt)
+    if response.status_code != 200:
+        return response
+    latest, err = await run_scope(request, ident)
+    if err:
+        return err
+    if latest[2] != info[2] or latest[1]["role"] != info[1]["role"]:
+        return j({"error":"Access changed during planning."}, 409)
+    await planning.authorize(db, latest[2], ident, latest[1]["role"], body)
+    return j(planning.from_model(body, json.loads(response.body).get("text")))
+
+
 @router.post("/workflows/run")
 async def run_workflow(request: Request, ident: Identity = Depends(limited)):
     if not same_origin(request) or not is_json(request):
@@ -1063,7 +1091,7 @@ async def shadow_review(request, ident, ctx, agent, decision, execution_id, snap
     return j({"shadow": review, "executionId": execution_id, "memory": memory})
 
 
-async def execute_agent(request, ident, body, *, memory_action=None):
+async def execute_agent(request, ident, body, *, memory_action=None, planning_prompt=None):
     body = body if isinstance(body, dict) else {}
     local = "dataset" in body
     exporting = "export" in body
@@ -1091,7 +1119,7 @@ async def execute_agent(request, ident, body, *, memory_action=None):
         # AI drafting has no agent identity: fixed server-side instructions, plain text input, no tools.
         if body.get("agentId") or tools or not isinstance(inp, str) or len(inp) > 4000:
             return j({"error": "AI drafting accepts only the goal text, without an agent or tools."}, 400)
-        instructions = BUILDER_PROMPT
+        instructions = planning_prompt or BUILDER_PROMPT
         body = {**body, "instructions": instructions}
     scope_info, err = await run_scope(request, ident)
     if err:

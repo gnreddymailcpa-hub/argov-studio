@@ -3,7 +3,7 @@ function planWorkflow(agent,addFlow){
  if(!cloud.enabled||!cloud.org||!['Owner','Editor'].includes(cloud.org.role))return
  const panel=el(page,'details','','planner')
  el(panel,'summary','Plan a workflow')
- el(panel,'p','Choose a request or change the quoted keyword. The server matches supported requests without AI. Keep sensitive data out of the plan.')
+ el(panel,'p','Choose a request or change the quoted keyword. Preview plan uses fixed rules for free. Plan with AI can combine up to four conditions and a review handoff. Keep sensitive data out of the plan.')
  const examples=el(panel,'div','','row')
  const label=el(panel,'label','Business request')
  const input=el(label,'textarea')
@@ -15,6 +15,7 @@ function planWorkflow(agent,addFlow){
  source.add(new Option('No dataset · text routes',''))
  const pins=agent.datasetRefs||[]
  pins.forEach((ref,i)=>source.add(new Option((ref.id.startsWith('pg_')?'PostgreSQL':'Workbook')+' · '+ref.id.slice(0,8)+' · v'+ref.version,String(i))))
+ el(panel,'small','AI example · Mark tickets starting with billing as Billing, flag messages containing urgent as Priority, then prepare a review handoff. With a dataset selected, only adverse events by arm is supported.')
  const controls=el(panel,'div','','row')
  const notice=el(panel,'p')
  notice.setAttribute('role','status')
@@ -39,22 +40,28 @@ function planWorkflow(agent,addFlow){
   return !flowSession&&panel.isConnected&&url===scopedPath('/api/workflows/plan')&&agent===agents[target]&&agent.agentId&&
    cloud.enabled&&!cloud.saving&&!cloud.pending&&!cloud.conflict&&['Owner','Editor'].includes(cloud.org?.role)
  }
- const preview=btn('Preview plan',async()=>{
+ const preview=btn('Preview plan',()=>prepare(false))
+ const ai=btn('Plan with AI',()=>prepare(true))
+ async function prepare(useAI){
   clear()
   if(!ready()){notice.textContent='Finish the active run, wait for cloud sync or reload the saved agent.';return}
   if(!input.value.trim()){notice.textContent='Enter a request or select an example.';return}
   const token=generation,version=cloud.version
   const body={agentId:agent.agentId,version,request:input.value.trim()}
   if(source.value!=='')body.dataset=pins[source.value]
-  preview.disabled=true
+  if(useAI){
+   if(!confirm('Send the business request to the workspace model? AI charges may apply even if the plan is rejected or cancelled. No dataset rows are sent.'))return
+   body.confirmAI=true
+  }
+  ai.disabled=preview.disabled=true
   notice.textContent='Checking the saved agent and routing policy…'
   try{
-   const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)})
+   const response=await fetch(useAI?scopedPath('/api/workflows/plan-ai'):url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(useAI?65000:15000)})
    const data=await response.json()
    if(token!==generation||!panel.isConnected)return
    if(!response.ok){notice.textContent=data.error||data.detail||'Plan unavailable.';return}
    if(!ready()||cloud.version!==version)throw Error()
-   notice.textContent='Preview only · No workflow saved or run.'
+   notice.textContent=useAI?'AI proposal · Check every condition. No workflow saved or run.':'Preview only · No workflow saved or run.'
    el(result,'h3',data.flow.name)
    const list=el(result,'ol')
    for(const step of data.steps)el(list,'li',step)
@@ -72,8 +79,8 @@ function planWorkflow(agent,addFlow){
     addFlow({...data.flow,name:value})
    }))
   }catch{if(token===generation){clear();notice.textContent='Unable to prepare this plan. Check sync and try again.'}}
-  finally{preview.disabled=false}
- })
+  finally{ai.disabled=preview.disabled=false}
+ }
  preview.className='primary'
- controls.append(preview,btn('Cancel plan',()=>{clear();input.value='';source.value='';panel.open=false}))
+ controls.append(preview,ai,btn('Cancel plan',()=>{clear();input.value='';source.value='';panel.open=false}))
 }

@@ -21,6 +21,11 @@ async function test(browser,role,width){
    const agent={agentId:'old',nameInput:'Returns',goal:'Process returns',steps:['Review'],tone:'Warm and concise',notes:'',sample:''}
    return r.fulfill({json:{account:'Synthetic',version:1,organization:{name:'Example',role},data:{agents:[agent]}}})
   }
+  if(url.pathname==='/api/workflows/plan-ai'){
+   assert.equal(url.searchParams.get('org'),org)
+   assert.deepEqual(req.postDataJSON(),{version:1,agentId:'old',request:'Flag urgent tickets',confirmAI:true})
+   return r.fulfill({json:{flow:{name:'Case routing',nodes:[{type:'review',value:''}],runs:[],input:''},steps:['Check urgent cases','Require review']}})
+  }
   if(url.pathname==='/api/workflows/plan'){
    assert.equal(url.searchParams.get('org'),org)
    assert.deepEqual(req.postDataJSON(),{version:1,agentId:'old',request:'Prepare a review handoff'})
@@ -34,6 +39,18 @@ async function test(browser,role,width){
  if(role==='Viewer')assert.equal(await panel.count(),0)
  else{
   const click=name=>panel.getByRole('button',{name,exact:true}).click()
+  await panel.locator('summary').click()
+  await panel.locator('textarea').fill('Flag urgent tickets')
+  page.once('dialog',d=>d.dismiss())
+  await click('Plan with AI')
+  assert.equal(requests.length,0)
+  page.once('dialog',d=>d.accept())
+  await click('Plan with AI')
+  await panel.getByText('Check urgent cases').waitFor()
+  assert.equal(writes.length,0)
+  await panel.locator('textarea').fill('Changed request')
+  assert.equal(await panel.getByText('Save as workflow').count(),0)
+  await click('Cancel plan')
   for(const action of ['Cancel plan','Save as workflow']){
    await panel.locator('summary').click()
    await click('Prepare a review handoff')
@@ -46,7 +63,7 @@ async function test(browser,role,width){
   await page.waitForTimeout(1400)
   assert.equal(writes.length,1)
   assert.equal(writes[0].agents[0].flows[0].nodes[1].type,'review')
-  assert.deepEqual(requests,['/api/workflows/plan','/api/workflows/plan'])
+  assert.deepEqual(requests,['/api/workflows/plan-ai','/api/workflows/plan','/api/workflows/plan'])
  }
  assert.deepEqual(errors,[])
  console.log(role,width,'pass')
