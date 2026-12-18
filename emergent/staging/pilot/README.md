@@ -1,6 +1,6 @@
 # Stage 36 — Private staging pilot
 
-The application baseline is 247a957feb174b66f3569f983a0aaf6bab84f6ff.
+The application baseline is 78df6346433a8732c21864b9cf9e8dc7914b9828.
 This kit adds no runtime code. Keep live payments, external actions and customer
 access disabled. Record the actual imported commit separately from the baseline.
 
@@ -93,3 +93,7 @@ See [Stage 53 handoff](../STAGE53_ACCEPTANCE.md) for the procedure preview, sele
 ## Stage 54 · Capability discovery
 
 See [Stage 54 handoff](../STAGE54_ACCEPTANCE.md) for scoped recommendations, reuse and permission checks.
+
+## Stage 55 · Workflow planning
+
+See [Stage 55 handoff](../STAGE55_ACCEPTANCE.md) for request planning, governed execution and approval checks.
