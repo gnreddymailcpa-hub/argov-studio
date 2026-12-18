@@ -100,7 +100,7 @@ async function walkFlow(nodes,value,s){
 function flowPage(){
  if(!agents.length)return action(page,'Create agent',()=>go('p2'))
  if(target>=agents.length)target=0
- const x=agents[target],bar=el(page,'div','','row')
+ const x=agents[target],bar=el(page,'div','','row work-bar')
  function pick(parent,items,current,onChange){
  let menu=el(parent,'select')
  items.forEach(([id,name])=>menu.add(new Option(name,id,false,String(id)===String(current))))
@@ -108,22 +108,23 @@ function flowPage(){
  return menu
  }
  el(bar,'b','Draft agent')
- pick(bar,agents.map((item,i)=>[i,item.nameInput]),target,v=>{target=+v;flowIndex=0;render()})
+ pick(bar,agents.map((item,i)=>[i,item.nameInput]),target,v=>{target=+v;flowIndex=0;render()}).setAttribute('aria-label','Draft agent')
  function saveFlow(){persist('studio1',agents)}
  function addFlow(f){x.flows??=[];x.flows.push(f);flowIndex=x.flows.length-1;saveFlow();render()}
  planWorkflow(x,addFlow)
  const flows=x.flows||[]
  if(flowIndex>=flows.length)flowIndex=0
- if(flows.length)pick(bar,flows.map((f,i)=>[i,f.name]),flowIndex,v=>{flowIndex=+v;render()})
- action(bar,'＋ New workflow',()=>addFlow({name:'Workflow '+(flows.length+1),input:'',nodes:[],runs:[]}),true)
- action(bar,'Try priority routing',()=>addFlow(sampleFlow()))
+ if(flows.length)pick(bar,flows.map((f,i)=>[i,f.name]),flowIndex,v=>{flowIndex=+v;render()}).setAttribute('aria-label','Saved workflow')
+ const starts=el(page,'div','','row work-options')
+ action(starts,'＋ New workflow',()=>addFlow({name:'Workflow '+(flows.length+1),input:'',nodes:[],runs:[]}))
+ action(starts,'Save sample workflow',()=>addFlow(sampleFlow()))
  const sources=[]
  const reusable=nodes=>Array.isArray(nodes)&&nodes.every(n=>n.type==='text'||n.type==='review'||(n.type==='branch'&&reusable(n.yes)&&reusable(n.no)))
  agents.forEach(agent=>(agent.flows||[]).forEach(flow=>{
   if(flow.nodes?.length&&reusable(flow.nodes))sources.push([agent.nameInput+' · '+flow.name,flow])
  }))
  if(sources.length){
-  const reuse=el(page,'details');el(reuse,'summary','Reuse saved steps')
+  const reuse=el(starts,'details');el(reuse,'summary','Reuse saved steps')
   el(reuse,'p','Copy a route or one of its steps. The copy is independent. Trigger inputs, history and agent permissions stay behind.')
   const src=pick(reuse,sources.map(([label],i)=>[i,label]),0,()=>choices())
   src.setAttribute('aria-label','Source workflow');src.style.maxWidth='100%'
@@ -139,7 +140,10 @@ function flowPage(){
   }
   choices()
  }
- if(!flows.length){let c=el(page,'section','','hero');c.style.marginTop='22px';el(c,'h2','Route a request without an API key');el(c,'p','Try priority routing, run the example, then remove “Urgent” from the input and run it again to compare both paths.');return}
+ if(!flows.length){
+  el(page,'p','New workflow opens a blank editor. Save sample workflow saves a working example to this agent.')
+  return
+ }
  const f=flows[flowIndex],grid=el(page,'div','','grid');grid.style.marginTop='18px'
  const editor=el(grid,'section'),monitor=el(grid,'section')
  let locked=false

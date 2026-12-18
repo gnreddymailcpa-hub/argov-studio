@@ -152,3 +152,29 @@ aside a:focus-visible,aside .navToggle:focus-visible{outline:2px solid #b8abff;o
  .build-mark{width:44px;height:44px;border-radius:14px;margin-bottom:15px}
 }
 .build-box .procedure:not([open]){display:none}
+
+/* Shared workflow, team and review surfaces */
+.work-bar,.work-options{margin:18px 0}
+.work-bar select{width:auto;max-width:100%;min-width:0}
+.work-options details{flex:1 1 210px;min-width:0;padding:10px;color:var(--accent)}
+.work-options summary{font-weight:600;cursor:pointer}
+.work-options details[open]{flex-basis:100%;color:var(--ink)}
+.plan-start,.team-start{max-width:780px;margin:22px auto;text-align:center}
+.plan-start{background:var(--paper);border-color:var(--border);border-radius:20px;text-align:left}
+.plan-start[open],.team-start{background:radial-gradient(ellipse at top,#8969ff18,transparent 70%),var(--paper);padding:24px}
+.team-start{border-radius:20px;border:1px solid var(--border)}
+.plan-start h2,.team-start h2{font-size:clamp(23px,3vw,32px);letter-spacing:-.04em;text-align:center;margin:16px 0 6px;line-height:1.16}
+.plan-start h2+p,.team-start h2+p{text-align:center;margin:0 auto 22px}
+.plan-start .build-box label{margin:0}
+.build-box textarea{border:none;resize:vertical;background:transparent;font-size:16px}
+.plan-start .build-samples{margin:14px 0}
+.plan-start .build-samples button{border-radius:24px}
+.plan-start [role=status]:empty{display:none}
+.plan-start summary,.inbox-intro a{color:var(--accent);font-weight:650}
+.inbox-intro{margin:18px 0 28px;border-left:4px solid var(--purple)}
+#page .work-options button,.work-bar button{white-space:normal}
+@media(max-width:560px){
+ .plan-start[open],.team-start{padding:12px}
+ .build-tools{gap:4px}
+ .plan-start .build-tools button,.team-start .build-tools button{padding:9px 7px;font-size:12px}
+}

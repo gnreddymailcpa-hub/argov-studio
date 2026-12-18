@@ -125,16 +125,17 @@ function Inventory({ scope, getToken }) {
 
 function Approvals({ scope, getToken, path = "/governance/approvals" }) {
   const [rows, setRows] = useState(null);
+  const [role, setRole] = useState("");
   const [filter, setFilter] = useState("all");
   const [reason, setReason] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   useEffect(() => { setRows(null); }, [scope]);
   const load = useLatest(() => api(`${path}${scope}`, getToken), [path, scope, getToken],
-    (r) => { setRows(r.approvals.map(row => ({
+    (r) => { setRole(r.role); setRows(r.approvals.map(row => ({
       ...row, can_decide: row.status === "pending" && row.can_decide === true &&
         (path === "/governance/fallback-approvals" || r.role === "Owner" || r.role === "FallbackApprover")
-    }))); setError(""); }, (e) => { setRows([]); setError(e.message); });
+    }))); setError(""); }, (e) => { setRole(""); setRows([]); setError(e.message); });
   useEffect(() => { load(); }, [load]);
   const decide = async (r, decision) => {
     const s = r.org ? `?org=${r.org}` : scope;
@@ -146,6 +147,8 @@ function Approvals({ scope, getToken, path = "/governance/approvals" }) {
   return (
     <section data-testid="governance-approvals">
       <h2>{path.includes("fallback") ? "Staging fallback approvals" : "Approvals"}</h2>
+      {scope && ["Owner","Editor"].includes(role) &&
+        <a className="button" href={`/${scope}#p22`}>Review inbox</a>}
       <div className="gov-tabs">{["all", "pending", "approved", "rejected", "expired"].map((f) => <button key={f} className={filter === f ? "primary" : ""} onClick={() => setFilter(f)} data-testid={`approvals-filter-${f}`}>{f[0].toUpperCase() + f.slice(1)}</button>)}</div>
       {error && <p className="error" role="alert" data-testid="approvals-error">{error}</p>}
       {rows === null && !error && <p data-testid="approvals-loading">Loading…</p>}
@@ -191,17 +194,19 @@ export default function Governance({reviewsOnly = false}) {
   return (
     <div className="admin-sec gov" data-testid="governance-page">
       <h1>{reviewsOnly ? "Reviews" : "Governance"}</h1>
-      <a className="button" href={`/operations${scope}`}>Operations dashboard</a>
-      <p>Govern pillar · agent inventory, suspension and approvals. Enforcement happens on the server for every run.</p>
+      {reviewsOnly ? <p>Review requests in the selected workspace. Approval rules depend on the action.</p> :
+        <a className="button" href={`/operations${scope}`}>Operations dashboard</a>}
+      {!reviewsOnly && <p>Manage agents, review policies and check approval requests.</p>}
       <label htmlFor="gov-scope">Workspace</label>
       <select id="gov-scope" value={scope} onChange={(e) => { setScope(e.target.value); window.history.replaceState(window.history.state, "", window.location.pathname+e.target.value); }} data-testid="governance-workspace-select">
         <option value="">Personal workspace</option>
         {orgs.map((o) => <option key={o.id} value={`?org=${o.id}`}>{o.name}</option>)}
       </select>
+      {reviewsOnly && <Approvals key={"approvals"+scope} scope={scope} getToken={getToken} />}
       <Reviews key={scope} scope={scope} getToken={getToken} api={api} />
       {!reviewsOnly && <Inventory key={"inventory"+scope} scope={scope} getToken={getToken} />}
       {reviewsOnly && <a href={`/governance${scope}`}>Full governance inventory</a>}
-      <Approvals key={"approvals"+scope} scope={scope} getToken={getToken} />
+      {!reviewsOnly && <Approvals key={"approvals"+scope} scope={scope} getToken={getToken} />}
       {me?.elevated && <Approvals scope="" getToken={getToken} path="/governance/fallback-approvals" />}
       <a className="button" href={"/"+scope} data-testid="governance-back-to-studio">Back to Studio</a>
     </div>

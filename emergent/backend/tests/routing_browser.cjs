@@ -10,7 +10,7 @@ const {chromium}=require('playwright')
  page.on('dialog',dialog=>dialog.accept())
  try{
   await page.goto('http://127.0.0.1:28923/api/studio#p13')
-  await click('Try priority routing')
+  await click('Save sample workflow')
   await page.getByLabel('Condition operator').selectOption('starts')
   await saved()
   await click('▶ Run now')
