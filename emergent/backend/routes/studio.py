@@ -18,7 +18,7 @@ except ModuleNotFoundError as exc:
     LlmChat = None  # Portable installations use provisioned model routes only.
 
 from core import actions, report_export, routing, datasets, knowledge, models, assets, governance as gov, instructions as instr, meter, safe
-from core import releases, private_routes, review_memory, subscriptions, private_history, workflow, team_runtime, schedules
+from core import releases, private_routes, review_memory, subscriptions, private_history, workflow, team_runtime, team_reviews, schedules
 from core.publication_status import request_status
 from core.authz import UUID, load_org
 from core.admin_mfa import mfa_elevated
@@ -959,6 +959,23 @@ async def run(request: Request, ident: Identity = Depends(limited)):
     return await execute_agent(request, ident, body)
 
 
+@router.api_route("/teams/reviews", methods=["GET", "POST"])
+async def team_decisions(request: Request, ident: Identity = Depends(limited)):
+    info, err = await run_scope(request, ident)
+    if err:
+        return err
+    body = None
+    if request.method == "POST":
+        if not same_origin(request) or not is_json(request):
+            return j({"error":"Invalid request."}, 403)
+        body, err = await body_json(request, 1024)
+        if err:
+            return err
+        if not isinstance(body, dict):
+            return j({"error":"Invalid decision."}, 400)
+    return j(await team_reviews.manage(db, info[2], info[1]["role"], ident, body))
+
+
 @router.post("/teams/run")
 async def team_run(request: Request, ident: Identity = Depends(limited)):
     if not same_origin(request) or not is_json(request):
@@ -978,6 +995,10 @@ async def team_run(request: Request, ident: Identity = Depends(limited)):
         return j({"error": "Choose a saved team."}, 400)
     agents = {a["agentId"]: a for a in data["agents"] if a.get("agentId")}
 
+    reviewed = body.get("humanReview") is True
+    if reviewed:
+        await team_reviews.check(scope, info[1]["role"], ident, teams[0], agents)
+
     async def call(payload):
         if await request.is_disconnected() or not await db.workspaces.find_one({"workspace_id": scope, "version": ws["version"]}):
             raise team_runtime.TeamError("Team stopped because the connection or workspace changed.")
@@ -988,7 +1009,16 @@ async def team_run(request: Request, ident: Identity = Depends(limited)):
         return result["text"]
 
     try:
-        return j(await team_runtime.execute(teams[0], body.get("objective"), agents, call))
+        result = await team_runtime.execute(teams[0], body.get("objective"), agents, call)
+        if reviewed:
+            latest, err = await run_scope(request, ident)
+            if err:
+                return err
+            if latest[1]["role"] != info[1]["role"] or not await db.workspaces.find_one({"workspace_id":scope, "version":ws["version"]}):
+                return j({"error":"Team workspace changed. Review withheld."}, 409)
+            await team_reviews.check(scope, latest[1]["role"], ident, teams[0], agents)
+            return j(await team_reviews.submit(db, scope, ident, teams[0], result, ws["version"]))
+        return j(result)
     except team_runtime.TeamError as exc:
         return j({"error": str(exc)}, 409)
 

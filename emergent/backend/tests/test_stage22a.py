@@ -1439,6 +1439,23 @@ def test_saved_team_runtime(client, fake_llm, monkeypatch):
     assert status == 200 and result["text"] == "ok" and len(result["roles"]) == 3, result
     assert result["plan"]==["Draft"] and result["contributions"][0]["output"]=="ok"
     assert len(SEEN) == 3
+    reviews = "/api/teams/reviews"+q
+    reviewed = dict(body, humanReview=True)
+    assert call("POST", path, "A", reviewed)[0] == 403
+    assert len(SEEN) == 3
+    code, ticket = call("POST", path, "B", reviewed)
+    assert code == 200 and set(ticket) == {"reviewId","status"}, ticket
+    assert ticket["status"] == "pending" and len(SEEN) == 6
+    assert call("GET", reviews, "V", None)[0] == 403
+    assert "text" not in call("GET", reviews, "B", None)[1]["items"][0]
+    row = call("GET", reviews, "A", None)[1]["items"][0]
+    assert row["text"] == "ok" and row["canDecide"]
+    vote = dict(id=row["id"], digest=row["digest"], decision="approved")
+    assert call("POST", reviews, "B", vote)[0] == 403
+    assert call("POST", reviews, "A", dict(vote,digest="changed"))[0] == 409
+    assert call("POST", reviews, "A", vote)[0] == 200
+    assert call("POST", reviews, "A", vote)[0] == 409
+    assert call("GET", reviews, "B", None)[1]["items"][0]["text"] == "ok"
 
 
 def test_controlled_mcp_and_rest(client, monkeypatch):
