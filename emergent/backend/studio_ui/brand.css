@@ -92,3 +92,9 @@ aside a:focus-visible,aside .navToggle:focus-visible{outline:2px solid #b8abff;o
  #sync{overflow-wrap:anywhere;min-width:0}
  #page input,#page select,#page textarea,#page button{max-width:100%}
 }
+.designer {max-width:780px;margin:16px 0 24px;overflow-wrap:anywhere;border-top:4px solid #6038e8}
+.designer label {display:block;margin-top:14px;font-weight:600}
+.designer textarea {display:block;width:100%;margin:6px 0 12px;font-weight:400;resize:vertical}
+.designer .design-reply {border-left:3px solid #8061ec;padding:10px 14px;margin:6px 0 14px}
+.designer button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.designer [role=status] {font-weight:600}
