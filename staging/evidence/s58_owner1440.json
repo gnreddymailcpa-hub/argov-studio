@@ -1,0 +1,22 @@
+{
+ "nav": "Agent builderExportPublish agent \u2197",
+ "dark_attr": "dark",
+ "dark_overflow": false,
+ "tablet_overflow": false,
+ "adapt_name": "Returns helper copy",
+ "adapt_goal": "Review customer returns",
+ "adapt_steps": [
+  "Review",
+  "Reply"
+ ],
+ "adapt_note": 0,
+ "conflict_after_text": [
+  "S58 conflict probe",
+  "Saved in session \u00b7 see sync status"
+ ],
+ "conflict_hash": "#edit-4",
+ "planner_open_no_flows": true,
+ "wf_options": "\uff0b New workflow | Save sample workflow | Reuse saved steps",
+ "error": "Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"[data-testid=\\\"studio-frame\\\"]\").content_frame.locator(\"details.planner\").first.get_by_role(\"button\", name=\"Route tickets containing \\\"urgent\\\"\")\n",
+ "ai_requests": []
+}

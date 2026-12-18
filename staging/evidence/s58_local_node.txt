@@ -1,0 +1,20 @@
+== designer52.cjs
+adapt confirmed once
+Editor 390 pass
+Owner SOP save pass
+Viewer 390 pass
+exit 0
+== planner55.cjs
+Editor 390 pass
+Owner 1440 pass
+Viewer 390 pass
+exit 0
+== team57.cjs
+Editor 390 pass
+Editor 390 pass
+Owner 1440 pass
+Viewer 390 pass
+exit 0
+== inbox58.cjs
+Review inbox links respect workspace changes and role
+exit 0

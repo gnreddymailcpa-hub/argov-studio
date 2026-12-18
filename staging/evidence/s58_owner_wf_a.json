@@ -1,0 +1,13 @@
+{
+ "planner_open_no_flows": true,
+ "change_invalidates": true,
+ "after_cancel_has_saved_select": 0,
+ "wf_tablet_overflow": false,
+ "plan_ai_dialog": [
+  "Send the business request to the workspace model? AI charges may apply even if the plan is rejected or cancelled. No dataset rows are sent."
+ ],
+ "ai_after_plan_ai": 1,
+ "ai": [
+  "https://argov-staging--40sc7m6l.preview.emergentagent.com/api/workflows/plan-ai?org=9166130e-a1a5-45cc-9aea-a82b8b53f576"
+ ]
+}

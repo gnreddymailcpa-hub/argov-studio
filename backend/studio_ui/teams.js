@@ -60,7 +60,7 @@ async function orchestrate(t,objective,s,preview){
  else for(let i=0;i<t.members.length;i++)results.push(await work(t.members[i],i))
  return teamCall(t.reviewer,{...shared,results},'Review all contributions and return the complete final answer, marking uncertainties.',s,preview)
 }
-function teamInbox(){
+function teamInbox(expanded=false){
  if(!cloud.org||!['Owner','Editor'].includes(cloud.org.role))return
  const panel=el(page,'details','','planner')
  el(panel,'summary','Team reviews')
@@ -103,30 +103,40 @@ function teamInbox(){
  }
  action(panel,'Refresh reviews',()=>load())
  panel.ontoggle=()=>{if(panel.open)load();else list.replaceChildren()}
- return ()=>{panel.open=true;load()}
+ if(expanded)panel.open=true
+ return ()=>{if(panel.open)load();else panel.open=true}
 }
 function teamPage(){
  const refreshInbox=teamInbox()
- let bar=el(page,'div','','row')
- function addTeam(sample){
+ let bar=el(page,'div','','row work-bar')
+ function addTeam(sample,objective=''){
  let t=sampleTeam(crypto.randomUUID())
- if(!sample){t.name='New team';t.objective=t.context='';t.members=[{role:'Specialist',task:'Complete the assigned task.'}];t.reviewer.task='Check the work and produce a final answer.'}
+ if(!sample){t.name='New team';t.objective=objective;t.context='';t.members=[{role:'Specialist',task:'Complete the assigned task.'}];t.reviewer.task='Check the work and produce a final answer.'}
  teams.push(t);teamIndex=teams.length-1;storeTeams();render()
  }
  if(teamIndex>=teams.length)teamIndex=0
  let t=teams[teamIndex]
- if(t){
- let sel=el(bar,'select');teams.forEach((item,i)=>sel.add(new Option(item.name,i,false,i===teamIndex)))
- sel.onchange=()=>{teamIndex=+sel.value;render()}
- }
- action(bar,'＋ New team',()=>addTeam(false),true)
- action(bar,'Use decision brief',()=>addTeam(true))
  if(!t){
- let hero=el(page,'section','','hero');hero.style.marginTop='20px'
- el(hero,'h2','One objective, several perspectives')
- el(hero,'p','Start with a manager, researcher, analyst, writer and reviewer. Preview the handoffs for free before running the team.')
- action(hero,'Build sample team',()=>addTeam(true));return
+  const hero=el(page,'div','','team-start')
+  el(hero,'h2','What should your team achieve?')
+  el(hero,'p','Give a manager, specialist and reviewer one shared goal.')
+  const box=el(hero,'div','','build-box')
+  const goal=el(box,'textarea')
+  goal.rows=3
+  goal.setAttribute('aria-label','Shared objective')
+  goal.placeholder='Compare customer feedback and draft a recommendation…'
+  const buttons=el(box,'div','','build-tools')
+  action(buttons,'Build sample team',()=>addTeam(true))
+  action(buttons,'Create team',()=>addTeam(false,goal.value.trim()),true)
+  el(hero,'p','Creating a team saves it to this workspace. Preview handoffs for free before making AI calls.')
+  return
  }
+ const sel=el(bar,'select')
+ sel.setAttribute('aria-label','Saved team')
+ teams.forEach((item,i)=>sel.add(new Option(item.name,i,false,i===teamIndex)))
+ sel.onchange=()=>{teamIndex=+sel.value;render()}
+ action(bar,'＋ New team',()=>addTeam(false))
+ action(bar,'Use decision brief',()=>addTeam(true))
  let grid=el(page,'div','','grid');grid.style.marginTop='16px'
  let editor=el(grid,'section'),monitor=el(grid,'section')
  function field(parent,obj,k,title,long=false){
@@ -165,15 +175,16 @@ function teamPage(){
  if(t.members.length<5)action(canvas,'＋ Add specialist',()=>{t.members.push({role:'Specialist',task:'Complete the assigned task.'});storeTeams();render()})
  role(t.reviewer,'Final review')
  action(editor,'Delete team',()=>{if(confirm('Remove this team and its run history?')){teams.splice(teamIndex,1);storeTeams();render()}})
- el(monitor,'h2','Team run')
+ el(monitor,'h2','Preview or run')
+ el(monitor,'p','Preview is free. Run team returns the result directly.'+(refreshInbox?' Choose Owner review to hold the result for a different Owner.':''))
  el(monitor,'p','Live runs use up to '+(t.members.length+2)+' AI calls. Assigned drafts contribute their instructions, skills, reference notes and memory. Their outputs can reach other roles. External tools are disabled here.')
  let buttons=el(monitor,'div','','row'),preview=btn('Preview handoffs',()=>startRun(true)),live=btn('Run team',()=>startRun(false)),stop=btn('Stop',stopTeam)
- live.className='primary';stop.disabled=true;buttons.append(preview,live,stop)
+ preview.className='primary';stop.disabled=true;buttons.append(preview,live,stop)
  if(refreshInbox)action(buttons,'Run for Owner review',()=>{
   if(confirm('Use up to '+(t.members.length+2)+' potentially paid AI calls and share the final draft with organization Owners for seven days?'))startRun(false,true)
  })
  let status=el(monitor,'p','Ready'),result=el(monitor,'div'),trace=el(monitor,'div')
- el(monitor,'h2','Recent runs');let past=el(monitor,'div')
+ const history=el(monitor,'details','','build-extra');el(history,'summary','Recent runs');let past=el(history,'div')
  function recent(){past.replaceChildren();for(let log of t.runs)el(past,'p',log.state+' · '+log.mode+' · '+new Date(log.time).toLocaleString())}
  recent()
  async function startRun(dry,humanReview=false){

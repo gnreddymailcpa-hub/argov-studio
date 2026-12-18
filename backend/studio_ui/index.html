@@ -33,7 +33,6 @@ function draw(){$('steps').replaceChildren();a.steps.forEach((s,i)=>{let d=docum
 function clearChat(){history=[];chatSession='';$('notice').textContent='';$('chat').innerHTML='<div class=empty><i>✦</i><h3>Try your agent</h3>Edit the message below or write your own.</div>';$('message').value=typeof a.sample==='string'?a.sample:'';revision++}
 function openAgent(i){idx=i;a=agents[i];for(let k of ['nameInput','goal','tone','notes','review']){let prop=k==='review'?'checked':'value';$(k)[prop]=a[k];$(k).oninput=()=>{a[k]=$(k)[prop];save()}}draw();clearChat();save(false)}
 $('list').onchange=()=>openAgent(+$('list').value)
-$('create').onclick=()=>{let box=modal('Start with a template');for(let t of templates){let b=btn(t[0],()=>{agents.push(fresh(t));openAgent(agents.length-1);$('modal').close()});b.style='width:100%;margin:5px 0;text-align:left';box.append(b)}}
 $('add').onclick=()=>{a.steps.push('');draw();save();$('steps').lastChild.querySelector('input').focus()}
 $('clear').onclick=()=>{clearChat();remember()}
 function instructions(aOverride=a,memory=agents[idx]?.memory){return agentPrompt(aOverride,memory)}

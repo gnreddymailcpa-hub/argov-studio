@@ -2,21 +2,27 @@
 function planWorkflow(agent,addFlow){
  if(!cloud.enabled||!cloud.org||!['Owner','Editor'].includes(cloud.org.role))return
  const panel=el(page,'details','','planner')
+ panel.classList.add('plan-start')
+ panel.open=!agent.flows?.length
  el(panel,'summary','Plan a workflow')
- el(panel,'p','Choose a request or change the quoted keyword. Preview plan uses fixed rules for free. Plan with AI can combine up to four conditions and a review handoff. Keep sensitive data out of the plan.')
- const examples=el(panel,'div','','row')
- const label=el(panel,'label','Business request')
+ el(panel,'h2','What should happen next?')
+ el(panel,'p','Preview a route for free. Nothing runs until you save and start it.')
+ const box=el(panel,'div','','build-box')
+ const label=el(box,'label')
  const input=el(label,'textarea')
+ input.setAttribute('aria-label','Business request')
  input.rows=2
  input.maxLength=400
  input.placeholder='Route urgent tickets'
- const source=el(panel,'select')
+ const source=el(box,'select')
  source.setAttribute('aria-label','Plan source')
  source.add(new Option('No dataset · text routes',''))
  const pins=agent.datasetRefs||[]
  pins.forEach((ref,i)=>source.add(new Option((ref.id.startsWith('pg_')?'PostgreSQL':'Workbook')+' · '+ref.id.slice(0,8)+' · v'+ref.version,String(i))))
- el(panel,'small','AI example · Mark tickets starting with billing as Billing, flag messages containing urgent as Priority, then prepare a review handoff. With a dataset selected, only adverse events by arm is supported.')
- const controls=el(panel,'div','','row')
+ source.hidden=!pins.length
+ const controls=el(box,'div','','build-tools')
+ const examples=el(panel,'div','','build-samples')
+ el(panel,'small','Keep sensitive data out. Plan with AI may cost credits and supports up to four conditions. Dataset plans support adverse events by arm only.')
  const notice=el(panel,'p')
  notice.setAttribute('role','status')
  const result=el(panel,'div')
@@ -29,7 +35,7 @@ function planWorkflow(agent,addFlow){
  }
  input.oninput=source.onchange=clear
  const options=['Route tickets containing "urgent"','Prepare a review handoff','How many subjects had adverse events by arm?']
- options.forEach((text,i)=>examples.append(btn(text,()=>{
+ options.forEach((text,i)=>examples.append(btn(['Priority routing','Prepare a review handoff','Events by arm'][i],()=>{
   clear()
   input.value=text
   source.value=i===2&&pins.length===1?'0':''
@@ -82,5 +88,8 @@ function planWorkflow(agent,addFlow){
   finally{ai.disabled=preview.disabled=false}
  }
  preview.className='primary'
- controls.append(preview,ai,btn('Cancel plan',()=>{clear();input.value='';source.value='';panel.open=false}))
+ controls.append(btn('Cancel plan',()=>{clear();input.value='';source.value='';panel.open=false}),ai,preview)
+ input.onkeydown=e=>{
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing){e.preventDefault();preview.click()}
+ }
 }

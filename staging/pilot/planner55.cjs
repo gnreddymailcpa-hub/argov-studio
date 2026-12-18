@@ -39,7 +39,11 @@ async function test(browser,role,width){
  if(role==='Viewer')assert.equal(await panel.count(),0)
  else{
   const click=name=>panel.getByRole('button',{name,exact:true}).click()
-  await panel.locator('summary').click()
+  if(!await panel.locator('textarea').isVisible())await panel.locator('summary').click()
+  if(process.env.STUDIO_SHOTS)await page.screenshot({path:process.env.STUDIO_SHOTS+'/workflows-'+width+'.png'})
+  await click('Priority routing')
+  assert.match(await panel.locator('textarea').inputValue(),/urgent/)
+  assert.equal(requests.length+writes.length,0)
   await panel.locator('textarea').fill('Flag urgent tickets')
   page.once('dialog',d=>d.dismiss())
   await click('Plan with AI')
@@ -52,7 +56,7 @@ async function test(browser,role,width){
   assert.equal(await panel.getByText('Save as workflow').count(),0)
   await click('Cancel plan')
   for(const action of ['Cancel plan','Save as workflow']){
-   await panel.locator('summary').click()
+   if(!await panel.locator('textarea').isVisible())await panel.locator('summary').click()
    await click('Prepare a review handoff')
    await click('Preview plan')
    await panel.getByText('Require review',{exact:true}).waitFor()

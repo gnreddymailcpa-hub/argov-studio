@@ -1,4 +1,4 @@
-const pages=['Dashboard','My Agents','Create Agent','Templates','Integrations','Knowledge Base','Analytics','Settings','Asset Library','Tools Library','Execution History','Memory','Account','Workflows','Teams','Organizations','Super Admin','AI Costs','Billing','Marketplace','Security & Privacy','Quick guide']
+const pages=['Dashboard','My Agents','Create Agent','Templates','Integrations','Knowledge Base','Analytics','Settings','Asset Library','Tools Library','Execution History','Memory','Account','Workflows','Teams','Organizations','Super Admin','AI Costs','Billing','Marketplace','Security & Privacy','Quick guide','Review inbox']
 const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M4 7h16v13H4z M12 7V3 M9 13v1 M15 13v1','M12 4v16M4 12h16','M3 4h18v16H3z M3 10h18 M11 10v10','M9 15l6-6 M7 10l-3 3a5 5 0 007 7l3-3 M10 7l3-3a5 5 0 017 7l-3 3','M3 5q5-2 9 1q4-3 9-1v15q-5-2-9-1q-4-1-9 1z M12 6v13','M4 20V10 M12 20V4 M20 20v-7','M3 6h18 M3 12h18 M3 18h18 M8 4v4 M16 10v4 M9 16v4']
 paths.push('M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',paths[4],paths[6],paths[5],paths[7],'M3 3h6v6H3z M15 15h6v6h-6z M9 6h9v9')
 paths.push('M4 20v-3a4 4 0 014-4h3a4 4 0 014 4v3 M9 4a3 3 0 100 6 3 3 0 000-6 M16 5a3 3 0 010 6 M17 14q4 0 4 6')
@@ -8,13 +8,14 @@ paths.push('M12 2v20 M17 6H9a3 3 0 000 6h6a3 3 0 010 6H7')
 paths.push('M3 5h18v14H3z M3 10h18 M6 15h4')
 paths.push('M4 9v12h16V9 M2 9l3-6h14l3 6q-3 5-7 0-3 5-6 0-4 5-7 0 M10 21v-6h4v6')
 paths.push('M12 2L3 6v6q1 7 9 10 8-3 9-10V6z M9 12l2 2 4-5')
+paths.push(paths[5],paths[20])
 const sidebar=document.querySelector('aside'),page=$('page')
 const groups=[
  ['', [0]],
- ['Build',[1,2,3,13,14,8]],
+ ['Build',[1,2,13,14,8]],
  ['Connect',[5,4,9]],
  ['Operate',['operations',10,6,17,11]],
- ['Govern',['governance',20]],
+ ['Govern',[22,'governance',20]],
  ['Workspace',[15,18,12,7,16,'guide','support']]
 ]
 const destinations={
@@ -34,6 +35,7 @@ sidebar.onkeydown=e=>{if(e.key==='Escape'){menu(false);navButton.focus()}}
 sidebar.onclick=e=>{if(e.target.closest('a'))menu(false)}
 function visiblePage(id){
  const role=cloud.org?.role||'Owner'
+ if(id===22)return !!cloud.org&&['Owner','Editor'].includes(role)
  if(id===16)return cloud.admin===true
  if(role==='Viewer')return [0,1,15,20,21,'governance','guide','support'].includes(id)
  return role==='Owner'||![17,18,'operations'].includes(id)
@@ -55,6 +57,18 @@ function navigation(){
    path.setAttribute('d',paths[icon]);svg.append(path);link.prepend(svg)
   }
  }
+}
+function reviewInbox(){
+ const box=el(page,'section','','inbox-intro')
+ el(box,'h2','Run and publication approvals')
+ el(box,'p','Check requests and decisions. After an approved workflow request, resume the original run from its history.')
+ const link=el(box,'a','Open approvals →')
+ link.href=scopedPath('/reviews')
+ link.target='_top'
+ el(page,'h2','Team results')
+ el(page,'p','A different Owner can release a final answer to its requester. This never authorizes a run.')
+ teamInbox(true)
+ el(page,'a','Back to Teams').href='#p14'
 }
 function quickGuide(){
  const viewer=cloud.org?.role==='Viewer'
@@ -112,7 +126,7 @@ sidebar.prepend(document.querySelector('header strong').cloneNode(true))
 function el(parent,tag,t,cl){let x=document.createElement(tag);x.textContent=t||'';if(cl)x.className=cl;parent.append(x);return x}
 function action(parent,text,fn,primary){let b=btn(text,fn);if(primary)b.className='primary';parent.append(b)}
 function go(path){location.hash=path}
-function start(t){agents.push({...fresh(t),...prefs});save();go('edit-'+(agents.length-1))}
+let adaptNext=null
 function publicationLabel(x){
  const status=cloud.publishStatus?.[x.agentId]
  const base=x.published?'Published':'Draft'
@@ -127,18 +141,19 @@ let metrics=el(page,'div','','cards')
 for(let [label,count] of [['All agents',agents.length],['Published here',agents.filter(x=>x.published).length],['Draft only',agents.filter(x=>!x.published).length]]){let m=el(metrics,'section');el(m,'small',label);el(m,'strong',String(count),'metric')}
 el(page,'h2','Your agents')}
 let cards=el(page,'div','','cards')
-agents.forEach((x,i)=>{let c=el(cards,'section');el(c,'span',publicationLabel(x),'tag');el(c,'h2',x.nameInput||'Untitled');el(c,'p',x.goal.slice(0,120));let r=el(c,'div','','row');action(r,'Edit',()=>go('edit-'+i),true);if(x.published)action(r,'Run',()=>go('run-'+i));if(!home){action(r,'Duplicate',()=>{agents.push({...structuredClone(x),agentId:undefined,flows:undefined,memory:undefined,recall:undefined,draftChat:undefined,liveChat:undefined,nameInput:x.nameInput+' copy',published:undefined});save();render()});if(x.published&&ownerPublicationOnly())return;if(x.published)action(r,'Unpublish',()=>{delete x.published;delete cloud.publishStatus?.[x.agentId];save();render()});action(r,'Delete',()=>{let b=modal('Delete this agent?');action(b,'Confirm deletion',()=>{agents.splice(i,1);save();$('modal').close();render()})})}})
+agents.forEach((x,i)=>{let c=el(cards,'section');el(c,'span',publicationLabel(x),'tag');el(c,'h2',x.nameInput||'Untitled');el(c,'p',x.goal.slice(0,120));let r=el(c,'div','','row');action(r,'Edit',()=>go('edit-'+i),true);if(x.published)action(r,'Run',()=>go('run-'+i));if(!home){action(r,'Adapt as new',()=>{adaptNext=x;go('p2')});if(x.published&&ownerPublicationOnly())return;if(x.published)action(r,'Unpublish',()=>{delete x.published;delete cloud.publishStatus?.[x.agentId];save();render()});action(r,'Delete',()=>{let b=modal('Delete this agent?');action(b,'Confirm deletion',()=>{agents.splice(i,1);save();$('modal').close();render()})})}})
 if(!agents.length)action(page,'Create your first agent',()=>go('p2'))
 }
 function render(){
+const adapt=adaptNext;adaptNext=null
 stopTeam();stopFlowSession()
-let hash=location.hash.slice(1),match=hash.match(/^(edit|run)-(\d+)$/),p=match?1:Number(hash.match(/^p(21|20|1[0-9]|[0-9])$/)?.[1]||0)
+let hash=location.hash.slice(1),match=hash.match(/^(edit|run)-(\d+)$/),p=match?1:Number(hash.match(/^p(22|21|20|1[0-9]|[0-9])$/)?.[1]||0)
 if(!visiblePage(p)||(match&&cloud.org?.role==='Viewer')){match=null;p=0}
 navButton.textContent='☰  '+pages[p]
 menu(false)
 revision++;document.title=(match?'Agent builder':pages[p])+' · '+(cloud.org?.brand?.name||'Argov Studio')
 for(const link of Array.from(sidebar.children)){
- const selected=link.getAttribute?.('href')==='#p'+p
+ const selected=link.getAttribute?.('href')==='#p'+(p===3?2:p)
  link.classList.toggle('active',selected)
  if(selected)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')
  if(selected&&typeof window!=='undefined'&&window.innerWidth<=760)link.scrollIntoView({block:'nearest',inline:'center'})
@@ -146,11 +161,11 @@ for(const link of Array.from(sidebar.children)){
 page.replaceChildren();page.hidden=!!match;document.querySelector('main').hidden=!match;document.querySelector('header').hidden=!match
 if(match){idx=+match[2];if(!agents[idx]||match[1]==='run'&&!agents[idx].published)return go('p1');route();configure();if(ownerPublicationOnly())$('publish').hidden=true;$('saved').querySelector('button')?.addEventListener('click',()=>go('edit-'+idx));return}
 el(page,'h1',pages[p])
+if(p===22)return reviewInbox()
 if(p===21)return quickGuide()
 if(p<2&&cloud.org?.role==='Viewer')return viewerCatalog()
 if(p===0&&cloud.org?.brand)enterpriseLink(page,cloud.org.brand);else if(p===0)el(page,'a','Explore Argov Studio').href='/welcome';if(p<2)return library(!p)
-if(p===2)designAgent(page)
-if(p===2||p===3){el(page,'p','Choose a starting point. Each selection creates an editable draft.');let cards=el(page,'div','','cards');for(let t of (p===2?[templates.at(-1),...templates.slice(0,-1)]:templates.slice(0,-1))){let c=el(cards,'section');el(c,'h2',t[0]);el(c,'p',t[1]||'Describe your own agent from scratch.');action(c,t[1]?'Use template':'Start blank',()=>start(t),true)}return}
+if(p===2||p===3)return designAgent(page,p===3,p===2?adapt:null)
 if(p===5)knowledgePage();if(p===20)return privacyPage();if(p===19){
  el(page,'p','Marketplace purchases are disabled in staging. Browse starter skills from your Asset Library.')
  assetView='Starter collection';return extensions(8)

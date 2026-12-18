@@ -112,3 +112,69 @@ aside a:focus-visible,aside .navToggle:focus-visible{outline:2px solid #b8abff;o
 .planner textarea,.planner input {display:block;width:100%;margin:6px 0}
 .planner button {white-space:normal;max-width:100%;overflow-wrap:anywhere}
 .planner li {padding:4px}
+
+/* Agent creation */
+#page>.designer{margin:24px auto;max-width:760px}
+#page:has(.build-start)>h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#page:has(.build-start){background:radial-gradient(ellipse at 49% 35%,#8560ff18,transparent 55%),radial-gradient(ellipse at 75% 42%,#71b7ff14,transparent 43%);min-height:80vh}
+#page>.designer:has(.build-start){background:none;border:0;padding:0;box-shadow:none}
+.build-start{text-align:center;padding:clamp(12px,7vh,90px) 0 32px}
+.build-start svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.build-mark{display:grid;place-items:center;width:54px;height:54px;border-radius:18px;margin:0 auto 20px;background:linear-gradient(135deg,#a977ff,#6534ed 55%,#3089ff);box-shadow:0 8px 24px #5722de36;color:white}
+.build-mark svg{width:32px;height:32px;stroke-width:1.5}
+.build-start h2{font-size:clamp(30px,4vw,46px);line-height:1.12;letter-spacing:-.055em;margin:0 auto 14px;text-wrap:balance}
+.build-start>p{font-size:16px;text-wrap:balance;margin:0 0 30px}
+.build-box{background:var(--paper);border:1px solid var(--border);border-radius:24px;padding:16px;text-align:left;box-shadow:0 14px 44px #31237d10,0 3px 8px #31237d08}
+.build-box:focus-within{border-color:#9374f7;box-shadow:0 0 0 3px #8061ec20,0 14px 45px #31237d14}
+.designer .build-box textarea{border:none;outline:none;margin:0;padding:6px 8px;resize:none;font-size:17px;line-height:1.5}
+.build-box textarea::placeholder{color:var(--muted)}
+.build-box p:empty{display:none}
+.build-tools,.build-samples,.build-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+.build-start button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:30px;min-height:40px}
+.build-tools{margin-top:10px;justify-content:start}
+.build-tools button:not(.primary),.build-links button{border:0;background:transparent;color:var(--muted)}
+.build-tools .primary{margin-left:auto;flex-direction:row-reverse;padding:12px 18px;font-size:14px}
+.build-samples{margin:24px 0 38px}
+.build-samples button{background:var(--paper);padding:8px 15px;font-weight:500}
+.build-links button:hover,.build-tools button:not(.primary):hover{background:var(--tint);color:var(--accent)}
+.build-box .procedure summary{display:none}
+.build-extra{padding:15px 0;border-top:1px solid var(--border);margin-top:10px}
+.build-extra summary{font-weight:600;cursor:pointer}
+.build-extra small{display:block;margin-bottom:10px}
+@media(max-width:560px){
+ .build-start{padding:0}
+ .build-start>p{font-size:14px;margin-bottom:20px}
+ .build-box{padding:10px;border-radius:19px}
+ .build-tools,.build-links{gap:2px}
+ .build-start button{padding:8px;font-size:12px;min-height:42px;gap:4px}
+ .build-tools .primary{padding:10px}
+ .build-samples{margin:16px 0 22px;gap:6px}
+ .build-mark{width:44px;height:44px;border-radius:14px;margin-bottom:15px}
+}
+.build-box .procedure:not([open]){display:none}
+
+/* Shared workflow, team and review surfaces */
+.work-bar,.work-options{margin:18px 0}
+.work-bar select{width:auto;max-width:100%;min-width:0}
+.work-options details{flex:1 1 210px;min-width:0;padding:10px;color:var(--accent)}
+.work-options summary{font-weight:600;cursor:pointer}
+.work-options details[open]{flex-basis:100%;color:var(--ink)}
+.plan-start,.team-start{max-width:780px;margin:22px auto;text-align:center}
+.plan-start{background:var(--paper);border-color:var(--border);border-radius:20px;text-align:left}
+.plan-start[open],.team-start{background:radial-gradient(ellipse at top,#8969ff18,transparent 70%),var(--paper);padding:24px}
+.team-start{border-radius:20px;border:1px solid var(--border)}
+.plan-start h2,.team-start h2{font-size:clamp(23px,3vw,32px);letter-spacing:-.04em;text-align:center;margin:16px 0 6px;line-height:1.16}
+.plan-start h2+p,.team-start h2+p{text-align:center;margin:0 auto 22px}
+.plan-start .build-box label{margin:0}
+.build-box textarea{border:none;resize:vertical;background:transparent;font-size:16px}
+.plan-start .build-samples{margin:14px 0}
+.plan-start .build-samples button{border-radius:24px}
+.plan-start [role=status]:empty{display:none}
+.plan-start summary,.inbox-intro a{color:var(--accent);font-weight:650}
+.inbox-intro{margin:18px 0 28px;border-left:4px solid var(--purple)}
+#page .work-options button,.work-bar button{white-space:normal}
+@media(max-width:560px){
+ .plan-start[open],.team-start{padding:12px}
+ .build-tools{gap:4px}
+ .plan-start .build-tools button,.team-start .build-tools button{padding:9px 7px;font-size:12px}
+}
