@@ -4,13 +4,13 @@ const {chromium}=require('playwright')
 const html=require('child_process').execFileSync('python',['-c','from routes.studio import HTML; print(HTML)'],{
  cwd:require('path').resolve(__dirname,'../../backend'),encoding:'utf8',maxBuffer:5000000
 })
-async function test(browser,role,width){
+async function test(browser,role,width,saveMode){
  const page=await browser.newPage({viewport:{width,height:840}})
  page.setDefaultTimeout(4000)
  page.on('pageerror',e=>console.error(e.message))
  let denied=false
  const writes=[],calls=[],org='11111111-1111-4111-8111-111111111111'
- let data={agents:[{agentId:'old',nameInput:'Returns helper',goal:'Review returns',flows:[{name:'Refund routing',nodes:[]}],steps:['Review'],tone:'Warm and concise',notes:'',sample:''}]}
+ let data={agents:[{agentId:'old',permissions:{synthetic:true},datasetRefs:[{id:'fixture'}],nameInput:'Returns helper',goal:'Review returns',flows:[{name:'Refund routing',nodes:[]}],steps:['Review'],tone:'Warm and concise',notes:'',sample:''}]}
  await page.route('**/*',async r=>{
   const req=r.request(),url=new URL(req.url())
   if(url.pathname==='/studio')return r.fulfill({contentType:'text/html',body:html})
@@ -56,7 +56,64 @@ async function test(browser,role,width){
  if(role==='Viewer')assert.equal(await d.count(),0)
  else{
   await d.waitFor()
-  assert.ok(await page.locator('.cards section').count())
+  await click('Browse templates')
+  assert.equal(await d.locator('.cards section').count(),3)
+  await d.getByText('Use template',{exact:true}).first().click()
+  assert.equal(await d.getByLabel('Agent name').inputValue(),'Support assistant')
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await click('Cancel')
+  await click('Start blank')
+  await click('Create draft')
+  await d.getByText(/Complete the name/).waitFor()
+  await click('Add step')
+  await d.getByLabel('Step 2',{exact:true}).fill('Verify')
+  await click('Remove last step')
+  assert.equal(await d.getByLabel('Step 2',{exact:true}).count(),0)
+  if(saveMode==='manual'){
+   await d.getByLabel('Agent name').fill('Manual draft')
+   await d.getByLabel('Goal, audience').fill('Summarize')
+   await d.getByLabel('Step 1').fill('Read')
+   await page.evaluate(()=>{cloud.conflict=true})
+   await click('Create draft')
+   await d.getByText(/resolve any save conflict/).waitFor()
+   assert.equal(writes.length,0)
+   await page.evaluate(()=>{cloud.conflict=false})
+   await click('Create draft')
+   await page.waitForTimeout(1400)
+   assert.equal(writes.length,1)
+   assert.deepEqual(data.agents[1].steps,['Read'])
+   assert.equal(calls.length,0)
+   console.log('Manual save and conflict pass')
+   await page.close()
+   return
+  }
+  await click('Cancel')
+  await click('Adapt an agent')
+  await click('Returns helper')
+  assert.equal(await d.getByLabel('Agent name').inputValue(),'Returns helper copy')
+  assert.equal(await d.getByLabel('Step 1').inputValue(),'Review')
+  await click('Cancel')
+  assert.equal(writes.length+calls.length,0)
+  if(saveMode){
+   await page.evaluate(mode=>location.hash=mode==='template'?'p3':'p1',saveMode)
+   if(saveMode==='template')await d.getByText('Use template',{exact:true}).first().click()
+   else await page.getByRole('button',{name:'Adapt as new'}).click()
+   await d.getByText('Review your agent').waitFor()
+   assert.equal(writes.length,0)
+   await d.getByRole('button',{name:'Create draft'}).evaluate(b=>{b.click();b.click()})
+   await page.waitForTimeout(1400)
+   assert.equal(writes.length,1)
+   assert.equal(data.agents.length,2)
+   const copy=data.agents[1]
+   assert.deepEqual(copy.permissions,{})
+   assert.ok(!copy.flows&&!copy.published&&!copy.datasetRefs?.length)
+   if(saveMode==='template')assert.match(copy.notes,/30 days/)
+   else assert.equal(copy.nameInput,'Returns helper copy')
+   assert.equal(calls.length,0)
+   console.log(saveMode,'confirmed once')
+   await page.close()
+   return
+  }
   await d.locator('summary').click()
   await d.locator('input[type=file]').setInputFiles({name:'Support.txt',mimeType:'text/plain',buffer:Buffer.from('Review returns')})
   await click('Preview procedure')
@@ -137,6 +194,6 @@ async function test(browser,role,width){
 }
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
- try{for(const [role,width] of [['Editor',390],['Owner',1440],['Viewer',390]])await test(browser,role,width)}
+ try{await test(browser,'Editor',390,'manual');await test(browser,'Owner',390,'template');await test(browser,'Editor',1440,'adapt');for(const [role,width] of [['Editor',390],['Owner',1440],['Viewer',390]])await test(browser,role,width)}
  finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -1,5 +1,5 @@
 // Keep the proposal in this view only. Save through the existing workspace queue.
-function designAgent(parent){
+function designAgent(parent,showTemplates=false,adapt=null){
  if(cloud.org?.role==='Viewer')return
  const root=el(parent,'section','','designer')
  const endpoint=scopedPath('/api/run'), workspace=agents
@@ -57,11 +57,43 @@ function designAgent(parent){
   button(row,i===3?'Review draft':'Continue',()=>next(false),true)
   if(!i)button(row,'Quick draft',()=>next(true))
   button(row,'Cancel',reset)
-  if(!i)procedure()
+  if(!i){
+   procedure()
+   const row=el(root,'div','','row')
+   button(row,'Start blank',()=>review({name:'',goal:'',steps:[''],back:reset}))
+   button(row,'Browse templates',catalogue)
+   if(agents.length)button(row,'Adapt an agent',chooseAgent)
+  }
   if(i){
    button(row,'Back',()=>{const last=answers.pop();discuss();root.querySelector('textarea').value=last})
    input.focus()
   }
+ }
+ function catalogue(){
+  root.replaceChildren()
+  el(root,'h2','Choose a template')
+  el(root,'p','Preview and edit the instructions before saving.')
+  const cards=el(root,'div','','cards')
+  for(const t of templates.slice(0,-1)){
+   const card=el(cards,'section')
+   el(card,'h3',t[0])
+   el(card,'p',t[1])
+   button(card,'Use template',()=>review({...fresh(t),name:t[0],back:catalogue}),true)
+  }
+  button(root,'Other starting points',reset)
+ }
+ function chooseAgent(){
+  root.replaceChildren()
+  el(root,'h2','Adapt an agent')
+  el(root,'p','Copy the goal and steps only. Review them for sensitive content.')
+  const list=el(root,'div','','row')
+  for(const agent of agents)button(list,agent.nameInput||'Untitled',()=>adaptAgent(agent))
+  button(root,'Other starting points',reset)
+ }
+ function adaptAgent(agent){
+  if(!current()||!agents.includes(agent))return reset()
+  review({name:(agent.nameInput||'Agent').slice(0,75)+' copy',goal:agent.goal||'',
+   steps:agent.steps?.length?[...agent.steps]:[''],back:chooseAgent})
  }
  function procedure(){
   const panel=el(root,'details','','procedure')
@@ -143,7 +175,7 @@ function designAgent(parent){
  function review(sourceDraft){
   const [outcome,audience='Workspace users',source='Approved material supplied by the user',reviewer='A human reviewer']=answers
   const goal=[outcome,'Audience: '+audience,'Sources: '+source,'Review by: '+reviewer].join('\n')
-  proposal=sourceDraft?{...sourceDraft,goal}:{name:outcome.slice(0,60),goal,steps:[
+  proposal=sourceDraft?{...sourceDraft,goal:sourceDraft.goal??goal}:{name:outcome.slice(0,60),goal,steps:[
    'Check that the required material is available and approved. Ask for missing information.',
    'Prepare the requested draft for '+audience+'. Use only supported facts.',
    'Identify evidence and uncertainties. Leave the decision to '+reviewer+'.'
@@ -156,6 +188,8 @@ function designAgent(parent){
   const purpose=field(root,'Goal, audience, sources and reviewer',proposal.goal,1800)
   purpose.rows=5
   el(root,'p','Sources and reviewers are instructions only. Link approved data and configure approval rules separately. No tools, connections or schedules are granted.')
+  if(proposal.notes)el(root,'p','Template reference notes: '+proposal.notes)
+  if(proposal.sample)el(root,'p','Sample input: '+proposal.sample)
   const list=el(root,'div')
   let fields
   function draw(steps){
@@ -163,6 +197,15 @@ function designAgent(parent){
    fields=steps.map((step,i)=>field(list,'Step '+(i+1),step,500))
   }
   draw(proposal.steps)
+  const edit=el(root,'div','','row')
+  button(edit,'Add step',()=>{
+   if(request||fields.length>=12)return
+   fields.push(field(list,'Step '+(fields.length+1),'',500))
+   fields.at(-1).focus()
+  })
+  button(edit,'Remove last step',()=>{
+   if(!request&&fields.length>1)fields.pop().parentElement.remove()
+  })
   const included=discoverDraft(root,current,()=>[name.value,purpose.value,...(sourceDraft?fields.map(f=>f.value):[])].join(' '))
   const change=field(root,'Optional guidance for AI','',400)
   change.placeholder='For example, add a check for duplicate records.'
@@ -178,7 +221,9 @@ function designAgent(parent){
    if(agents.some(item=>item.nameInput?.trim().toLowerCase()===name.value.trim().toLowerCase())){notice.textContent='An agent already has this name. Choose another name or open the existing agent.';return}
    const picked=included()
    done=true
-   const draft=fresh([name.value.trim(),purpose.value.trim(),steps,'',''])
+   const draft=fresh([name.value.trim(),purpose.value.trim(),steps,proposal.notes||'',proposal.sample||''])
+   draft.tone=prefs.tone
+   draft.review=prefs.review
    draft.permissions={}
    if(picked.length)draft.skills=picked
    agents.push(draft)
@@ -212,7 +257,7 @@ function designAgent(parent){
     if(request===active)request=null
    }
   })
-  button(row,'Edit answers',()=>{
+  button(row,sourceDraft?.goal!==undefined?'Back':'Edit answers',()=>{
    request?.abort()
    request=null
    if(sourceDraft){sourceDraft.back();return}
@@ -223,5 +268,7 @@ function designAgent(parent){
   button(row,'Cancel',()=>{reset();request=null})
   name.focus()
  }
- discuss()
+ if(adapt)adaptAgent(adapt)
+ else if(showTemplates)catalogue()
+ else discuss()
 }

@@ -112,7 +112,7 @@ sidebar.prepend(document.querySelector('header strong').cloneNode(true))
 function el(parent,tag,t,cl){let x=document.createElement(tag);x.textContent=t||'';if(cl)x.className=cl;parent.append(x);return x}
 function action(parent,text,fn,primary){let b=btn(text,fn);if(primary)b.className='primary';parent.append(b)}
 function go(path){location.hash=path}
-function start(t){agents.push({...fresh(t),...prefs});save();go('edit-'+(agents.length-1))}
+let adaptNext=null
 function publicationLabel(x){
  const status=cloud.publishStatus?.[x.agentId]
  const base=x.published?'Published':'Draft'
@@ -127,10 +127,11 @@ let metrics=el(page,'div','','cards')
 for(let [label,count] of [['All agents',agents.length],['Published here',agents.filter(x=>x.published).length],['Draft only',agents.filter(x=>!x.published).length]]){let m=el(metrics,'section');el(m,'small',label);el(m,'strong',String(count),'metric')}
 el(page,'h2','Your agents')}
 let cards=el(page,'div','','cards')
-agents.forEach((x,i)=>{let c=el(cards,'section');el(c,'span',publicationLabel(x),'tag');el(c,'h2',x.nameInput||'Untitled');el(c,'p',x.goal.slice(0,120));let r=el(c,'div','','row');action(r,'Edit',()=>go('edit-'+i),true);if(x.published)action(r,'Run',()=>go('run-'+i));if(!home){action(r,'Duplicate',()=>{agents.push({...structuredClone(x),agentId:undefined,flows:undefined,memory:undefined,recall:undefined,draftChat:undefined,liveChat:undefined,nameInput:x.nameInput+' copy',published:undefined});save();render()});if(x.published&&ownerPublicationOnly())return;if(x.published)action(r,'Unpublish',()=>{delete x.published;delete cloud.publishStatus?.[x.agentId];save();render()});action(r,'Delete',()=>{let b=modal('Delete this agent?');action(b,'Confirm deletion',()=>{agents.splice(i,1);save();$('modal').close();render()})})}})
+agents.forEach((x,i)=>{let c=el(cards,'section');el(c,'span',publicationLabel(x),'tag');el(c,'h2',x.nameInput||'Untitled');el(c,'p',x.goal.slice(0,120));let r=el(c,'div','','row');action(r,'Edit',()=>go('edit-'+i),true);if(x.published)action(r,'Run',()=>go('run-'+i));if(!home){action(r,'Adapt as new',()=>{adaptNext=x;go('p2')});if(x.published&&ownerPublicationOnly())return;if(x.published)action(r,'Unpublish',()=>{delete x.published;delete cloud.publishStatus?.[x.agentId];save();render()});action(r,'Delete',()=>{let b=modal('Delete this agent?');action(b,'Confirm deletion',()=>{agents.splice(i,1);save();$('modal').close();render()})})}})
 if(!agents.length)action(page,'Create your first agent',()=>go('p2'))
 }
 function render(){
+const adapt=adaptNext;adaptNext=null
 stopTeam();stopFlowSession()
 let hash=location.hash.slice(1),match=hash.match(/^(edit|run)-(\d+)$/),p=match?1:Number(hash.match(/^p(21|20|1[0-9]|[0-9])$/)?.[1]||0)
 if(!visiblePage(p)||(match&&cloud.org?.role==='Viewer')){match=null;p=0}
@@ -149,8 +150,7 @@ el(page,'h1',pages[p])
 if(p===21)return quickGuide()
 if(p<2&&cloud.org?.role==='Viewer')return viewerCatalog()
 if(p===0&&cloud.org?.brand)enterpriseLink(page,cloud.org.brand);else if(p===0)el(page,'a','Explore Argov Studio').href='/welcome';if(p<2)return library(!p)
-if(p===2)designAgent(page)
-if(p===2||p===3){el(page,'p','Choose a starting point. Each selection creates an editable draft.');let cards=el(page,'div','','cards');for(let t of (p===2?[templates.at(-1),...templates.slice(0,-1)]:templates.slice(0,-1))){let c=el(cards,'section');el(c,'h2',t[0]);el(c,'p',t[1]||'Describe your own agent from scratch.');action(c,t[1]?'Use template':'Start blank',()=>start(t),true)}return}
+if(p===2||p===3)return designAgent(page,p===3,p===2?adapt:null)
 if(p===5)knowledgePage();if(p===20)return privacyPage();if(p===19){
  el(page,'p','Marketplace purchases are disabled in staging. Browse starter skills from your Asset Library.')
  assetView='Starter collection';return extensions(8)
