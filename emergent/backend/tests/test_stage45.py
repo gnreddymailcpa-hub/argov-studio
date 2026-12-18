@@ -150,7 +150,7 @@ def test_paired_trials(pilot, case):  # noqa: F811
                 if review:
                     assert data["shadow"]["status"] == "matched"
                     assert len(data["shadow"]["checks"]) == {"age":3,"single":4}.get(case,5)
-                    assert data["shadow"]["baseline"] == baseline
+                    assert data["shadow"]["baseline"] == baseline  # noqa: F821
                     assert data["shadow"]["source"] == "fixture.xlsx v1"
                     assert "ID-" not in answer and "file" not in data
                     audit = await store.execution_audit.find_one({"execution_id":data["executionId"]})
