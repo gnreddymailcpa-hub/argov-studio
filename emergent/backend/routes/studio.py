@@ -1417,6 +1417,28 @@ async def model_settings(request: Request, ident: Identity = Depends(limited)):
               "profiles":list(models.catalog(scope).values()),"active":await models.active(scope)})
 
 
+@router.post("/procedure-preview")
+async def procedure_preview(request: Request, ident: Identity = Depends(limited)):
+    from core.authz import resolve
+    from core.procedure import outline
+    if not same_origin(request) or not is_json(request):
+        return j({"error": "Invalid request."}, 403)
+    tenant, err = await resolve(request, ident)
+    if err:
+        return err
+    if tenant.role not in ("Owner", "Editor"):
+        return j({"error": "Draft creation is unavailable."}, 403)
+    data, err = await body_json(request, 2700000)
+    if err:
+        return err
+    if not isinstance(data, dict) or set(data) != {"name", "content"}:
+        return j({"error": "Choose a procedure file."}, 400)
+    reason = await gov.inspect_upload(tenant, ident, data, procedure=True)
+    if reason:
+        return j({"error": reason}, 403)
+    return j(await asyncio.to_thread(outline, data["name"], data["content"]))
+
+
 @router.api_route("/datasets",methods=["GET","POST"])
 @router.api_route("/knowledge",methods=["GET","POST"])
 async def documents(request: Request, ident: Identity = Depends(limited)):

@@ -22,6 +22,15 @@ async function test(browser,role,width){
    }
    return r.fulfill({json:{account:'Synthetic',version:'v1',organization:{name:'Example',role},data}})
   }
+  if(url.pathname==='/api/procedure-preview'){
+   assert.equal(url.searchParams.get('org'),org)
+   const {name,content}=req.postDataJSON()
+   assert.equal(name,'Support.txt')
+   assert.equal(Buffer.from(content,'base64').toString(),'Review returns')
+   return r.fulfill({json:{context:{reviewer:'Sam'},candidates:[
+    {text:'Review returns',listed:true,location:'Text · line 1'},
+    {text:'<img src=x>',location:'Text · line 2'}]}})
+  }
   if(url.pathname==='/api/run'){
    assert.equal(url.searchParams.get('org'),org)
    calls.push(req.postDataJSON())
@@ -36,6 +45,32 @@ async function test(browser,role,width){
  else{
   await d.waitFor()
   assert.ok(await page.locator('.cards section').count())
+  await d.locator('summary').click()
+  await d.locator('input[type=file]').setInputFiles({name:'Support.txt',mimeType:'text/plain',buffer:Buffer.from('Review returns')})
+  await click('Preview procedure')
+  await click('Review selected steps')
+  await d.getByText(/Select 1–12/).waitFor()
+  assert.equal(await d.locator('img').count(),0)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await d.getByRole('checkbox').first().check()
+  await click('Review selected steps')
+  await click('Edit answers')
+  await click('Review selected steps')
+  assert.equal(await d.getByLabel('Step 1').inputValue(),'Review returns')
+  assert.equal(writes.length+calls.length,0)
+  if(role==='Owner'){
+   await click('Create draft')
+   await page.waitForTimeout(1400)
+   assert.equal(writes.length,1)
+   assert.deepEqual(data.agents[1].steps,['Review returns'])
+   assert.match(data.agents[1].goal,/Sam/)
+   assert.ok(!data.agents[1].published)
+   assert.equal(calls.length,0)
+   console.log('Owner SOP save pass')
+   await page.close()
+   return
+  }
+  await click('Cancel')
   const input=d.locator('textarea').first()
   await input.fill('Returns helper')
   await click('Quick draft')
