@@ -1,5 +1,5 @@
 {
-  "revision": "21972416c680218cb6f272b1bdbae0b84c8989c5",
+  "revision": "cb3068873e26cb7e75a604403ae4479da1f1e8ea",
   "files": {
     "backend/Dockerfile.portable": "1e7835faec4d8174931abfde19a3328fda145299d5a051575931517ea33b74f3",
     "backend/Dockerfile.portable.dockerignore": "ec969ccb0b7c3c9195b3dfb6e3c2ff0c03a60d1564c10bf5021b720a1107f35b",
@@ -77,7 +77,7 @@
     "backend/studio_ui/extensions.js": "183355433899b13883a425143ecbc03f8dc44028ace0a09398b083c0bff8980e",
     "backend/studio_ui/external.js": "1d5b3b2f05b99f269c6c9eece185e797623438dba957d2fbabee3e7a9ae8aa65",
     "backend/studio_ui/flows.js": "c9161a0e14c3a0886dff5f46d1fd8215749e05d5136e959844c0d225aa4f3f83",
-    "backend/studio_ui/index.html": "91319825be093dec54b4299f3248c4ca0a42423fd3b42c18ad6ea355fcedbedb",
+    "backend/studio_ui/index.html": "4797cf8b7a0c0cade9f35745c8bd149f0d3f7fe0cb98a51514309a237a309682",
     "backend/studio_ui/knowledge.js": "88ea7e917bca65215ec4e0641ef617c94b213ecc7aa36ab2cf72417356a7d1ef",
     "backend/studio_ui/launch.js": "ef742481a69aaf45ee872ab5bf73ad5f0dd3a1ba01e512915eccff0b9ee22535",
     "backend/studio_ui/legal.js": "476467d87ca78b99773e7056a4c1436c570f1140c8ad1f5624d60e654946f9e9",
@@ -85,7 +85,7 @@
     "backend/studio_ui/market-schema.js": "194bf1869671cdec1eccbf679a323d42158e232d3fda5c48ef87f0a8dd20e1ca",
     "backend/studio_ui/marketplace.js": "978ab1e19999beb93d03599debe2a4c816a02aa3607154446cf14136d61bea68",
     "backend/studio_ui/organizations.js": "d8734ff64ce0c9cc536ce95a260ed4c3a25d7a66385fb3d4263e70222e02300f",
-    "backend/studio_ui/privacy.js": "fe1c7426070197041c5f9837fc25c26f91f130c15a2f3bc277c37391074b3c1f",
+    "backend/studio_ui/privacy.js": "98dff7f9969688c65b2f03c8c2630a3e9ce5bdab4cec119cba1629b01893d8fd",
     "backend/studio_ui/provider-ui.js": "78a3d03cdd689b5cf29705fd5322752cb8947fbd2c0c96afe37798c31acceae5",
     "backend/studio_ui/reports.js": "f410a49f99f24a8aa696f6c6271090f47124198315efc6c5cbe90536f9db6d88",
     "backend/studio_ui/studio.js": "bf8f7f1d2ab202fcc6678b00d34547273a3962bf03499df8ab2927df7b7f9420",

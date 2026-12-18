@@ -1,6 +1,6 @@
 # Stage 36 — Private staging pilot
 
-The application baseline is 21972416c680218cb6f272b1bdbae0b84c8989c5.
+The application baseline is cb3068873e26cb7e75a604403ae4479da1f1e8ea.
 This kit adds no runtime code. Keep live payments, external actions and customer
 access disabled. Record the actual imported commit separately from the baseline.
 
@@ -71,3 +71,13 @@ See the [Stage 49 handoff](../STAGE49_ACCEPTANCE.md) for versioned release appro
 ## Stage 50 · End-to-end validation and commercial readiness
 
 [Stage 50 assessment and handoff](../STAGE50_ASSESSMENT.md) covers the full local suite, browser journeys, recovery rehearsal and comparison of fixed and shadow calculations. The Stage 49 application baseline is unchanged. Commercial release remains on hold pending hosted and independent evidence. Run the read-only evidence inventory with `python staging/launch/assessment50.py`.
+
+## Stage 51 · Hosted acceptance candidate
+
+Import only emergent/ from the Stage 51 handoff. Preserve identity, settings, data and local evidence. Keep payments, deployment and paid inference disabled. Compare the 207 files with the trusted manifest. Document any mandatory test-only markers separately and retain the original hashes.
+
+ARG-S47-01 · In Security & Privacy as a regular Owner and Editor, cancel then confirm Forget all my review references. Confirm private references across workspaces are cleared for that user only and audit records remain.
+
+ARG-S45-01 · Open draft and published chats without a sample question. Check that the message starts empty. Select a dataset, then compare in shadow. Verify an existing typed question survives. Check a real sample still prefills.
+
+The local Chromium dataset journey and five Stage 47 tests passed. Repeat hosted role checks on this candidate. Earlier Stage 50 results apply to the prior baseline. Keep isolated drift and rollback, PostgreSQL and the database restart check pending until provisioned.
