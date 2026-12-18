@@ -151,17 +151,6 @@ function designAgent(parent){
   root.replaceChildren()
   el(root,'small','REVIEW   ·   UNSAVED')
   el(root,'h2','Review your agent')
-  const terms=new Set(outcome.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)||[])
-  const matches=agents.map((item,i)=>({item,i,score:[...terms].filter(t=>(item.nameInput+' '+item.goal).toLowerCase().includes(t)).length}))
-   .filter(m=>m.score).sort((a,b)=>b.score-a.score).slice(0,3)
-  if(matches.length){
-   const reuse=el(root,'div','','design-reply')
-   el(reuse,'b','Existing agents with similar wording')
-   el(reuse,'p','Open one instead to discard this proposal. Check its permissions before reuse.')
-   for(const m of matches)button(reuse,'Open '+m.item.nameInput,()=>{if(current()&&agents[m.i]===m.item)go('edit-'+m.i)})
-  }
-  const skills=builtins.filter(skill=>[...terms].some(t=>(skill.name+' '+skill.body).toLowerCase().includes(t))).slice(0,3)
-  if(skills.length)el(root,'p','Suggested built-in skills to review in the Asset Library (not linked): '+skills.map(s=>s.name).join(', '))
   const name=field(root,'Agent name',proposal.name,80)
   name.rows=1
   const purpose=field(root,'Goal, audience, sources and reviewer',proposal.goal,1800)
@@ -174,6 +163,7 @@ function designAgent(parent){
    fields=steps.map((step,i)=>field(list,'Step '+(i+1),step,500))
   }
   draw(proposal.steps)
+  const included=discoverDraft(root,current,()=>[name.value,purpose.value,...(sourceDraft?fields.map(f=>f.value):[])].join(' '))
   const change=field(root,'Optional guidance for AI','',400)
   change.placeholder='For example, add a check for duplicate records.'
   el(root,'small','Suggest steps sends the goal, current steps and guidance to the workspace model and may incur charges. It replaces the proposed steps only.')
@@ -186,9 +176,11 @@ function designAgent(parent){
    const steps=fields.map(f=>f.value.trim())
    if(!name.value.trim()||!purpose.value.trim()||steps.some(s=>!s)){notice.textContent='Complete the name, goal and every step.';return}
    if(agents.some(item=>item.nameInput?.trim().toLowerCase()===name.value.trim().toLowerCase())){notice.textContent='An agent already has this name. Choose another name or open the existing agent.';return}
+   const picked=included()
    done=true
    const draft=fresh([name.value.trim(),purpose.value.trim(),steps,'',''])
    draft.permissions={}
+   if(picked.length)draft.skills=picked
    agents.push(draft)
    save()
    go('edit-'+(agents.length-1))

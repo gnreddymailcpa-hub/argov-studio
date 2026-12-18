@@ -102,3 +102,7 @@ aside a:focus-visible,aside .navToggle:focus-visible{outline:2px solid #b8abff;o
 .designer .procedure summary {cursor:pointer;font-weight:700}
 .designer .procedure input {max-width:100%;margin-top:12px}
 .designer input[type=checkbox] {width:20px;height:20px;vertical-align:middle;margin-right:10px}
+.designer .discovery {margin:20px 0;padding:16px;border:1px solid #958ad8;border-radius:14px}
+.designer .discovery h3,.designer .discovery h4 {margin:4px 0}
+.designer .discovery p {margin:6px 0 12px}
+.designer .discovery label {cursor:pointer}
