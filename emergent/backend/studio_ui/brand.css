@@ -106,3 +106,9 @@ aside a:focus-visible,aside .navToggle:focus-visible{outline:2px solid #b8abff;o
 .designer .discovery h3,.designer .discovery h4 {margin:4px 0}
 .designer .discovery p {margin:6px 0 12px}
 .designer .discovery label {cursor:pointer}
+.planner {margin:18px 0;padding:18px;border:1px solid #958ad8;border-radius:14px;overflow-wrap:anywhere}
+.planner summary {cursor:pointer;font-weight:700}
+.planner label,.planner select {display:block;margin:12px 0;max-width:100%}
+.planner textarea,.planner input {display:block;width:100%;margin:6px 0}
+.planner button {white-space:normal;max-width:100%;overflow-wrap:anywhere}
+.planner li {padding:4px}

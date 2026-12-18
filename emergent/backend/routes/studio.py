@@ -27,7 +27,7 @@ from core.identity import Identity, current_identity, same_origin
 
 router = APIRouter(prefix="/api")
 UI = Path(__file__).resolve().parent.parent / "studio_ui"
-SCRIPTS = ['studio.js', 'designer.js', 'discovery.js', 'extensions.js', 'library.js', 'knowledge.js', 'datasets.js', 'reports.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
+SCRIPTS = ['studio.js', 'designer.js', 'discovery.js', 'extensions.js', 'library.js', 'knowledge.js', 'datasets.js', 'reports.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'planner.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
            'activation.js', 'catalog.js', 'provider-ui.js', 'costs.js', 'billing.js', 'market-schema.js', 'marketplace.js', 'privacy.js', 'legal.js']
 MODEL = ("openai", "gpt-4.1-mini")
 UNPORTED = {"billing", "market", "cost-admin", "providers", "admin", "deployment", "operations", "launch", "manual", "activation", "access", "support",
@@ -821,6 +821,20 @@ async def runtime_settings(request: Request, ident: Identity = Depends(limited))
         await Audit.log("platform", ident.email, "background_runs_enabled" if body["enabled"] else "background_runs_paused")
     return j({"enabled": await schedules.enabled(), "scheduled": await db.schedules.count_documents({"status": "scheduled"}),
               "paused": await db.schedules.count_documents({"status": "paused"})})
+
+
+@router.post("/workflows/plan")
+async def plan_workflow(request: Request, ident: Identity = Depends(limited)):
+    from core.planning import propose
+    if not same_origin(request) or not is_json(request):
+        return j({"error": "Invalid request."}, 403)
+    info, err = await run_scope(request, ident)
+    if err:
+        return err
+    body, err = await body_json(request, 4096)
+    if err:
+        return err
+    return j(await propose(db, info[2], ident, info[1]["role"], body))
 
 
 @router.post("/workflows/run")
