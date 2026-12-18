@@ -18,7 +18,7 @@ except ModuleNotFoundError as exc:
     LlmChat = None  # Portable installations use provisioned model routes only.
 
 from core import actions, report_export, routing, datasets, knowledge, models, assets, governance as gov, instructions as instr, meter, safe
-from core import releases, private_routes, review_memory, subscriptions, private_history, workflow, team_runtime, schedules
+from core import releases, private_routes, review_memory, subscriptions, private_history, workflow, team_runtime, team_reviews, schedules
 from core.publication_status import request_status
 from core.authz import UUID, load_org
 from core.admin_mfa import mfa_elevated
@@ -27,7 +27,7 @@ from core.identity import Identity, current_identity, same_origin
 
 router = APIRouter(prefix="/api")
 UI = Path(__file__).resolve().parent.parent / "studio_ui"
-SCRIPTS = ['studio.js', 'designer.js', 'discovery.js', 'extensions.js', 'library.js', 'knowledge.js', 'datasets.js', 'reports.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
+SCRIPTS = ['studio.js', 'designer.js', 'discovery.js', 'extensions.js', 'library.js', 'knowledge.js', 'datasets.js', 'reports.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'planner.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
            'activation.js', 'catalog.js', 'provider-ui.js', 'costs.js', 'billing.js', 'market-schema.js', 'marketplace.js', 'privacy.js', 'legal.js']
 MODEL = ("openai", "gpt-4.1-mini")
 UNPORTED = {"billing", "market", "cost-admin", "providers", "admin", "deployment", "operations", "launch", "manual", "activation", "access", "support",
@@ -823,6 +823,48 @@ async def runtime_settings(request: Request, ident: Identity = Depends(limited))
               "paused": await db.schedules.count_documents({"status": "paused"})})
 
 
+@router.post("/workflows/plan")
+async def plan_workflow(request: Request, ident: Identity = Depends(limited)):
+    from core.planning import propose
+    if not same_origin(request) or not is_json(request):
+        return j({"error": "Invalid request."}, 403)
+    info, err = await run_scope(request, ident)
+    if err:
+        return err
+    body, err = await body_json(request, 4096)
+    if err:
+        return err
+    return j(await propose(db, info[2], ident, info[1]["role"], body))
+
+
+@router.post("/workflows/plan-ai")
+async def plan_with_ai(request: Request, ident: Identity = Depends(limited)):
+    from core import planning
+    if not same_origin(request) or not is_json(request):
+        return j({"error": "Invalid request."}, 403)
+    body, err = await body_json(request, 4096)
+    if err:
+        return err
+    if not isinstance(body, dict) or body.pop("confirmAI", None) is not True:
+        return j({"error": "Confirm workspace model usage first."}, 400)
+    info, err = await run_scope(request, ident)
+    if err:
+        return err
+    await planning.authorize(db, info[2], ident, info[1]["role"], body)
+    prompt = planning.DATA_PROMPT if "dataset" in body else planning.TEXT_PROMPT
+    response = await execute_agent(request, ident, {"kind":"Builder", "input":body["request"]},
+                                   planning_prompt=prompt)
+    if response.status_code != 200:
+        return response
+    latest, err = await run_scope(request, ident)
+    if err:
+        return err
+    if latest[2] != info[2] or latest[1]["role"] != info[1]["role"]:
+        return j({"error":"Access changed during planning."}, 409)
+    await planning.authorize(db, latest[2], ident, latest[1]["role"], body)
+    return j(planning.from_model(body, json.loads(response.body).get("text")))
+
+
 @router.post("/workflows/run")
 async def run_workflow(request: Request, ident: Identity = Depends(limited)):
     if not same_origin(request) or not is_json(request):
@@ -917,6 +959,23 @@ async def run(request: Request, ident: Identity = Depends(limited)):
     return await execute_agent(request, ident, body)
 
 
+@router.api_route("/teams/reviews", methods=["GET", "POST"])
+async def team_decisions(request: Request, ident: Identity = Depends(limited)):
+    info, err = await run_scope(request, ident)
+    if err:
+        return err
+    body = None
+    if request.method == "POST":
+        if not same_origin(request) or not is_json(request):
+            return j({"error":"Invalid request."}, 403)
+        body, err = await body_json(request, 1024)
+        if err:
+            return err
+        if not isinstance(body, dict):
+            return j({"error":"Invalid decision."}, 400)
+    return j(await team_reviews.manage(db, info[2], info[1]["role"], ident, body))
+
+
 @router.post("/teams/run")
 async def team_run(request: Request, ident: Identity = Depends(limited)):
     if not same_origin(request) or not is_json(request):
@@ -936,6 +995,10 @@ async def team_run(request: Request, ident: Identity = Depends(limited)):
         return j({"error": "Choose a saved team."}, 400)
     agents = {a["agentId"]: a for a in data["agents"] if a.get("agentId")}
 
+    reviewed = body.get("humanReview") is True
+    if reviewed:
+        await team_reviews.check(scope, info[1]["role"], ident, teams[0], agents)
+
     async def call(payload):
         if await request.is_disconnected() or not await db.workspaces.find_one({"workspace_id": scope, "version": ws["version"]}):
             raise team_runtime.TeamError("Team stopped because the connection or workspace changed.")
@@ -946,7 +1009,16 @@ async def team_run(request: Request, ident: Identity = Depends(limited)):
         return result["text"]
 
     try:
-        return j(await team_runtime.execute(teams[0], body.get("objective"), agents, call))
+        result = await team_runtime.execute(teams[0], body.get("objective"), agents, call)
+        if reviewed:
+            latest, err = await run_scope(request, ident)
+            if err:
+                return err
+            if latest[1]["role"] != info[1]["role"] or not await db.workspaces.find_one({"workspace_id":scope, "version":ws["version"]}):
+                return j({"error":"Team workspace changed. Review withheld."}, 409)
+            await team_reviews.check(scope, latest[1]["role"], ident, teams[0], agents)
+            return j(await team_reviews.submit(db, scope, ident, teams[0], result, ws["version"]))
+        return j(result)
     except team_runtime.TeamError as exc:
         return j({"error": str(exc)}, 409)
 
@@ -1049,7 +1121,7 @@ async def shadow_review(request, ident, ctx, agent, decision, execution_id, snap
     return j({"shadow": review, "executionId": execution_id, "memory": memory})
 
 
-async def execute_agent(request, ident, body, *, memory_action=None):
+async def execute_agent(request, ident, body, *, memory_action=None, planning_prompt=None):
     body = body if isinstance(body, dict) else {}
     local = "dataset" in body
     exporting = "export" in body
@@ -1077,7 +1149,7 @@ async def execute_agent(request, ident, body, *, memory_action=None):
         # AI drafting has no agent identity: fixed server-side instructions, plain text input, no tools.
         if body.get("agentId") or tools or not isinstance(inp, str) or len(inp) > 4000:
             return j({"error": "AI drafting accepts only the goal text, without an agent or tools."}, 400)
-        instructions = BUILDER_PROMPT
+        instructions = planning_prompt or BUILDER_PROMPT
         body = {**body, "instructions": instructions}
     scope_info, err = await run_scope(request, ident)
     if err:

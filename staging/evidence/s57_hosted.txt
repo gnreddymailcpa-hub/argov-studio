@@ -1,0 +1,49 @@
+PASS Fixture: 5 saved agents, linked approved workbook, saved team (200, ['d992aaf2-624b-4d61-9e1d-041c4eb511bf', 'fdedf405-dff9-4586-b92b-9064b15ce9e2'])
+PASS Preview: Priority/Standard branches + independent approval ['Label input containing “urgent” as Priority, otherwise Standard. Ignore case.', 'Request approval from a different Owner.', 'Show the formatted input to the requester after approval. No exte
+PASS Preview stored no workflow, run or approval 
+PASS Handoff plan formats a case, no delivery node ['Format the trigger input as a case with a request for a decision.', 'Request approval from a different Owner.', 'Show the formatted input to the requester after approval. No external delivery.']
+PASS Viewer cannot plan (403, 'Organization access denied.')
+PASS Outsider (other org) cannot plan (403, 'Organization access denied.')
+PASS Missing independent approver / agent refused (solo org) (409, 'Reload the changed workspace.')
+PASS Stale workspace refused (409, 'Reload the changed workspace.')
+PASS Unsupported action refused (400, 'Choose a supported request below. External actions and free-form instructions are unavailable.')
+PASS Suspended agent refused (403, 'Choose an active saved agent.')
+PASS Paused routes refused (403, 'Server routing is paused.')
+PASS Routes restored (200, None)
+PASS Incidence plan pins exact dataset with approval first ['Request approval from a different Owner.', 'Use linked source bef3c12a v1 after approval.', 'Count distinct subjects with adverse events by arm. Requires compatible ADSL and ADAE data.']
+PASS Unrelated pin refused (409, 'Choose a version already linked to this agent.')
+PASS Run held, nothing released (403, None)
+PASS Requester self-approval refused 
+PASS Independent Owner approves 
+PASS Resume: same run ID, Priority output (200, 'Priority · URGENT customer issue')
+PASS Repeat resume refused 
+PASS Changed input needs fresh approval 403
+PASS Non-matching input gives Standard Standard · other question
+PASS Incidence held before calculation 403
+PASS Incidence after approval matches fixture (11/20, 6/10, 5/10) {"output": "11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatched events 0.\nPilot \u00b7 6 of 1
+PASS dataset.calculate DENY blocks plan (403, 'Workspace policy blocks this plan.')
+PASS Plan with AI without confirmation refused (dismiss path) (400, 'Confirm workspace model usage first.')
+PASS Viewer cannot plan with AI (403, 'Organization access denied.')
+PASS Unavailable pin denied before inference (409, 'Choose a version already linked to this agent.')
+PASS Solo org (no other Owner) denied before inference (409, 'Reload the changed workspace.')
+PASS Zero AI usage so far 
+PASS Withdrawn pin refused (409, 'Remove or replace the unavailable dataset version.')
+PASS Viewer cannot run team for review (403, 'Organization access denied.')
+PASS Inactive team agent refused before inference (403, 'A team agent is unavailable under current policy.')
+PASS No independent Owner available refused before inference (403, 'A different active Owner is required for team review.')
+PASS Zero AI usage after run guards 
+PASS SEEDED: requester sees only own tickets, no text while pending [{'id': '0ca2bc0c-4c42-41ef-921d-b52b4a5b8220', 'team': 'Decision brief', 'author': 'bob+clerk_test@example.com', 'status': 'pending', 'created': '2026-12-18T13:13:27.819161+00:00', 'decided':
+PASS Viewer cannot list reviews 
+PASS Other organization cannot see submissions 
+PASS Independent Owner sees submitted text and can decide True
+PASS Editor requester cannot decide 
+PASS Owner requester cannot decide own 
+PASS Changed digest refused 
+PASS Reject A 
+PASS Approve B (other Owner) 
+PASS Repeat decision refused 
+PASS Rejected text withheld from requester 
+PASS Approved exact text released to requester 
+PASS Review record holds only synthesis + metadata; no run grant created ['author', 'created', 'decided', 'digest', 'expires_at', 'id', 'requester', 'reviewer', 'reviewerId', 'scope', 'status', 'team', 'text', 'workspaceVersion']
+PASS Zero AI usage overall 23
+ORG 4ff205e4-d171-45c4-bb36-cbc8bfe2c3de TOTAL 48 / 48

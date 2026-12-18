@@ -1,0 +1,19 @@
+PASS sop.txt: five fields, three numbered steps, example line unlisted, source locations (200, {'title': 'Returns assistant', 'purpose': 'Draft a response for review', 'audience': 'Support', 'sources'
+PASS sop.md: five fields, three numbered steps, example line unlisted, source locations (200, {'title': 'Returns assistant', 'purpose': 'Draft a response for review', 'audience': 'Support', 'sources':
+PASS sop.docx: five fields, three numbered steps, example line unlisted, source locations (200, {'title': 'Returns assistant', 'purpose': 'Draft a response for review', 'audience': 'Support', 'sources
+PASS sop.pdf: five fields, three numbered steps, example line unlisted, source locations (200, {'title': 'Returns assistant', 'purpose': 'Draft a response for review', 'audience': 'Support', 'sources'
+PASS Owner can preview 200
+PASS Viewer refused (403, 'Draft creation is unavailable.')
+PASS Outsider refused (403, 'Organization access denied.')
+PASS Empty file refused (400, 'Choose a non-empty file up to 2 MB.')
+PASS Unsupported file refused (400, 'Choose a TXT, Markdown, PDF or DOCX procedure.')
+PASS Scan (no OCR) file refused (400, 'No readable text found. Scanned PDFs need OCR before import.')
+PASS Oversized file refused (413, 'Workspace too large. Reduce stored content.')
+PASS procedure.preview policy blocks (403, 'Policy: S54 block SOP')
+PASS Preview allowed again after policy off 
+PASS Upload authorization audit events recorded [None, None, None, None, None, None]
+PASS Fixture: Returns helper with Refund routing workflow 200
+PASS Fixture: Refund policy released v1 + private v2 (200, 200)
+PASS Fixture: Returns workbook released v1 + private v2 (200, 200)
+PASS Zero AI usage 
+ORG d1010809-3cd2-49d4-b888-038e487875e4 TOTAL 18 / 18

@@ -1,8 +1,8 @@
 {
- "org": "a7996400-cb5e-47f2-bc4b-378c913ff969",
- "other": "d3622c31-8816-473f-9c3f-103a6dbbbfae",
- "skill": "fac3b7df-3fa5-45b0-89d2-315e24e24b1f",
- "dataset": "b61f779f-5c53-40f2-a2c6-f8761311d6ac",
+ "org": "d1010809-3cd2-49d4-b888-038e487875e4",
+ "other": "737eabad-1dc8-4439-8319-48f1f22aacf7",
+ "skill": "7e40d3bc-0649-4a50-bcc7-25ef9c911a41",
+ "dataset": "c5ea7a09-0c40-43b3-a2a9-5ed3add5c41c",
  "results": [
   {
    "check": "sop.txt: five fields, three numbered steps, example line unlisted, source locations",
@@ -72,7 +72,7 @@
   {
    "check": "Upload authorization audit events recorded",
    "result": "PASS",
-   "detail": "execution_audit procedure.preview events=10 outcomes=['authorized', 'deny']; no document text stored=True (harness first queried audit_log)"
+   "detail": "[None, None, None, None, None, None]"
   },
   {
    "check": "Fixture: Returns helper with Refund routing workflow",

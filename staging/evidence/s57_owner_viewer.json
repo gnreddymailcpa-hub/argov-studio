@@ -1,0 +1,16 @@
+{
+ "owner_handoff_steps": "Format the trigger input as a case with a request for a decision. | Request approval from a different Owner. | Show the formatted input to the requester after approval. No external delivery.",
+ "owner_overflow_wf": false,
+ "owner_sees_text": "SEEDED synthesis D: approve in browser.",
+ "owner_after": "Team reviews |  | Latest 50 submissions \u00b7 Available for seven days. Owners review the submitted text. Approval releases it to the requester only within Studio. |  | Choose a submission to view its status. |  | Decision brief \u00b7 approved \u00b7 6568cce5 | Decision brief \u00b7 pending \u00b7 8b13e906 | Decision brief \u00b7 approved \u00b7 0ca2bc0c | Decision brief \u00b7 rejected \u00b7 d62e04bb | Refresh reviews",
+ "viewer_p13_planner": 0,
+ "viewer_p13_reviews": 0,
+ "viewer_p13_review_btn": 0,
+ "viewer_p14_planner": 0,
+ "viewer_p14_reviews": 0,
+ "viewer_p14_review_btn": 0,
+ "requester_after_approval": "Decision brief \u00b7 approved \u00b7 6568cce5 | Submitted by bob+clerk_test@example.com \u00b7 12/18/2026, 1:14:01 PM | SEEDED synthesis D: approve in browser. |  | Reviewed by sa-verify+clerk_test@example.com \u00b7 12/18/2026, 1:15:19 PM",
+ "dialogs": [
+  "Approve this exact team result?"
+ ]
+}

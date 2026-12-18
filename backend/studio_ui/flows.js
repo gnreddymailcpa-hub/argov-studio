@@ -111,6 +111,7 @@ function flowPage(){
  pick(bar,agents.map((item,i)=>[i,item.nameInput]),target,v=>{target=+v;flowIndex=0;render()})
  function saveFlow(){persist('studio1',agents)}
  function addFlow(f){x.flows??=[];x.flows.push(f);flowIndex=x.flows.length-1;saveFlow();render()}
+ planWorkflow(x,addFlow)
  const flows=x.flows||[]
  if(flowIndex>=flows.length)flowIndex=0
  if(flows.length)pick(bar,flows.map((f,i)=>[i,f.name]),flowIndex,v=>{flowIndex=+v;render()})

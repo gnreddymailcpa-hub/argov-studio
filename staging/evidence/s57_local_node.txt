@@ -1,0 +1,18 @@
+== ../staging/pilot/team57.cjs
+Editor 390 pass
+Owner 1440 pass
+Viewer 390 pass
+exit 0
+== ../staging/pilot/planner55.cjs
+Editor 390 pass
+Owner 1440 pass
+Viewer 390 pass
+exit 0
+== ../staging/pilot/designer52.cjs
+Editor 390 pass
+Owner SOP save pass
+Viewer 390 pass
+exit 0
+== tests/discovery54.cjs
+Ranking, per-kind limit, whole words, aliases and excluded fields passed
+exit 0

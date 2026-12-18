@@ -1,0 +1,247 @@
+{
+ "candidate": "4ae4582",
+ "org": "4ff205e4-d171-45c4-bb36-cbc8bfe2c3de",
+ "orgB": "24767161-b380-4c13-8524-98c090f5615d",
+ "results": [
+  {
+   "check": "Fixture: 5 saved agents, linked approved workbook, saved team",
+   "result": "PASS",
+   "detail": "(200, ['d992aaf2-624b-4d61-9e1d-041c4eb511bf', 'fdedf405-dff9-4586-b92b-9064b15ce9e2'])"
+  },
+  {
+   "check": "Preview: Priority/Standard branches + independent approval",
+   "result": "PASS",
+   "detail": "['Label input containing \u201curgent\u201d as Priority, otherwise Standard. Ignore case.', 'Request approval from a different Owner.', 'Show the formatted input to the requester after approval. No external delivery.']"
+  },
+  {
+   "check": "Preview stored no workflow, run or approval",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Handoff plan formats a case, no delivery node",
+   "result": "PASS",
+   "detail": "['Format the trigger input as a case with a request for a decision.', 'Request approval from a different Owner.', 'Show the formatted input to the requester after approval. No external delivery.']"
+  },
+  {
+   "check": "Viewer cannot plan",
+   "result": "PASS",
+   "detail": "(403, 'Organization access denied.')"
+  },
+  {
+   "check": "Outsider (other org) cannot plan",
+   "result": "PASS",
+   "detail": "(403, 'Organization access denied.')"
+  },
+  {
+   "check": "Missing independent approver / agent refused (solo org)",
+   "result": "PASS",
+   "detail": "(409, 'Reload the changed workspace.')"
+  },
+  {
+   "check": "Stale workspace refused",
+   "result": "PASS",
+   "detail": "(409, 'Reload the changed workspace.')"
+  },
+  {
+   "check": "Unsupported action refused",
+   "result": "PASS",
+   "detail": "(400, 'Choose a supported request below. External actions and free-form instructions are unavailable.')"
+  },
+  {
+   "check": "Suspended agent refused",
+   "result": "PASS",
+   "detail": "(403, 'Choose an active saved agent.')"
+  },
+  {
+   "check": "Paused routes refused",
+   "result": "PASS",
+   "detail": "(403, 'Server routing is paused.')"
+  },
+  {
+   "check": "Routes restored",
+   "result": "PASS",
+   "detail": "(200, None)"
+  },
+  {
+   "check": "Incidence plan pins exact dataset with approval first",
+   "result": "PASS",
+   "detail": "['Request approval from a different Owner.', 'Use linked source bef3c12a v1 after approval.', 'Count distinct subjects with adverse events by arm. Requires compatible ADSL and ADAE data.']"
+  },
+  {
+   "check": "Unrelated pin refused",
+   "result": "PASS",
+   "detail": "(409, 'Choose a version already linked to this agent.')"
+  },
+  {
+   "check": "Run held, nothing released",
+   "result": "PASS",
+   "detail": "(403, None)"
+  },
+  {
+   "check": "Requester self-approval refused",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Independent Owner approves",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Resume: same run ID, Priority output",
+   "result": "PASS",
+   "detail": "(200, 'Priority \u00b7 URGENT customer issue')"
+  },
+  {
+   "check": "Repeat resume refused",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Changed input needs fresh approval",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Non-matching input gives Standard",
+   "result": "PASS",
+   "detail": "Standard \u00b7 other question"
+  },
+  {
+   "check": "Incidence held before calculation",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Incidence after approval matches fixture (11/20, 6/10, 5/10)",
+   "result": "PASS",
+   "detail": "{\"output\": \"11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatched events 0.\\nPilot \\u00b7 6 of 10 (60.00%)\\nReference \\u00b7 5 of 10 (50.00%)\\nADSL.USUBJID \\u2194 ADAE.USUBJID grouped by ADSL.ARM\\nSourc"
+  },
+  {
+   "check": "dataset.calculate DENY blocks plan",
+   "result": "PASS",
+   "detail": "(403, 'Workspace policy blocks this plan.')"
+  },
+  {
+   "check": "Plan with AI without confirmation refused (dismiss path)",
+   "result": "PASS",
+   "detail": "(400, 'Confirm workspace model usage first.')"
+  },
+  {
+   "check": "Viewer cannot plan with AI",
+   "result": "PASS",
+   "detail": "(403, 'Organization access denied.')"
+  },
+  {
+   "check": "Unavailable pin denied before inference",
+   "result": "PASS",
+   "detail": "(409, 'Choose a version already linked to this agent.')"
+  },
+  {
+   "check": "Solo org (no other Owner) denied before inference",
+   "result": "PASS",
+   "detail": "(409, 'Reload the changed workspace.')"
+  },
+  {
+   "check": "Zero AI usage so far",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Withdrawn pin refused",
+   "result": "PASS",
+   "detail": "(409, 'Remove or replace the unavailable dataset version.')"
+  },
+  {
+   "check": "Viewer cannot run team for review",
+   "result": "PASS",
+   "detail": "(403, 'Organization access denied.')"
+  },
+  {
+   "check": "Inactive team agent refused before inference",
+   "result": "PASS",
+   "detail": "(403, 'A team agent is unavailable under current policy.')"
+  },
+  {
+   "check": "No independent Owner available refused before inference",
+   "result": "PASS",
+   "detail": "(403, 'A different active Owner is required for team review.')"
+  },
+  {
+   "check": "Zero AI usage after run guards",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "SEEDED: requester sees only own tickets, no text while pending",
+   "result": "PASS",
+   "detail": "[{'id': '0ca2bc0c-4c42-41ef-921d-b52b4a5b8220', 'team': 'Decision brief', 'author': 'bob+clerk_test@example.com', 'status': 'pending', 'created': '2026-12-18T13:13:27.819161+00:00', 'decided': None, 'reviewer': None, 'digest': 'df3e98ed1ea7a90400e3dd402a8ae8d9f7c2a4edf636c4cedaebb354eda84f3b', 'canD"
+  },
+  {
+   "check": "Viewer cannot list reviews",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Other organization cannot see submissions",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Independent Owner sees submitted text and can decide",
+   "result": "PASS",
+   "detail": "True"
+  },
+  {
+   "check": "Editor requester cannot decide",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Owner requester cannot decide own",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Changed digest refused",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Reject A",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Approve B (other Owner)",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Repeat decision refused",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Rejected text withheld from requester",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Approved exact text released to requester",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Review record holds only synthesis + metadata; no run grant created",
+   "result": "PASS",
+   "detail": "['author', 'created', 'decided', 'digest', 'expires_at', 'id', 'requester', 'reviewer', 'reviewerId', 'scope', 'status', 'team', 'text', 'workspaceVersion']"
+  },
+  {
+   "check": "Zero AI usage overall",
+   "result": "PASS",
+   "detail": "23"
+  }
+ ]
+}

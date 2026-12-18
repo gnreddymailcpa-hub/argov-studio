@@ -1,0 +1,43 @@
+{
+ "flows_before": [
+  "Priority routing",
+  "Adverse events by arm",
+  "Ticket router \u00b7 Priority routing",
+  "Adverse events by arm"
+ ],
+ "preview_steps": "Label input containing \u201curgent\u201d as Priority, otherwise Standard. Ignore case. | Request approval from a different Owner. | Show the formatted input to the requester after approval. No external delivery.",
+ "overflow": false,
+ "change_discards": true,
+ "ai_dismiss_dialog": [
+  "Send the business request to the workspace model? AI charges may apply even if the plan is rejected or cancelled. No dataset rows are sent."
+ ],
+ "ai_requests_after_dismiss": 0,
+ "flows_after_cancel_reload": [
+  "Priority routing",
+  "Adverse events by arm",
+  "Ticket router \u00b7 Priority routing",
+  "Adverse events by arm"
+ ],
+ "dup_name_msg": 1,
+ "flows_after_save_reload": [
+  "Priority routing",
+  "Adverse events by arm",
+  "Priority routing UI",
+  "Ticket router \u00b7 Priority routing",
+  "Ticket router \u00b7 Priority routing UI",
+  "Adverse events by arm"
+ ],
+ "preview_handoffs": 1,
+ "preview_handoff_requests": 0,
+ "team_dismiss_dialog": [
+  "Use up to 4 potentially paid AI calls and share the final draft with organization Owners for seven days?"
+ ],
+ "team_requests_after_dismiss": 0,
+ "editor_reviews": "Team reviews |  | Latest 50 submissions \u00b7 Available for seven days. Owners review the submitted text. Approval releases it to the requester only within Studio. |  | Choose a submission to view its status. |  | Decision brief \u00b7 pending \u00b7 6568cce5 | Decision brief \u00b7 approved \u00b7 0ca2bc0c | Decision brief \u00b7 rejected \u00b7 d62e04bb | Refresh reviews",
+ "editor_decide_buttons": 0,
+ "overflow_teams": false,
+ "plan_requests": [
+  "https://argov-staging--40sc7m6l.preview.emergentagent.com/api/workflows/plan?org=4ff205e4-d171-45c4-bb36-cbc8bfe2c3de",
+  "https://argov-staging--40sc7m6l.preview.emergentagent.com/api/workflows/plan?org=4ff205e4-d171-45c4-bb36-cbc8bfe2c3de"
+ ]
+}

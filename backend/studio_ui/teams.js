@@ -33,10 +33,14 @@ async function orchestrate(t,objective,s,preview){
  checkSession(s)
  if(cloud.saving||cloud.pending||cloud.conflict)throw Error('Finish saving your team before running.')
  s.note('Running saved team on server…')
- const r=await fetch(scopedPath('/api/teams/run'),{method:'POST',headers:{'Content-Type':'application/json'},signal:s.controller?.signal||AbortSignal.timeout(300000),body:JSON.stringify({teamId:t.id,version:cloud.version,objective})})
+ const r=await fetch(scopedPath('/api/teams/run'),{method:'POST',headers:{'Content-Type':'application/json'},signal:s.controller?.signal||AbortSignal.timeout(300000),body:JSON.stringify({teamId:t.id,version:cloud.version,objective,...(s.humanReview?{humanReview:true}:{})})})
  const result=await r.json()
  checkSession(s)
  if(!r.ok)throw Error(result.error||'Team stopped.')
+ if(s.humanReview){
+  if(!result.reviewId||result.status!=='pending')throw Error('Review submission was not confirmed.')
+  return 'Submitted for independent Owner review · '+result.reviewId.slice(0,8)
+ }
  s.note('Manager plan',result.plan.join('\n'))
  result.contributions.forEach(item=>s.note('Done · '+item.role,item.output))
  return result.text
@@ -56,7 +60,53 @@ async function orchestrate(t,objective,s,preview){
  else for(let i=0;i<t.members.length;i++)results.push(await work(t.members[i],i))
  return teamCall(t.reviewer,{...shared,results},'Review all contributions and return the complete final answer, marking uncertainties.',s,preview)
 }
+function teamInbox(){
+ if(!cloud.org||!['Owner','Editor'].includes(cloud.org.role))return
+ const panel=el(page,'details','','planner')
+ el(panel,'summary','Team reviews')
+ el(panel,'p','Latest 50 submissions · Available for seven days. Owners review the submitted text. Approval releases it to the requester only within Studio.')
+ const note=el(panel,'p')
+ note.setAttribute('role','status')
+ const list=el(panel,'div')
+ const url=scopedPath('/api/teams/reviews')
+ let busy=false
+ async function load(vote){
+  if(busy||url!==scopedPath('/api/teams/reviews'))return
+  busy=true
+  list.replaceChildren()
+  note.textContent='Checking reviews…'
+  try{
+   if(vote){
+    const sent=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(vote)})
+    if(!sent.ok)throw Error('Decision unavailable. Refresh reviews.')
+   }
+   const response=await fetch(url,{cache:'no-store'})
+   if(!response.ok)throw Error('Reviews unavailable. Check your membership.')
+   const data=await response.json()
+   if(!panel.isConnected||url!==scopedPath('/api/teams/reviews'))return
+   note.textContent=data.items.length?'Choose a submission to view its status.':'No submissions.'
+   for(const item of data.items){
+    const card=el(list,'details')
+    el(card,'summary',item.team+' · '+item.status+' · '+item.id.slice(0,8))
+    el(card,'small','Submitted by '+item.author+' · '+new Date(item.created).toLocaleString())
+    if(item.text)el(card,'pre',item.text).style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'
+    if(item.reviewer)el(card,'p','Reviewed by '+item.reviewer+' · '+new Date(item.decided).toLocaleString())
+    if(item.canDecide&&item.text){
+     const row=el(card,'div','','row')
+     for(const [label,decision] of [['Approve','approved'],['Reject','rejected']]){
+      action(row,label,()=>{if(confirm(label+' this exact team result?'))load({id:item.id,digest:item.digest,decision})})
+     }
+    }
+   }
+  }catch(e){note.textContent=e.message}
+  finally{busy=false}
+ }
+ action(panel,'Refresh reviews',()=>load())
+ panel.ontoggle=()=>{if(panel.open)load();else list.replaceChildren()}
+ return ()=>{panel.open=true;load()}
+}
 function teamPage(){
+ const refreshInbox=teamInbox()
  let bar=el(page,'div','','row')
  function addTeam(sample){
  let t=sampleTeam(crypto.randomUUID())
@@ -119,19 +169,29 @@ function teamPage(){
  el(monitor,'p','Live runs use up to '+(t.members.length+2)+' AI calls. Assigned drafts contribute their instructions, skills, reference notes and memory. Their outputs can reach other roles. External tools are disabled here.')
  let buttons=el(monitor,'div','','row'),preview=btn('Preview handoffs',()=>startRun(true)),live=btn('Run team',()=>startRun(false)),stop=btn('Stop',stopTeam)
  live.className='primary';stop.disabled=true;buttons.append(preview,live,stop)
+ if(refreshInbox)action(buttons,'Run for Owner review',()=>{
+  if(confirm('Use up to '+(t.members.length+2)+' potentially paid AI calls and share the final draft with organization Owners for seven days?'))startRun(false,true)
+ })
  let status=el(monitor,'p','Ready'),result=el(monitor,'div'),trace=el(monitor,'div')
  el(monitor,'h2','Recent runs');let past=el(monitor,'div')
  function recent(){past.replaceChildren();for(let log of t.runs)el(past,'p',log.state+' · '+log.mode+' · '+new Date(log.time).toLocaleString())}
  recent()
- async function startRun(dry){
+ async function startRun(dry,humanReview=false){
  if(activeTeam)return
  if(!dry&&!key&&!server)return $('connect').click()
- let s=activeTeam={controller:new AbortController(),cancelled:false,note(label,text){status.textContent=label;if(text){let d=el(trace,'details');el(d,'summary',label);let body=el(d,'p',text);body.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'}}}
+ let s=activeTeam={humanReview,controller:new AbortController(),cancelled:false,note(label,text){status.textContent=label;if(text){let d=el(trace,'details');el(d,'summary',label);let body=el(d,'p',text);body.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'}}}
  editor.inert=bar.inert=preview.disabled=live.disabled=true;stop.disabled=false
  result.replaceChildren();trace.replaceChildren()
  let state=dry?'Preview':'Completed'
  try{
  let output=await orchestrate(t,t.objective,s,dry)
+ if(humanReview){
+  state='Submitted for review'
+  el(result,'p',output)
+  status.textContent=state
+  refreshInbox()
+  return
+ }
  el(result,'b',dry?'Preview · no AI calls':'Final output')
  let content=el(result,'p',output);content.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'
  if(!dry)action(result,'Download result',()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([output],{type:'text/plain'}));link.download='team-result.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)})
