@@ -81,7 +81,7 @@ def test_restored_and_uncertain_runs_cannot_replay():
     asyncio.run(exercise())
 
 
-def test_delayed_review_and_identity(app35, monkeypatch):
+def test_delayed_review_and_identity(app35, monkeypatch):  # noqa: F811
     from core import assets, authz, db, governance, meter, models, responsibility, routing
     from core.identity import Identity
     from routes import studio, governance_api

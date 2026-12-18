@@ -40,7 +40,7 @@ def workbook(case):
 
 
 @pytest.fixture
-def pilot(app35, monkeypatch):
+def pilot(app35, monkeypatch):  # noqa: F811
     from core import (analytics, assets, authz, datasets, db, governance, instructions,
                       meter, models, responsibility, shadow)
     from core.identity import Identity
@@ -93,7 +93,7 @@ CASES = {
 
 
 @pytest.mark.parametrize("case", [case for cases in CASES.values() for case in cases])
-def test_paired_trials(pilot, case):
+def test_paired_trials(pilot, case):  # noqa: F811
     from core import shadow
 
     async def check(store, post, run):
@@ -162,7 +162,7 @@ def test_paired_trials(pilot, case):
     pilot(check)
 
 
-def test_limits_mismatch_and_changed_task(pilot, monkeypatch):
+def test_limits_mismatch_and_changed_task(pilot, monkeypatch):  # noqa: F811
     from core import analytics, shadow
 
     async def check(store, post, run):
@@ -194,7 +194,7 @@ def test_limits_mismatch_and_changed_task(pilot, monkeypatch):
     pilot(check)
 
 
-def test_separate_approval_and_export(pilot):
+def test_separate_approval_and_export(pilot):  # noqa: F811
     async def check(store, post, run):
         body = dict(run, shadow=True)
         success = (await post(body)).json()
@@ -214,7 +214,7 @@ def test_separate_approval_and_export(pilot):
     pilot(check)
 
 
-def test_changed_link_and_version(pilot, monkeypatch):
+def test_changed_link_and_version(pilot, monkeypatch):  # noqa: F811
     from core import analytics
 
     async def check(store, post, run):
@@ -238,7 +238,7 @@ def test_changed_link_and_version(pilot, monkeypatch):
     pilot(check)
 
 
-def test_age_and_snapshot_evidence(app35):
+def test_age_and_snapshot_evidence(app35):  # noqa: F811
     from core import shadow
     import time
     deadline = time.monotonic()+10

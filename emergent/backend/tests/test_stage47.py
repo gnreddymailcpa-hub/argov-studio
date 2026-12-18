@@ -13,7 +13,7 @@ def command(run, operation="status"):
     return dict(run, mode="draft", operation=operation)
 
 
-def test_private_event_lifecycle(pilot):
+def test_private_event_lifecycle(pilot):  # noqa: F811
     from core import shadow
 
     async def check(store, post, run):
@@ -47,7 +47,7 @@ def test_private_event_lifecycle(pilot):
     pilot(check)
 
 
-def test_changed_result_withheld(pilot):
+def test_changed_result_withheld(pilot):  # noqa: F811
     async def check(store, post, run):
         await post(command(run, "enable"), path="shadow-memory")
         body = dict(run, shadow=True)
@@ -66,7 +66,7 @@ def test_changed_result_withheld(pilot):
     pilot(check)
 
 
-def test_duplicate_and_late_events(pilot, monkeypatch):
+def test_duplicate_and_late_events(pilot, monkeypatch):  # noqa: F811
     from core import review_memory as memory
     from scripts.backup import EXCLUDE
     assert "review_memory" in EXCLUDE
@@ -95,7 +95,7 @@ def test_duplicate_and_late_events(pilot, monkeypatch):
     pilot(check)
 
 
-def test_read_revocation_and_erasure(pilot):
+def test_read_revocation_and_erasure(pilot):  # noqa: F811
     async def check(store, post, run):
         async def call(body, who="Editor"):
             return await post(body, who, "shadow-memory")
@@ -121,7 +121,7 @@ def test_read_revocation_and_erasure(pilot):
     pilot(check)
 
 
-def test_approval_policy_does_not_auto_request(pilot):
+def test_approval_policy_does_not_auto_request(pilot):  # noqa: F811
     async def check(store, post, run):
         policy = dict(name="Review", effect="REQUIRE_APPROVAL", conditions=dict(capability="dataset.calculate"))
         await post(policy, "Owner", "governance/policies")

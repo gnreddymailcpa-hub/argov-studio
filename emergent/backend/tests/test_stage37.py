@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from test_stage35 import app35
 
 
-def test_commercial_preview(app35, monkeypatch):
+def test_commercial_preview(app35, monkeypatch):  # noqa: F811
     from mongomock_motor import AsyncMongoMockClient
     from core import commercial as c
     from routes import tenants as routes
@@ -54,7 +54,7 @@ def test_commercial_preview(app35, monkeypatch):
     asyncio.run(exercise())
 
 
-def test_manual_renewal(app35, monkeypatch):
+def test_manual_renewal(app35, monkeypatch):  # noqa: F811
     from contextlib import asynccontextmanager
     from mongomock_motor import AsyncMongoMockClient
     from core import subscriptions as plans

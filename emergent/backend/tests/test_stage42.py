@@ -10,7 +10,7 @@ from mongomock_motor import AsyncMongoMockClient
 from test_stage35 import app35
 
 
-def test_controlled_exports(app35, monkeypatch):
+def test_controlled_exports(app35, monkeypatch):  # noqa: F811
     from core import assets, authz, db, governance, models, analytics, datasets, responsibility, meter
     from core.identity import Identity
     from routes import studio, governance_api
@@ -101,7 +101,7 @@ def test_controlled_exports(app35, monkeypatch):
     asyncio.run(exercise())
 
 
-def test_report_integrity(app35):
+def test_report_integrity(app35):  # noqa: F811
     from core import report_export, governance
     from fastapi import HTTPException
     import pytest
@@ -116,7 +116,7 @@ def test_report_integrity(app35):
         report_export.render(row,{**spec,"indices":[]},"question","original",chart)
 
 
-def test_capability_defaults(app35):
+def test_capability_defaults(app35):  # noqa: F811
     from core import actions, governance
     for key, role, expected in [
         (actions.EXPORT,"Editor","REQUIRE_APPROVAL"),
@@ -131,7 +131,7 @@ def test_capability_defaults(app35):
         assert decision.effect == expected
 
 
-def test_import_identity(app35, monkeypatch):
+def test_import_identity(app35, monkeypatch):  # noqa: F811
     """Retries, version decisions and author boundaries use only synthetic data."""
     import base64
     from types import SimpleNamespace

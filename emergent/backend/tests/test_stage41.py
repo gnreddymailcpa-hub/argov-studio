@@ -4,7 +4,7 @@ import pytest
 from fastapi import HTTPException
 
 
-def test_reports(app35):
+def test_reports(app35):  # noqa: F811
     from core.analytics import calculate
     data = dict(profile=[dict(sheet="Data",columns=[dict(name="Group",missing=0),dict(name="Value",missing=1)])],
                 tables=json.dumps([[[group,v] for group in ("A","B") for v in (-2,0,4,1,3)]+[["B",None]]]))
@@ -21,7 +21,7 @@ def test_reports(app35):
     assert not chart
 
 
-def test_arm_denominators(app35):
+def test_arm_denominators(app35):  # noqa: F811
     from core.analytics import calculate
     data = dict(profile=[dict(sheet="ADSL",columns=[dict(name="USUBJID"),dict(name="ARM")]),
                          dict(sheet="ADAE",columns=[dict(name="USUBJID")])],

@@ -23,7 +23,7 @@ def profile(scope):
 ROWS = [("Pilot", 10, 6, 7, "sig1"), ("Reference", 10, 5, 6, "sig2")]
 
 
-def test_profile_boundaries(app35, monkeypatch):
+def test_profile_boundaries(app35, monkeypatch):  # noqa: F811
     from core import connections, postgres
     p = profile("org-a")
     assert postgres.valid(p)
@@ -34,7 +34,7 @@ def test_profile_boundaries(app35, monkeypatch):
     assert not connections.profiles("org-a") and not connections.profiles("org-b")
 
 
-def test_read_fails_closed(app35, monkeypatch):
+def test_read_fails_closed(app35, monkeypatch):  # noqa: F811
     from core import postgres
 
     async def exercise():
@@ -67,7 +67,7 @@ def test_read_fails_closed(app35, monkeypatch):
     asyncio.run(exercise())
 
 
-def test_postgres_agent_and_routes(app35, monkeypatch):
+def test_postgres_agent_and_routes(app35, monkeypatch):  # noqa: F811
     from core import (analytics, assets, authz, connections, datasets, db, governance, instructions,
                       meter, models, postgres, responsibility, routing, workflow)
     from core.identity import Identity

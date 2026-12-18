@@ -15,7 +15,7 @@ def sample():
         tables=json.dumps([[["001", 0], ["002", 42], ["003", None]], [["001"], ["001"], ["002"]]]))
 
 
-def test_analytics(app35):
+def test_analytics(app35):  # noqa: F811
     from core.analytics import calculate
     data = sample()
     assert "2 of 3" in calculate(data, "How many subjects had adverse events?")
@@ -33,7 +33,7 @@ def test_analytics(app35):
             calculate(data, bad)
 
 
-def test_agent_calculation(app35, monkeypatch):
+def test_agent_calculation(app35, monkeypatch):  # noqa: F811
     from mongomock_motor import AsyncMongoMockClient
     from core import analytics, datasets
     from routes import studio as s
@@ -80,7 +80,7 @@ def test_agent_calculation(app35, monkeypatch):
     asyncio.run(run())
 
 
-def test_by_arm(app35):
+def test_by_arm(app35):  # noqa: F811
     from core.analytics import calculate
     data = sample()
     data["profile"][0]["columns"].append(dict(name="ARM"))

@@ -3,7 +3,7 @@ from test_stage35 import app35
 from test_stage45 import pilot
 
 
-def test_withhold_incomplete_outcome(pilot, monkeypatch):
+def test_withhold_incomplete_outcome(pilot, monkeypatch):  # noqa: F811
     from core import shadow
 
     async def exercise(store, post, run):

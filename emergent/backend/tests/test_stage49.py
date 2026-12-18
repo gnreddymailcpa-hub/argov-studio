@@ -10,7 +10,7 @@ from test_stage45 import pilot
 
 
 @pytest.fixture
-def review(pilot, app35, monkeypatch):
+def review(pilot, app35, monkeypatch):  # noqa: F811
     from core import assets, knowledge, meter, models, releases, subscriptions
 
     def execute(case):

@@ -49,7 +49,7 @@ def configure(monkeypatch, tmp_path, scope="org-one", pg=False):
     {"columns":[]}, {"ca":"relative"}, {"host":"private.invalid,other.invalid"},
     {"unknown":True},
 ])
-def test_destination_policy(app35, tmp_path, monkeypatch, change):
+def test_destination_policy(app35, tmp_path, monkeypatch, change):  # noqa: F811
     from core import connections, connectors
     p, rule, _ = configure(monkeypatch, tmp_path)
     monkeypatch.setenv("ARGOV_PRIVATE_ROUTES", json.dumps([{**rule, **change}]))
@@ -62,7 +62,7 @@ def test_destination_policy(app35, tmp_path, monkeypatch, change):
         asyncio.run(connectors.exchange(None, legacy, {}))
 
 
-def test_missing_or_ambiguous_settings(app35, tmp_path, monkeypatch):
+def test_missing_or_ambiguous_settings(app35, tmp_path, monkeypatch):  # noqa: F811
     from core import connections, private_routes
     p, rule, rotate = configure(monkeypatch, tmp_path)
     assert connections.profiles(p["scope"])
@@ -99,7 +99,7 @@ def rest_transport(monkeypatch, handle):
     monkeypatch.setattr(httpx, "AsyncClient", factory)
 
 
-def test_fixed_projection_and_tls(app35, tmp_path, monkeypatch):
+def test_fixed_projection_and_tls(app35, tmp_path, monkeypatch):  # noqa: F811
     from core import private_routes
     p, _, _ = configure(monkeypatch, tmp_path)
     route = private_routes.resolve(p)
@@ -130,7 +130,7 @@ def test_fixed_projection_and_tls(app35, tmp_path, monkeypatch):
     dict(status_code=200, content=b'[{"sku":"a","sku":"b","stock":5}]', headers={"content-type":"application/json"}),
     dict(status_code=200, text="<html>not data</html>"),
 ])
-def test_unapproved_response(app35, tmp_path, monkeypatch, reply):
+def test_unapproved_response(app35, tmp_path, monkeypatch, reply):  # noqa: F811
     from core import private_routes
     p, _, _ = configure(monkeypatch, tmp_path)
     sent = []
@@ -144,7 +144,7 @@ def test_unapproved_response(app35, tmp_path, monkeypatch, reply):
     assert sent == ["10.20.3.4"]
 
 
-def test_postgres_pin_and_rotation(app35, tmp_path, monkeypatch):
+def test_postgres_pin_and_rotation(app35, tmp_path, monkeypatch):  # noqa: F811
     import psycopg
     from core import assets, connections, postgres
     p, rule, rotate = configure(monkeypatch, tmp_path, pg=True)
@@ -190,7 +190,7 @@ def test_postgres_pin_and_rotation(app35, tmp_path, monkeypatch):
     asyncio.run(exercise())
 
 
-def test_owner_grants_and_manual_preview(pilot, tmp_path, monkeypatch):
+def test_owner_grants_and_manual_preview(pilot, tmp_path, monkeypatch):  # noqa: F811
     from core import connections, private_routes
 
     async def exercise(store, post, run):
@@ -246,7 +246,7 @@ def test_owner_grants_and_manual_preview(pilot, tmp_path, monkeypatch):
     pilot(exercise)
 
 
-def test_studio_csp_and_legacy_compatibility(app35, tmp_path, monkeypatch):
+def test_studio_csp_and_legacy_compatibility(app35, tmp_path, monkeypatch):  # noqa: F811
     from core import connections, connectors, private_routes
     from routes import studio
     for key in private_routes.SETTINGS:
@@ -309,7 +309,7 @@ def test_tls_identity_in_memory(tmp_path):
         handshake(certifi.where(), "private.invalid")
 
 
-def test_offline_preflight_and_private_only(app35, tmp_path, monkeypatch):
+def test_offline_preflight_and_private_only(app35, tmp_path, monkeypatch):  # noqa: F811
     from scripts.check_private_routes import check
     from core import private_routes, connections
     for name in private_routes.SETTINGS:
@@ -327,7 +327,7 @@ def test_offline_preflight_and_private_only(app35, tmp_path, monkeypatch):
     assert not connections.profiles(p["scope"])
 
 
-def test_revoke_during_preview(pilot, tmp_path, monkeypatch):
+def test_revoke_during_preview(pilot, tmp_path, monkeypatch):  # noqa: F811
     from core import connections, private_routes
 
     async def exercise(store, post, run):
@@ -376,7 +376,7 @@ def test_private_checkout_boundary(tmp_path):
     assert code_root(script) == app
 
 
-def test_network_policy_has_exact_pairs_only(app35, tmp_path, monkeypatch):
+def test_network_policy_has_exact_pairs_only(app35, tmp_path, monkeypatch):  # noqa: F811
     from scripts.check_private_routes import check
     rest, rest_rule, _ = configure(monkeypatch, tmp_path)
     pg, pg_rule, _ = configure(monkeypatch, tmp_path, pg=True)

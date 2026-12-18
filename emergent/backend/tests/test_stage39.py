@@ -24,7 +24,7 @@ def workbook():
     return dict(name="test.xlsx", file=base64.b64encode(out.getvalue()).decode())
 
 
-def test_dataset_flow(app35, monkeypatch):
+def test_dataset_flow(app35, monkeypatch):  # noqa: F811
     from mongomock_motor import AsyncMongoMockClient
     from core import datasets, library, db, safe
     store = AsyncMongoMockClient().pilot
@@ -73,7 +73,7 @@ def test_dataset_flow(app35, monkeypatch):
     asyncio.run(flow())
 
 
-def test_csv_structure(app35):
+def test_csv_structure(app35):  # noqa: F811
     from core.datasets import extract
     def read(s):
         return extract("test.csv", base64.b64encode(s.encode()))
@@ -83,7 +83,7 @@ def test_csv_structure(app35):
             read(invalid)
 
 
-def test_dataset_endpoint(app35, monkeypatch):
+def test_dataset_endpoint(app35, monkeypatch):  # noqa: F811
     import httpx
     from unittest.mock import AsyncMock
     from core import authz
