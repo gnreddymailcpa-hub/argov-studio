@@ -1,3 +1,4 @@
+import Releases from "./Releases";
 import Sovereignty from "./Sovereignty";
 import { useEffect, useState } from "react";
 
@@ -80,6 +81,7 @@ export default function Reviews({ scope, api, getToken }) {
   const items=data.items, item=items.find(i=>i.subject===subject)||items[0];
   return <section aria-label="Responsible AI">
     <Sovereignty scope={scope} getToken={getToken} api={api}/>
+    {scope && <Releases scope={scope} api={api} getToken={getToken}/>}
     <h2>Responsible AI</h2>
     <div className="gov-filters">
       {["Unassessed","Reviewed","Approval","Blocked"].map(s=><b key={s}>{s} · {items.filter(i=>i.status===s).length}</b>)}

@@ -10,7 +10,7 @@ import httpx
 from pymongo.errors import DuplicateKeyError
 
 from core import sovereignty
-from core.db import db, Settings, Audit
+from core.db import db, Settings, Audit, ReleaseStore
 
 
 def digest(value):
@@ -42,6 +42,9 @@ def catalog(scope):
         out[p["id"]] = {**{k: p[k] for k in ("id", "provider", "model", "region", "billing")},
                         "loopback": sovereignty.loopback(p["url"]), "rates": dict(rates, markup=0, byok=p["billing"] != "managed"),
                         "ready": not key or bool(os.getenv(key)), "fingerprint": digest(p)}
+        version = p.get("releaseVersion")
+        if isinstance(version, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}", version):
+            out[p["id"]]["releaseVersion"] = version
     allowed = json.loads(os.getenv("ARGOV_ROUTE_ALLOWLIST", "{}")).get(scope)
     if allowed is None:
         return out
@@ -75,12 +78,25 @@ async def configure(scope, actor, body):
     if ids and await db.assets.count_documents({"tenant_id":scope,"asset_type":"agent","asset_id":{"$in":ids}}) != len(ids):
         return False
     mid = p["provider"]+":"+p["model"]
-    await db.model_registry.update_one({"model_id":mid}, {"$setOnInsert":{"provider":p["provider"],"name":p["model"],"status":"approved"}}, upsert=True)
+    guard = {"key":"models:"+scope, "value.revision":rev, "release.pending":None}
+    control = (await ReleaseStore.read(scope)).get("release", {})
+    active_release = control.get("active")
+    if control.get("pending"):
+        return False
+    if active_release:
+        # Additional IDs can publish for review. Only an approved pin authorizes inference.
+        if (p.get("fingerprint") != active_release["profile"]["fingerprint"]
+                or not all(pin["agent"] in ids for pin in active_release["pins"])):
+            return False
+        guard["release.revision"] = control["revision"]
+    else:
+        guard["release.active"] = None
+        await db.model_registry.update_one({"model_id":mid}, {"$setOnInsert":{"provider":p["provider"],"name":p["model"],"status":"approved"}}, upsert=True)
     if not await db.model_registry.find_one({"model_id":mid,"status":"approved"}):
         return False
     value = dict(id=p["id"], region=p["region"], fingerprint=p.get("fingerprint"), agents=ids, revision=rev+1, actor=actor)
     try:
-        result = await db.platform_settings.update_one({"key":"models:"+scope,"value.revision":rev},
+        result = await db.platform_settings.update_one(guard,
                                                        {"$set":{"value":value}}, upsert=rev==0)
     except DuplicateKeyError:
         return False
