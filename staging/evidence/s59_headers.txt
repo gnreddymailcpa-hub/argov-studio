@@ -1,0 +1,39 @@
+== https://argov-staging--40sc7m6l.preview.emergentagent.com/
+HTTP/2 200 
+cf-ray: a6ed56e56908f85e-ORD
+server: cloudflare
+via: 1.1 google
+content-security-policy: base-uri 'none'; object-src 'none'; frame-ancestors 'self' https://app.emergent.sh
+permissions-policy: camera=(), microphone=(), geolocation=()
+referrer-policy: no-referrer
+x-content-type-options: nosniff
+== https://argov-staging--40sc7m6l.preview.emergentagent.com/reviews
+HTTP/2 200 
+cf-ray: a6ed56e67cb690bd-ORD
+server: cloudflare
+via: 1.1 google
+content-security-policy: base-uri 'none'; object-src 'none'; frame-ancestors 'self' https://app.emergent.sh
+permissions-policy: camera=(), microphone=(), geolocation=()
+referrer-policy: no-referrer
+x-content-type-options: nosniff
+== https://argov-staging--40sc7m6l.preview.emergentagent.com/api/health
+HTTP/2 401 
+cf-ray: a6ed56e77e35eaed-ORD
+server: cloudflare
+via: 1.1 google
+referrer-policy: no-referrer
+x-content-type-options: nosniff
+== https://argov-staging.emergent.host/
+HTTP/2 200 
+server: cloudflare
+cf-ray: a6ed56e89885f858-ORD
+== https://argov-staging.emergent.host/reviews
+HTTP/2 200 
+server: cloudflare
+cf-ray: a6ed56ec9a218ce1-ORD
+== https://argov-staging.emergent.host/api/health
+HTTP/2 401 
+cf-ray: a6ed56f028c211a3-ORD
+server: cloudflare
+referrer-policy: no-referrer
+x-content-type-options: nosniff

@@ -1,0 +1,19 @@
+{
+ "team_entries": 1,
+ "no_team_msg": 1,
+ "confirm_dialog": [
+  "Send routed text to Support review and the workspace model? Up to 3 potentially paid AI calls. Owners can review the answer for seven days."
+ ],
+ "overflow390": false,
+ "overflow768": false,
+ "incidence_team_entry": 0,
+ "owner_text": "SEEDED S59 answer A: escalate within one hour.",
+ "overflow1440": false,
+ "error": "Page.evaluate: e: This sign in token has already been used. Each token can only be used once.\n    at iv._baseFetch (https://new-beagle-4870.clerk.accounts.dev/npm/@clerk/clerk-js@6/dist/clerk.browser.js:46:171)\n    at async ib.execute (https://new-beagle-4870.clerk.accounts.dev/npm/@clerk/clerk-js@6/dist/clerk.browser.js:45:6930)\n    at async n9._baseMutate (https://new-beagle-4870.clerk.accounts.",
+ "blocked": [],
+ "dialogs": [
+  "Send routed text to Support review and the workspace model? Up to 3 potentially paid AI calls. Owners can review the answer for seven days.",
+  "Approve this exact team result?"
+ ],
+ "wfrun_posts": []
+}

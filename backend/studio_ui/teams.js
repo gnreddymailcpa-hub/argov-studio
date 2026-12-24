@@ -89,6 +89,7 @@ function teamInbox(expanded=false){
     const card=el(list,'details')
     el(card,'summary',item.team+' · '+item.status+' · '+item.id.slice(0,8))
     el(card,'small','Submitted by '+item.author+' · '+new Date(item.created).toLocaleString())
+    if(item.workflowRunId)el(card,'p','Workflow run · '+item.workflowRunId).style.overflowWrap='anywhere'
     if(item.text)el(card,'pre',item.text).style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'
     if(item.reviewer)el(card,'p','Reviewed by '+item.reviewer+' · '+new Date(item.decided).toLocaleString())
     if(item.canDecide&&item.text){

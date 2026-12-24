@@ -1,0 +1,14 @@
+{
+ "A": {
+  "status": "approved",
+  "text": "SEEDED S59 answer A: escalate within one hour."
+ },
+ "B": {
+  "status": "rejected",
+  "text": null
+ },
+ "ui_run_after_dismiss": {
+  "status": "pending_approval"
+ },
+ "usage": 24
+}

@@ -1,0 +1,9 @@
+PASS Billing urgent Billing e1c31243-97cb-44d1-bde9-da3555d668f8 independent approval, resume, replay refused
+PASS urgent issue Priority 4bcb3457-3280-4f14-b764-6e52c968c423 independent approval, resume, replay refused
+PASS generated route to team, confirmed once, linked ticket, duplicate blocked
+PASS sequential team, ticket only, isolation, digest, approval and exact release cd44abc4-91b6-4d91-b9e5-96a258934abe
+PASS suspension during synthesis withheld the submission
+PASS parallel team, Owner self-approval refused, rejection withheld, repeat refused
+PASS dataset handoff refused, original approval still usable for local calculation
+PASS simulated calls 22 external provider calls 0
+exit 0

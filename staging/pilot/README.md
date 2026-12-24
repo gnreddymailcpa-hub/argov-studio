@@ -1,6 +1,6 @@
 # Stage 36 — Private staging pilot
 
-The application baseline is 46e09bbd855ecfb2fe939f966e17d82f727f9389.
+Stage 59 uses a local SHA-256 manifest over the sorted file map based on 46e09bb. Record the imported Git revision separately.
 This kit adds no runtime code. Keep live payments, external actions and customer
 access disabled. Record the actual imported commit separately from the baseline.
 

@@ -878,6 +878,12 @@ async def run_workflow(request: Request, ident: Identity = Depends(limited)):
     if err:
         return err
     _, member, scope, _, _ = info
+    if "reviewTeam" in body:
+        if (set(body) != {"agentId", "index", "version", "resume", "reviewTeam", "confirmAI"}
+                or body["confirmAI"] is not True or not isinstance(body["resume"], dict)):
+            return j({"error":"Confirm a reviewed team handoff for an approved run."}, 400)
+        return await execute_team(request, ident, info, dict(teamId=body["reviewTeam"],
+                                  version=body["version"], humanReview=True), route=body)
     return await execute_routing(ident, scope, member["role"], body)
 
 
@@ -891,6 +897,9 @@ async def execute_routing(ident, scope, role, body, digest=None):
     if not isinstance(flows, list) or not 0 <= index < len(flows) or not isinstance(flows[index], dict):
         return j({"error": "Saved workflow unavailable."}, 404)
     flow = flows[index]
+    if "reviewTeam" in body and any(isinstance(n, dict) and n.get("type") == "incidence"
+                                     for n in flow.get("nodes") or []):
+        return j({"error":"Dataset calculations stay local. Resume without a team."}, 400)
     ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email,
            "role": role, "kind": "Workflow", "asset_id": body["agentId"], "model": ":".join(MODEL),
            "input_hash": gov._hash([index, flow.get("nodes"), flow.get("input")]), "mode": "draft"}
@@ -986,6 +995,10 @@ async def team_run(request: Request, ident: Identity = Depends(limited)):
     info, err = await run_scope(request, ident)
     if err:
         return err
+    return await execute_team(request, ident, info, body)
+
+
+async def execute_team(request, ident, info, body, route=None):
     scope = info[2]
     ws, data = await Workspaces.load(scope)
     if not isinstance(body, dict) or not data or body.get("version") != ws["version"]:
@@ -998,6 +1011,25 @@ async def team_run(request: Request, ident: Identity = Depends(limited)):
     reviewed = body.get("humanReview") is True
     if reviewed:
         await team_reviews.check(scope, info[1]["role"], ident, teams[0], agents)
+
+    origin = None
+    if route is not None:
+        # Only a successful single-use reclaim can trigger inference. Never replay on failure.
+        from core import recovery
+        try:
+            ref = recovery.reference(route["resume"])
+        except recovery.Conflict as exc:
+            return j({"error": str(exc)}, 400)
+        prior = await db.routing_runs.find_one({**ref, "scope": scope, "user": ident.user_id,
+                                                "status": "pending_approval", "scheduled": False})
+        if not prior or not prior.get("approval"):
+            return j({"error":"Choose a pending workflow with independent approval."}, 409)
+        response = await execute_routing(ident, scope, info[1]["role"], route)
+        if response.status_code != 200:
+            return response
+        completed = json.loads(response.body)
+        origin = completed["runId"]
+        body["objective"] = completed["output"]
 
     async def call(payload):
         if await request.is_disconnected() or not await db.workspaces.find_one({"workspace_id": scope, "version": ws["version"]}):
@@ -1017,7 +1049,7 @@ async def team_run(request: Request, ident: Identity = Depends(limited)):
             if latest[1]["role"] != info[1]["role"] or not await db.workspaces.find_one({"workspace_id":scope, "version":ws["version"]}):
                 return j({"error":"Team workspace changed. Review withheld."}, 409)
             await team_reviews.check(scope, latest[1]["role"], ident, teams[0], agents)
-            return j(await team_reviews.submit(db, scope, ident, teams[0], result, ws["version"]))
+            return j(await team_reviews.submit(db, scope, ident, teams[0], result, ws["version"], origin))
         return j(result)
     except team_runtime.TeamError as exc:
         return j({"error": str(exc)}, 409)
