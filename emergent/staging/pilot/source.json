@@ -1,5 +1,5 @@
 {
-  "revision": "46e09bbd855ecfb2fe939f966e17d82f727f9389",
+  "revision": "triallens-local-sha256:495008fb8270ebd235bc17b516646d5385ce142eae1e214d88745d9ecd3ef390",
   "files": {
     "backend/Dockerfile.portable": "1e7835faec4d8174931abfde19a3328fda145299d5a051575931517ea33b74f3",
     "backend/Dockerfile.portable.dockerignore": "ec969ccb0b7c3c9195b3dfb6e3c2ff0c03a60d1564c10bf5021b720a1107f35b",
@@ -46,14 +46,14 @@
     "backend/core/shadow.py": "3f2e777ee9ca27a5c70168b72c3bc3a592d0d0347203109ee008f30113aec5fa",
     "backend/core/sovereignty.py": "87d6f4d910d994847f6ccf93022212debdaedb5504f9fa3206729841efad6475",
     "backend/core/subscriptions.py": "b450287c7a5b40df28c7d0e1d34c45966967337dd0d538e2286eae22377b8ea7",
-    "backend/core/team_reviews.py": "a160e72cf269105beb67b97044cc0dbf0eca68415f436342f687b0e4cb4307e9",
+    "backend/core/team_reviews.py": "e85722ce449e990a0be38750065e93ea37edc73239dcd204fb1e51f47610c163",
     "backend/core/team_runtime.py": "381acbdaebbee61d94a9c50835b51b0a504ec73f67715b575ff529dc7da75b1f",
     "backend/core/workflow.py": "122fc6a275954d92485cbe4566a9aab68d122121e62a132a25446e3bd0744188",
     "backend/pytest.ini": "6cb1fc884360a028c18965b664932f7caef56074ed2db617ae356876521b15b3",
     "backend/requirements-test.txt": "0b51423ea4f8519c35bd53d73ebffaecfa66fa2672f031a8d52abd9d7590ea34",
     "backend/requirements.txt": "36e2899acb05e966d32c9e67e88661e0c2def71d265bbc1b6d55acce244a3f5e",
     "backend/routes/governance_api.py": "a47dd41057710cb6320349c889d2c65b0c8febc2d2310616334b5b882b198a6d",
-    "backend/routes/studio.py": "076a58f0b96875b68089b46e122f4619a0a0298222bb1b8b907da4b4ccf4eb74",
+    "backend/routes/studio.py": "04a4bd9986f20689f19286bf75ab1c0788fe625343ebaa30c1110dab00c07a51",
     "backend/routes/tenants.py": "8cb9b6c09f51ff6d3b62c6ae7994c7727f4323957986c56e2abfe0c7d485c9a0",
     "backend/scripts/backup.py": "825e567676451728ad0bb8680f0180c948af06bdc32d2424b2e2d1e849297a73",
     "backend/scripts/check_mongo_limit.py": "8036e68293df3d77d7701f27cb164ad0dfb221fa17c1a74a2613c8bc499941e4",
@@ -81,7 +81,7 @@
     "backend/studio_ui/enterprise.js": "17ea96c6da9eef0828677a00872fcdb1d6ac121cfcd537affcea29f69ac96251",
     "backend/studio_ui/extensions.js": "183355433899b13883a425143ecbc03f8dc44028ace0a09398b083c0bff8980e",
     "backend/studio_ui/external.js": "1d5b3b2f05b99f269c6c9eece185e797623438dba957d2fbabee3e7a9ae8aa65",
-    "backend/studio_ui/flows.js": "734d4359c2b1654651b41b9f43fdc599d5b1335a27fc9d79cecd794e22c32741",
+    "backend/studio_ui/flows.js": "d953442093bad6c86d52a664173560b47d2d1f470345b1bda1e8d7f78e13707a",
     "backend/studio_ui/index.html": "9d48d999aa2084625e3947c75d5b51bf311794f650494ff90e84cdb2b857701d",
     "backend/studio_ui/knowledge.js": "88ea7e917bca65215ec4e0641ef617c94b213ecc7aa36ab2cf72417356a7d1ef",
     "backend/studio_ui/launch.js": "ef742481a69aaf45ee872ab5bf73ad5f0dd3a1ba01e512915eccff0b9ee22535",
@@ -94,8 +94,8 @@
     "backend/studio_ui/privacy.js": "98dff7f9969688c65b2f03c8c2630a3e9ce5bdab4cec119cba1629b01893d8fd",
     "backend/studio_ui/provider-ui.js": "78a3d03cdd689b5cf29705fd5322752cb8947fbd2c0c96afe37798c31acceae5",
     "backend/studio_ui/reports.js": "f410a49f99f24a8aa696f6c6271090f47124198315efc6c5cbe90536f9db6d88",
-    "backend/studio_ui/studio.js": "b918131e830044aeb925f17f3e6adc6491d8c4df0c4ceb26fe8ab60175ca63e4",
-    "backend/studio_ui/teams.js": "e2acf4be0c0b8e07dfc6b090f74157902feadb6450e2a8df8c29cce006860ec1",
+    "backend/studio_ui/studio.js": "b8d05982074c30d28ce5b4b93ef384415ebd74ace135f20a2164593b62f1fe4d",
+    "backend/studio_ui/teams.js": "7e9d1ae6162899fa92c50d60eaa21eb503065a71273890dc64092b9bd5371776",
     "backend/studio_ui/tools.js": "16e1b4eb60c40fccef7f90191297ac7176bb9a4a9e74e2f01c5f6571a7528ddc",
     "backend/tests/approvals_browser.cjs": "a22ea6d79d14e623bb37811eff6da33d4a4c9483d948c5831b1f365f4bb67d18",
     "backend/tests/connections_browser.cjs": "1326ecd194289c5e0f21dc3065284ac2c3334116ccbcaa2f401198f11a7a6cfd",
@@ -219,6 +219,10 @@
     "frontend/src/pages/Tenants.jsx": "bccfc39601d0eb8d66fe12fcb61c7f42be932293c256cd54a916cd267c7971cc",
     "frontend/src/pages/Welcome.jsx": "30ea6f3dfa10486212d92f17836762985fe23eb44151678faecc60244661bfcc",
     "frontend/tailwind.config.js": "438566c57adee3ba5513674d2273b68dafe4ce574178290489391ea76b7ae3e4",
-    "frontend/yarn.lock": "bd0e4e29eedf60914597388fe72d7ed6ea141781e61384354d7992056f6a7be8"
+    "frontend/yarn.lock": "bd0e4e29eedf60914597388fe72d7ed6ea141781e61384354d7992056f6a7be8",
+    "backend/studio_ui/triallens.html": "fb897b1f6df4102903ea77b41840d1ffe1dcff829222042767150d6973ff56bd",
+    "backend/studio_ui/triallens.js": "b2dea3da9cb858a77970406dca2322c9467bfd09f547c4deb98dfd1abb43f778",
+    "staging/pilot/validate_triallens.py": "2ddf883e5652fbb62351185b9f61e63cbbf0be62be0645f12bc07ff42f900461",
+    "staging/pilot/TRIALLENS.md": "8d30c8174cc367725eea3ddbc1be4ae3e567819c50291b8455af02e9bc037126"
   }
 }

@@ -26,13 +26,15 @@ async def check(scope, role, ident, team, agents):
         require(decision.effect != "DENY", "A team agent is unavailable under current policy.", 403)
 
 
-async def submit(db, scope, ident, team, result, version):
+async def submit(db, scope, ident, team, result, version, origin=None):
     text = result["text"]
     require(isinstance(text, str) and 0 < len(text.strip()) <= 20000, "Team synthesis unavailable or too long.", 409)
     record = dict(id=new_id(), scope=scope, team=str(team.get("name") or "Team")[:100],
                   requester=ident.user_id, author=ident.email, created=now_iso(), status="pending",
                   text=text, digest=governance._hash(text), workspaceVersion=version,
                   expires_at=datetime.now(timezone.utc)+timedelta(days=7))
+    if origin:
+        record["workflowRunId"] = origin
     await db.team_reviews.insert_one(record)
     return {"reviewId": record["id"], "status": "pending"}
 
@@ -48,6 +50,8 @@ async def manage(db, scope, role, ident, body=None):
             mine = item["requester"] == ident.user_id
             can_decide = not mine and role == "Owner" and item["status"] == "pending"
             row = {k:item.get(k) for k in ("id","team","author","status","created","decided","reviewer","digest")}
+            if item.get("workflowRunId"):
+                row["workflowRunId"] = item["workflowRunId"]
             row["canDecide"] = can_decide
             if not mine or item["status"] == "approved":
                 row["text"] = item["text"]

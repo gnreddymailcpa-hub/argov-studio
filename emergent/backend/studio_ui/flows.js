@@ -43,7 +43,7 @@ async function runSavedFlow(f,s){
  if(cloud.pending&&!cloud.saving)await flush()
  checkSession(s)
  if(cloud.saving||cloud.pending||cloud.conflict||!s.agent.agentId)throw Error('Wait for the workflow to save and run again.')
- const res=await fetch(scopedPath('/api/workflows/run'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(s.resume?{resume:s.resume}:{requestId:crypto.randomUUID()}),version:cloud.version,agentId:s.agent.agentId,index:s.agent.flows.indexOf(f)})})
+ const res=await fetch(scopedPath('/api/workflows/run'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...(s.reviewTeam?{reviewTeam:s.reviewTeam,confirmAI:true}:{}),...(s.resume?{resume:s.resume}:{requestId:crypto.randomUUID()}),version:cloud.version,agentId:s.agent.agentId,index:s.agent.flows.indexOf(f)})})
  const data=await res.json()
  checkSession(s)
  if(data.decision?.effect==='REQUIRE_APPROVAL'){
@@ -51,6 +51,11 @@ async function runSavedFlow(f,s){
   throw Error('Waiting for an independent owner in Governance. After approval, refresh run history and choose Resume run.')
  }
  if(!res.ok)throw Error(data.error||'Workflow unavailable.')
+ if(s.reviewTeam){
+  if(!data.reviewId||data.status!=='pending')throw Error('Check the Review inbox before retrying.')
+  s.submitted=true
+  return 'Waiting for independent Owner review · '+data.reviewId.slice(0,8)
+ }
  data.trace.forEach(s.note)
  return data.output
 }
@@ -299,6 +304,19 @@ function flowPage(){
     if(row.canResume){
      if(row.agentId===x.agentId&&row.index===x.flows.indexOf(f)){
       action(d,'Resume run',()=>begin(0,ref))
+      if(row.status==='pending_approval'&&row.approvalStatus==='approved'&&cloud.org&&teams.length&&!hasIncidence(f.nodes)){
+       const box=el(d,'details')
+       el(box,'summary','Send to a team for review')
+       el(box,'p','Resume once. The team receives the routed text. A different Owner must approve its answer before you see it.')
+       const menu=pick(box,[['','Choose a team'],...teams.map(t=>[t.id,t.name])],'',()=>{})
+       menu.setAttribute('aria-label','Review team')
+       action(box,'Resume with team',()=>{
+        const t=teams.find(item=>item.id===menu.value)
+        if(!menu.value||!t){status.textContent='Choose a team first.';return}
+        if(locked||cloud.pending||cloud.saving||cloud.conflict){status.textContent='Wait for sync and refresh run history.';return}
+        if(confirm('Send routed text to '+t.name+' and the workspace model? Up to '+(t.members.length+2)+' potentially paid AI calls. Owners can review the answer for seven days.'))begin(0,ref,t.id)
+       })
+      }
      }else el(d,'p','Select the original workflow to resume this run.')
     }
     if(row.canCancel)action(d,'Cancel run',async()=>{
@@ -328,12 +346,12 @@ function flowPage(){
  historyView()
  function lock(v){locked=v;panel.inert=v;editor.inert=bar.inert=run.disabled=schedule.disabled=interval.disabled=v;stop.disabled=!v}
  function finish(msg){status.textContent=msg;lock(false);flowSession=null}
- function begin(minutes,resume=null){
+ function begin(minutes,resume=null,reviewTeam=null){
  if(locked||!f.nodes.length){status.textContent='Add a step first';return}
  if(minutes&&hasIncidence(f.nodes)){status.textContent='Run this calculation manually.';return}
  if(minutes&&!confirm('Run every '+minutes+' minutes while this page is open? AI runs may incur charges.'))return
  lock(true)
- let s=flowSession={agent:x,input:f.input,cancelled:false,resume}
+ let s=flowSession={agent:x,input:f.input,cancelled:false,resume,reviewTeam}
  function wait(){
  status.textContent='Next run · '+new Date(Date.now()+minutes*60000).toLocaleTimeString()
  s.timer=setTimeout(tick,minutes*60000)
@@ -343,8 +361,8 @@ function flowPage(){
  s.waiting=false;s.serverRoute=false;s.running=true;trace.replaceChildren();out.textContent=''
  let log={time:Date.now(),trigger:minutes?'Scheduled':'Manual',steps:[],state:'Completed'}
  s.warning=false;s.note=t=>{status.textContent=t;log.steps.push(t);el(trace,'p',t)}
- try{out.textContent=await runSavedFlow(f,s);if(s.warning)log.state='Completed with warnings'}
- catch(e){log.state=s.waiting?'Awaiting approval':s.cancelled?'Stopped':/declined|cancelled/i.test(e.message)?'Declined':'Failed';out.textContent=e.message}
+ try{out.textContent=await runSavedFlow(f,s);if(s.submitted){log.state='Awaiting team review';action(trace,'Open review inbox',()=>go('p22'))}else if(s.warning)log.state='Completed with warnings'}
+ catch(e){log.state=s.waiting?'Awaiting approval':s.cancelled?'Stopped':/declined|cancelled/i.test(e.message)?'Declined':'Failed';out.textContent=e.message+(s.reviewTeam?' Check run history and the Review inbox before starting another run.':'')}
  s.running=false;log.ms=Date.now()-log.time;if(s.serverRoute)await updateControl();else{f.runs.unshift(log);f.runs.length=Math.min(30,f.runs.length);saveFlow();historyView()}
  if(flowSession!==s)return
  if(minutes&&!s.cancelled&&log.state==='Completed')wait();else finish(log.state)

@@ -28,7 +28,7 @@ from core.identity import Identity, current_identity, same_origin
 router = APIRouter(prefix="/api")
 UI = Path(__file__).resolve().parent.parent / "studio_ui"
 SCRIPTS = ['studio.js', 'designer.js', 'discovery.js', 'extensions.js', 'library.js', 'knowledge.js', 'datasets.js', 'reports.js', 'tools.js', 'teams.js', 'cloud.js', 'external.js', 'planner.js', 'flows.js', 'organizations.js', 'enterprise.js', 'admin.js', 'launch.js',
-           'activation.js', 'catalog.js', 'provider-ui.js', 'costs.js', 'billing.js', 'market-schema.js', 'marketplace.js', 'privacy.js', 'legal.js']
+           'activation.js', 'catalog.js', 'provider-ui.js', 'costs.js', 'billing.js', 'market-schema.js', 'marketplace.js', 'privacy.js', 'legal.js', 'triallens.js']
 MODEL = ("openai", "gpt-4.1-mini")
 UNPORTED = {"billing", "market", "cost-admin", "providers", "admin", "deployment", "operations", "launch", "manual", "activation", "access", "support",
             "enterprise", "website", "legal", "security", "external-check", "release", "deployment-guide"}
@@ -50,6 +50,8 @@ def _build_html():
 
 
 HTML, SCRIPT_HASH = _build_html()
+TRIAL_LENS = (UI / "triallens.html").read_text()
+TRIAL_HASH = base64.b64encode(hashlib.sha256(TRIAL_LENS.split("<script>")[1].split("</script>")[0].encode()).digest()).decode()
 # Preview wrapper origins are allowed only outside the live (production) Clerk instance.
 FRAME_ANCESTORS = os.environ["STUDIO_FRAME_ANCESTORS"] if os.environ["APP_ENV"] == "staging" else "'self'"
 
@@ -80,7 +82,7 @@ def is_json(request: Request):
 @router.get("/studio", response_class=HTMLResponse)
 async def studio(ident: Identity = Depends(current_identity)):
     destinations = "'self'" if private_routes.enabled() else "'self' https:"
-    csp = (f"default-src 'self'; img-src 'self' data:; script-src 'sha256-{SCRIPT_HASH}'; style-src 'self' 'unsafe-inline'; connect-src {destinations}; "
+    csp = (f"default-src 'self'; img-src 'self' data:; script-src 'sha256-{SCRIPT_HASH}' 'sha256-{TRIAL_HASH}'; style-src 'self' 'unsafe-inline'; connect-src {destinations}; "
            f"object-src 'none'; base-uri 'none'; frame-ancestors {FRAME_ANCESTORS}; worker-src 'none'; form-action 'self'")
     return HTMLResponse(HTML, headers={"Content-Security-Policy": csp, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"})
 
@@ -878,6 +880,12 @@ async def run_workflow(request: Request, ident: Identity = Depends(limited)):
     if err:
         return err
     _, member, scope, _, _ = info
+    if "reviewTeam" in body:
+        if (set(body) != {"agentId", "index", "version", "resume", "reviewTeam", "confirmAI"}
+                or body["confirmAI"] is not True or not isinstance(body["resume"], dict)):
+            return j({"error":"Confirm a reviewed team handoff for an approved run."}, 400)
+        return await execute_team(request, ident, info, dict(teamId=body["reviewTeam"],
+                                  version=body["version"], humanReview=True), route=body)
     return await execute_routing(ident, scope, member["role"], body)
 
 
@@ -891,6 +899,9 @@ async def execute_routing(ident, scope, role, body, digest=None):
     if not isinstance(flows, list) or not 0 <= index < len(flows) or not isinstance(flows[index], dict):
         return j({"error": "Saved workflow unavailable."}, 404)
     flow = flows[index]
+    if "reviewTeam" in body and any(isinstance(n, dict) and n.get("type") == "incidence"
+                                     for n in flow.get("nodes") or []):
+        return j({"error":"Dataset calculations stay local. Resume without a team."}, 400)
     ctx = {"tenant_id": scope, "workspace_id": scope, "user_id": ident.user_id, "email": ident.email,
            "role": role, "kind": "Workflow", "asset_id": body["agentId"], "model": ":".join(MODEL),
            "input_hash": gov._hash([index, flow.get("nodes"), flow.get("input")]), "mode": "draft"}
@@ -959,6 +970,53 @@ async def run(request: Request, ident: Identity = Depends(limited)):
     return await execute_agent(request, ident, body)
 
 
+# The only TrialLens API accepts a fixed authorization envelope, never workbook content.
+@router.post("/triallens")
+async def triallens(request: Request, ident: Identity = Depends(limited)):
+    if not same_origin(request) or not is_json(request):
+        return j({"error": "Invalid request."}, 403)
+    info, err = await run_scope(request, ident)
+    if err:
+        return err
+    body, err = await body_json(request, 512)
+    if err:
+        return err
+    if (not isinstance(body, dict) or set(body) != {"agentId", "version", "operation"}
+            or not isinstance(body["agentId"], str) or body["operation"] not in ("open", "inspect", "investigate", "export")):
+        return j({"error": "Only Studio authorization metadata is accepted."}, 400)
+    role, scope = info[1]["role"], info[2]
+    ws, data = await Workspaces.load(scope)
+    if not data or body["version"] != ws["version"] or sum(
+        a.get("agentId") == body["agentId"] for a in data["agents"]
+    ) != 1:
+        return j({"error": "Save the agent and refresh the workspace."}, 409)
+    op = body["operation"]
+    run = new_id()
+    checks = [actions.CALCULATE]
+    if op == "export":
+        if role != "Owner":
+            return j({"error": "Local downloads require an Owner."}, 403)
+        checks.append(actions.EXPORT)
+    for capability in checks:
+        resource = {"client": "TrialLens", "operation": op}
+        if capability == actions.EXPORT:
+            resource.update(source_version=agent["version"], format="html", run=run)
+        ctx = dict(tenant_id=scope, workspace_id=scope, user_id=ident.user_id,
+                   email=ident.email, role=role, kind="Chat", mode="draft",
+                   asset_id=body["agentId"], tools_offered=[], estimated_cost_usd=0,
+                   input_hash=gov.input_hash({"input": "TrialLens", "instructions": op}),
+                   **actions.describe(capability, resource))
+        decision, agent = await gov.evaluate(ctx, consume=False, check_only=True)
+        permitted = decision.effect in ("ALLOW", "MONITOR")
+        await gov.audit(run, ctx, agent, "triallens_"+op, decision, "authorized" if permitted else "denied")
+        if not permitted:
+            return j({"error": "Studio policy blocks this local action. Review with an Owner."}, 403)
+    result = {"authorized": True, "owner": role == "Owner"}
+    if op == "open":
+        result["document"] = TRIAL_LENS
+    return j(result)
+
+
 @router.api_route("/teams/reviews", methods=["GET", "POST"])
 async def team_decisions(request: Request, ident: Identity = Depends(limited)):
     info, err = await run_scope(request, ident)
@@ -986,6 +1044,10 @@ async def team_run(request: Request, ident: Identity = Depends(limited)):
     info, err = await run_scope(request, ident)
     if err:
         return err
+    return await execute_team(request, ident, info, body)
+
+
+async def execute_team(request, ident, info, body, route=None):
     scope = info[2]
     ws, data = await Workspaces.load(scope)
     if not isinstance(body, dict) or not data or body.get("version") != ws["version"]:
@@ -998,6 +1060,25 @@ async def team_run(request: Request, ident: Identity = Depends(limited)):
     reviewed = body.get("humanReview") is True
     if reviewed:
         await team_reviews.check(scope, info[1]["role"], ident, teams[0], agents)
+
+    origin = None
+    if route is not None:
+        # Only a successful single-use reclaim can trigger inference. Never replay on failure.
+        from core import recovery
+        try:
+            ref = recovery.reference(route["resume"])
+        except recovery.Conflict as exc:
+            return j({"error": str(exc)}, 400)
+        prior = await db.routing_runs.find_one({**ref, "scope": scope, "user": ident.user_id,
+                                                "status": "pending_approval", "scheduled": False})
+        if not prior or not prior.get("approval"):
+            return j({"error":"Choose a pending workflow with independent approval."}, 409)
+        response = await execute_routing(ident, scope, info[1]["role"], route)
+        if response.status_code != 200:
+            return response
+        completed = json.loads(response.body)
+        origin = completed["runId"]
+        body["objective"] = completed["output"]
 
     async def call(payload):
         if await request.is_disconnected() or not await db.workspaces.find_one({"workspace_id": scope, "version": ws["version"]}):
@@ -1017,7 +1098,7 @@ async def team_run(request: Request, ident: Identity = Depends(limited)):
             if latest[1]["role"] != info[1]["role"] or not await db.workspaces.find_one({"workspace_id":scope, "version":ws["version"]}):
                 return j({"error":"Team workspace changed. Review withheld."}, 409)
             await team_reviews.check(scope, latest[1]["role"], ident, teams[0], agents)
-            return j(await team_reviews.submit(db, scope, ident, teams[0], result, ws["version"]))
+            return j(await team_reviews.submit(db, scope, ident, teams[0], result, ws["version"], origin))
         return j(result)
     except team_runtime.TeamError as exc:
         return j({"error": str(exc)}, 409)
