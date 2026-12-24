@@ -31,3 +31,10 @@ Cause:
 Remediation needs the platform edge or static host to add the headers, or the backend to serve the built frontend with the same middleware. This needs Emergent Support.
 
 Hosted org: `1dec8ff7-386d-4d1f-a84f-d21b300c7539`.
+
+## Addendum: row 10 rerun (2026-12-24)
+Row 10 (requester release in the browser): **PASS**. Original row entry above left unchanged as historical record.
+- Fresh single-use sign-in token for requester bob (Editor); Review inbox at 1440 px.
+- Before and after a full page reload: review 218c9533 shows `approved` with the exact text "SEEDED S59 answer A: escalate within one hour."; review 6b6bb2f6 shows `rejected` with no answer text.
+- No AI requests attempted (AI routes blocked, none hit), no dialogs, usage journal still 24.
+- Evidence: evidence/s59_r10_requester.json, evidence/s59_r10_requester_before_refresh_1440.jpg, evidence/s59_r10_requester_after_refresh_1440.jpg

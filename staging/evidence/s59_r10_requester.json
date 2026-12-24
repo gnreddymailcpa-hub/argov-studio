@@ -1,0 +1,19 @@
+{
+ "row": 10,
+ "requester": "bob+clerk_test@example.com (Editor)",
+ "signin": "fresh single-use Clerk sign-in token minted 2026-12-24 08:03 UTC",
+ "org": "1dec8ff7-386d-4d1f-a84f-d21b300c7539",
+ "page": "Review inbox (#p22), 1440x900",
+ "before_refresh": {
+  "A_218c9533": "approved, text 'SEEDED S59 answer A: escalate within one hour.' shown",
+  "B_6b6bb2f6": "rejected, no text"
+ },
+ "after_refresh": {
+  "A_218c9533": "approved, same text shown",
+  "B_6b6bb2f6": "rejected, no text"
+ },
+ "ai_requests_blocked": [],
+ "dialogs": [],
+ "usage_events": 24,
+ "result": "PASS"
+}
