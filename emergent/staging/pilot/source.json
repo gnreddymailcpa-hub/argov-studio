@@ -1,5 +1,5 @@
 {
-  "revision": "triallens-local-sha256:495008fb8270ebd235bc17b516646d5385ce142eae1e214d88745d9ecd3ef390",
+  "revision": "triallens-local-sha256:f56e4bf681785d020b81f3cea7e874feb3302073bd3cf5a15855880ee2bed908",
   "files": {
     "backend/Dockerfile.portable": "1e7835faec4d8174931abfde19a3328fda145299d5a051575931517ea33b74f3",
     "backend/Dockerfile.portable.dockerignore": "ec969ccb0b7c3c9195b3dfb6e3c2ff0c03a60d1564c10bf5021b720a1107f35b",
@@ -53,7 +53,7 @@
     "backend/requirements-test.txt": "0b51423ea4f8519c35bd53d73ebffaecfa66fa2672f031a8d52abd9d7590ea34",
     "backend/requirements.txt": "36e2899acb05e966d32c9e67e88661e0c2def71d265bbc1b6d55acce244a3f5e",
     "backend/routes/governance_api.py": "a47dd41057710cb6320349c889d2c65b0c8febc2d2310616334b5b882b198a6d",
-    "backend/routes/studio.py": "04a4bd9986f20689f19286bf75ab1c0788fe625343ebaa30c1110dab00c07a51",
+    "backend/routes/studio.py": "cc762cc33af86b835a2ec46eb090334ff54e6f492973b99fef69b480b79bebd3",
     "backend/routes/tenants.py": "8cb9b6c09f51ff6d3b62c6ae7994c7727f4323957986c56e2abfe0c7d485c9a0",
     "backend/scripts/backup.py": "825e567676451728ad0bb8680f0180c948af06bdc32d2424b2e2d1e849297a73",
     "backend/scripts/check_mongo_limit.py": "8036e68293df3d77d7701f27cb164ad0dfb221fa17c1a74a2613c8bc499941e4",

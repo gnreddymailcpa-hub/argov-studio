@@ -687,7 +687,6 @@ async def connections_api(request: Request, ident: Identity = Depends(limited)):
 @router.api_route("/connectors", methods=["GET", "POST"])
 async def connectors_api(request: Request, ident: Identity = Depends(limited)):
     from core import connectors
-    import httpx
     info, err = await run_scope(request, ident)
     if err:
         return err
@@ -997,9 +996,12 @@ async def triallens(request: Request, ident: Identity = Depends(limited)):
         if role != "Owner":
             return j({"error": "Local downloads require an Owner."}, 403)
         checks.append(actions.EXPORT)
+    agent = None
     for capability in checks:
         resource = {"client": "TrialLens", "operation": op}
         if capability == actions.EXPORT:
+            if agent is None:
+                return j({"error": "Calculation authorization required before export."}, 403)
             resource.update(source_version=agent["version"], format="html", run=run)
         ctx = dict(tenant_id=scope, workspace_id=scope, user_id=ident.user_id,
                    email=ident.email, role=role, kind="Chat", mode="draft",
