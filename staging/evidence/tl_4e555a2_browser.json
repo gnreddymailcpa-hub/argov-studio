@@ -1,0 +1,53 @@
+{
+ "owner1440": {
+  "blocked": [
+   "static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07",
+   "fonts.googleapis.com/css2",
+   "fonts.googleapis.com/css2",
+   "static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07"
+  ],
+  "ops": [
+   "open",
+   "inspect",
+   "investigate",
+   "export"
+  ],
+  "status": [
+   200,
+   200,
+   200,
+   200
+  ],
+  "4of12": true,
+  "download": {
+   "name": "TrialLens-review.html",
+   "4of12": true,
+   "ids_hidden": true
+  },
+  "overflow": false
+ },
+ "editor390": {
+  "blocked": [
+   "fonts.googleapis.com/css2",
+   "static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07",
+   "fonts.googleapis.com/css2",
+   "static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07"
+  ],
+  "ops": [
+   "open",
+   "inspect",
+   "investigate",
+   "export"
+  ],
+  "status": [
+   200,
+   200,
+   200,
+   403
+  ],
+  "4of12": true,
+  "declined": true,
+  "msg": "Local downloads require an Owner.",
+  "overflow": false
+ }
+}

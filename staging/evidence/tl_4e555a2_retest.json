@@ -1,0 +1,45 @@
+{
+ "commit": "4e555a2 (2 files)",
+ "results": [
+  {
+   "check": "Owner export authorized",
+   "result": "PASS",
+   "detail": "(200, {'authorized': True, 'owner': True})"
+  },
+  {
+   "check": "Second Owner export authorized",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Editor export refused 403",
+   "result": "PASS",
+   "detail": "(403, 'Local downloads require an Owner.')"
+  },
+  {
+   "check": "Viewer export refused 403",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Editor investigate still authorized",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Owner stale export 409",
+   "result": "PASS",
+   "detail": "409"
+  },
+  {
+   "check": "Export audit has source_version and html format",
+   "result": "PASS",
+   "detail": "{'client': 'TrialLens', 'operation': 'export', 'source_version': 1, 'format': 'html', 'run': '941015ab-312c-4fd9-9cd9-94ba1f3c0a22'}"
+  },
+  {
+   "check": "Zero AI usage",
+   "result": "PASS",
+   "detail": "24"
+  }
+ ]
+}

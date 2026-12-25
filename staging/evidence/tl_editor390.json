@@ -1,0 +1,71 @@
+{
+ "actor": "bob Editor",
+ "blocked": [
+  "https://fonts.gstatic.com/s/inter/v21/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYAZ9hiA.woff2",
+  "https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap",
+  "https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+ ],
+ "tl_calls": [
+  {
+   "agentId": "8928b912-dafa-4485-9004-9220167367f1",
+   "version": "ef9be3ae-2c22-4fa6-9116-400d16dcfe36",
+   "operation": "open"
+  },
+  {
+   "agentId": "8928b912-dafa-4485-9004-9220167367f1",
+   "version": "ef9be3ae-2c22-4fa6-9116-400d16dcfe36",
+   "operation": "inspect"
+  },
+  {
+   "agentId": "8928b912-dafa-4485-9004-9220167367f1",
+   "version": "ef9be3ae-2c22-4fa6-9116-400d16dcfe36",
+   "operation": "investigate"
+  },
+  {
+   "agentId": "8928b912-dafa-4485-9004-9220167367f1",
+   "version": "ef9be3ae-2c22-4fa6-9116-400d16dcfe36",
+   "operation": "inspect"
+  },
+  {
+   "agentId": "8928b912-dafa-4485-9004-9220167367f1",
+   "version": "ef9be3ae-2c22-4fa6-9116-400d16dcfe36",
+   "operation": "investigate"
+  },
+  {
+   "agentId": "8928b912-dafa-4485-9004-9220167367f1",
+   "version": "ef9be3ae-2c22-4fa6-9116-400d16dcfe36",
+   "operation": "export"
+  }
+ ],
+ "api_posts": [],
+ "dialogs": [],
+ "errors": [],
+ "tl_buttons": 2,
+ "status": "Focus \u00b7 safety \u00b7 Local analysis \u00b7 Studio logs permission checks only. Editor session \u00b7 Downloads disabled.",
+ "sandbox": "allow-scripts",
+ "sample": {
+  "21of36": true,
+  "local": true,
+  "safety_obj": true
+ },
+ "trust_passed": 2,
+ "unseen": {
+  "4of12": true,
+  "reverse": true,
+  "zero": true,
+  "ids_hidden": true,
+  "excerpt": "ARGOV \u00b7 TRIALLENS / CLINICAL REVIEW \u00b7 DRAFT\nReview completed with limited checks\n\n0 rule flags across 0 distinct nonblank keys. No exceptions in the selected clinical rules.\n\n4 of 12\nParticipants with flagged events\n33.3%\nShare of safety population\n5\nQualifying event records\nProvisional descriptive counts\n\nSAFFL = Y on the roster defines the denominator. Count each linked participant once for TRTEMFL = Y. Use roster TRT01A. 1 flagged records outside the safety population.\n\nSupplied flags only. Event timing was not used to derive emergence. No inference of treatment effect.\nArm \u00b7 Arm Y\n\n0 of 6 participants (0.0%) \u00b7 0 records\n\nArm \u00b7 Arm X\n\n4 of 6 participants (66.7%) \u00b7 5 records\n\nAdditional ch"
+ },
+ "editor_download_declined": true,
+ "overflow390": false,
+ "leak_in_api": false,
+ "ops": [
+  "open",
+  "inspect",
+  "investigate",
+  "inspect",
+  "investigate",
+  "export"
+ ],
+ "tl_keys_ok": true
+}

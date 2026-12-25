@@ -1,0 +1,9 @@
+PASS Owner export authorized (200, {'authorized': True, 'owner': True})
+PASS Second Owner export authorized 200
+PASS Editor export refused 403 (403, 'Local downloads require an Owner.')
+PASS Viewer export refused 403 403
+PASS Editor investigate still authorized 200
+PASS Owner stale export 409 409
+PASS Export audit has source_version and html format {'client': 'TrialLens', 'operation': 'export', 'source_version': 1, 'format': 'html', 'run': '941015ab-312c-4fd9-9cd9-94ba1f3c0a22'}
+PASS Zero AI usage 24
+8 / 8

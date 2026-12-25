@@ -1,0 +1,19 @@
+PASS Fixture: approved route, approved incidence, unapproved route, saved team {0: {'runId': '5373ec57-96c1-43df-a965-06d5dd7a4867', 'attemptId': '3eff73c8-4245-4f53-8c5e-4d3ff0bc2894'}, 1: {'runId': '07170f98-f4f0-4bb4-b269-64b70ed4732f', 'attemptId': '8e5849a1-188b-41c8-9761-c
+PASS Team handoff without confirmAI refused (400, 'Confirm a reviewed team handoff for an approved run.')
+PASS Extra fields refused 400
+PASS Viewer refused before inference (403, 'Organization access denied.')
+PASS Non-requester Owner refused before inference (409, 'Choose a pending workflow with independent approval.')
+PASS Unknown team refused (400, 'Choose a saved team.')
+PASS Stale workspace refused (409, 'Save the team and reload before running.')
+PASS Unapproved run refused before inference (409, 'An active approval is required. Check Governance before starting another run.')
+PASS Dataset calculation handoff refused (stays local) (400, 'Dataset calculations stay local. Resume without a team.')
+PASS Original incidence approval still usable locally: 11 of 20 {"output": "11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatc
+PASS Normal resume of approved route completes 200
+PASS Replay: completed route cannot be handed to a team (409, 'Choose a pending workflow with independent approval.')
+PASS Replay: second normal resume refused 
+PASS Zero AI usage after refusals 24
+PASS SEEDED review linked to the workflow run 5373ec57-96c1-43df-a965-06d5dd7a4867
+PASS Requester sees ticket only 
+PASS Independent Owner rejects B; text withheld 
+PASS Viewer cannot list reviews 
+ORG 9e7de1b2-c7ce-4106-bd96-d25f4ed54b4e TOTAL 18 / 18

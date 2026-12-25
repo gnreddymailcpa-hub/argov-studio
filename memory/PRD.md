@@ -221,3 +221,7 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 
 ## 2026-12-24 Stage 59 (e4e066e + Stage59.patch applied once to /app, not committed)
 - validate59 isolated PASS (FakeChat, needs EMERGENT_LLM_KEY fake + PYTHONPATH /opt/s59py playwright, chromium now /pw-browsers/chromium_headless_shell-1259). Hosted API 18/18, browser handoff/dismiss/inbox pass, usage 24. H59-01: production HTML has no security headers; HSTS only in Caddyfile. Report staging/STAGE59_ACCEPTANCE.md
+
+## 2026-12-25 — f7c2543 TrialLens + Stage 59 hosted acceptance
+- Synced 7 changed emergent/ files onto Stage 59 preview (backup /root/backup_pre_f7c2543). Manifest 223/223.
+- Hosted API 16/16, Stage 59 regression 18/18, browser Editor390/Owner1440/768/Viewer390 pass, unseen workbook 4 of 12, Owner download, Trust Centre, suspension revocation. Zero AI (usage 24). Lint F821 fixed by 4e555a2 (2-file import, 223/223, download retest pass). Report staging/TRIALLENS_RESULTS.md

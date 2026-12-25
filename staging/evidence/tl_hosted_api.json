@@ -1,0 +1,86 @@
+{
+ "commit": "f7c2543",
+ "org": "d0de9bb8-cd62-4218-a6af-a9cb53f47f4d",
+ "results": [
+  {
+   "check": "Editor open authorized, document returned, not Owner",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Owner open authorized as Owner",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Editor inspect authorized without document",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Editor investigate authorized without document",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Owner export authorized",
+   "result": "PASS",
+   "detail": "(200, {'authorized': True, 'owner': True})"
+  },
+  {
+   "check": "Editor export refused 403",
+   "result": "PASS",
+   "detail": "(403, 'Local downloads require an Owner.')"
+  },
+  {
+   "check": "Viewer refused 403",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Stale workspace version 409",
+   "result": "PASS",
+   "detail": "409"
+  },
+  {
+   "check": "Unknown agent 409",
+   "result": "PASS",
+   "detail": "409"
+  },
+  {
+   "check": "Extra field (workbook content) refused 400",
+   "result": "PASS",
+   "detail": "400"
+  },
+  {
+   "check": "Unknown operation refused 400",
+   "result": "PASS",
+   "detail": "400"
+  },
+  {
+   "check": "Cross-organization refused",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Outsider Owner cannot use this org",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Signed-out refused",
+   "result": "PASS",
+   "detail": "401"
+  },
+  {
+   "check": "Audit records metadata only",
+   "result": "PASS",
+   "detail": "7 rows [('triallens_export', 'authorized', 'Owner'), ('triallens_inspect', 'authorized', 'Editor'), ('triallens_investigate', 'authorized', 'Editor'), ('triallens_open', 'authorized', 'Editor'), ('triallens_open', 'authorized', 'Owner')] (recheck: corrected query key tenant_id)"
+  },
+  {
+   "check": "Zero AI usage",
+   "result": "PASS",
+   "detail": "24"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+PASS Editor open authorized, document returned, not Owner 200
+PASS Owner open authorized as Owner 200
+PASS Editor inspect authorized without document 200
+PASS Editor investigate authorized without document 200
+PASS Owner export authorized (200, {'authorized': True, 'owner': True})
+PASS Editor export refused 403 (403, 'Local downloads require an Owner.')
+PASS Viewer refused 403 
+PASS Stale workspace version 409 409
+PASS Unknown agent 409 409
+PASS Extra field (workbook content) refused 400 400
+PASS Unknown operation refused 400 400
+PASS Cross-organization refused 403
+PASS Outsider Owner cannot use this org 
+PASS Signed-out refused 401
+FAIL Audit records metadata only 0
+PASS Zero AI usage 24
+ORG d0de9bb8-cd62-4218-a6af-a9cb53f47f4d AGENT 8928b912-dafa-4485-9004-9220167367f1 TOTAL 15 / 16
