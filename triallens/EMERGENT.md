@@ -1,3 +1,37 @@
+# TRIALLENS 71A | EMERGENT HOSTED ACCEPTANCE
+Repository gnreddymailcpa-hub/argov-studio, branch triallens-stage71a.
+Use only triallens/ at the pinned SHA supplied with this brief. Check all 14 tracked files by Git blob hash. Follow this section instead of any older in-place upgrade or model activation guidance.
+
+1. Confirm isolation and quote hosting and credit cost before billable work. No production changes, purchases, public deployment, outside model calls, AI test agent, automatic code edits or invitations to real people. Use a new CPVIA-only preview, private database, least-privilege user, independent secrets and empty synthetic data. Do not reuse Studio, championship or production settings. Confirm seven-day availability. If isolation is unavailable stop with HOLD.
+
+2. Use Python 3.12, backend/requirements.txt and uvicorn server:app --host 0.0.0.0 --port 8001 from backend. From frontend use Node 20+ and npm start on port 3000. Serve /api/* via FastAPI, everything else via Node on the same direct HTTPS preview URL. No iframe or SPA rewrite. Keep tests outside the web root.
+
+3. Configure these exact nonsecret backend settings before starting. Substitute the actual preview origin twice with no trailing slash. Only https://<single-host-label>.preview.emergentagent.com is eligible. If the platform cannot supply this hostname or a separate DB matching cpvia_eat_[a-z0-9_]+, stop and report. Do not weaken the checks.
+TL_ENVIRONMENT=preproduction
+TL71_SYNTHETIC_ONLY=yes
+TL71_EAT_ORIGIN=<exact preview origin>
+TL67_PUBLIC_ORIGIN=<exact preview origin>
+DB_NAME=cpvia_eat_71a
+TL_ADMIN_MFA_REQUIRED=false
+TL_TESTER_MFA_REQUIRED=false
+TL67_ADMIN_EMAIL=traillens.admin@argov.ai
+TL67_KILL_SWITCH=on
+TL67_SESSION_SECONDS=3600
+TL67_REPORT_DAYS=7
+
+4. Configure fresh backend secrets privately in the platform secret store. MONGO_URL, TL67_ADMIN_PASSWORD (random 24+ characters), TL67_TOTP_SECRET (pyotp.random_base32()), TL67_EVIDENCE_KEY (Fernet.generate_key().decode()). TOTP secret is required even in EAT. Use a secure input card for the owner to set the password or an approved private vault for handoff. Never print secrets in chat, logs, screenshots or source. Leave ALL provider keys absent. Block provider egress and sensitive body logging. Do not enable planning. On startup the application upserts the named Admin. Do not insert a second Admin through the invitation form. Confirm the operator has private access before declaring readiness.
+
+5. Run tests/access71.py, tests/landing.py and tests/verify.py only in a disposable isolated test process with PYTHONPATH=backend, test dependencies, Chromium and external egress denied. These scripts use mocks, including simulated provider replies. Never load hosted secrets in test processes. Do not toggle the hosted kill switch. Health still reports 68. Check /api/access-mode shows eat and passwordOnlyAdmin true on this preview. Check policy headers, secured cookie, direct URLs and cross-origin denial.
+
+6. Hosted tests with disposable synthetic users only. Confirm admin login using traillens.admin@argov.ai and password from the normal form. Wrong password must fail. Check /admin. Create one Owner, Analyst and Reviewer in eat-smoke, another Reviewer in eat-control. Provide distinct username and email for each. No duplicate usernames. On first login use the one-time temporary password in the Password field. Verify personal password setup is mandatory before workspace access. Codes are valid for 24 hours. Test subsequent username and email login, incorrect password, replay refusal, reset, session termination, deactivation, reactivation with fresh password, expiry, throttling, audit history, logout, access denial to admin functions and 390/768/1440 px layouts. Never record a temporary password.
+
+7. Run NewStudy.xlsx locally in browser. Expect four headache events in three of twelve people. Check trace heading appears once. Test duplicate hold, independent approval, self-approval denial, rejection, export integrity and tenant isolation. Confirm zero AI attempts, zero usage and no provider requests before and after. Stop on unexpected AI traffic.
+
+8. Production safeguard test in disposable environment ONLY. Confirm no or invalid environment declaration, or production with TL_ADMIN_MFA_REQUIRED=false, cannot grant password-only admin access. Check valid TOTP succeeds once and replay fails. Production deployment must use separate infrastructure, TL_ENVIRONMENT=production, TL_ADMIN_MFA_REQUIRED=true, distinct secrets and no EAT origin or synthetic override. This policy applies to platform admin MFA. Workspace users have password authentication. Do not claim tester MFA support.
+
+9. Revoke disposable accounts, preserve redacted evidence and confirm operator sign-in. Issue real tester access only after private roster and distribution approval. Use the existing seven-day roster. Use Reset for expired invitations on active accounts, Reactivate for disabled ones. Clear the temporary result after private handoff. Do not share any credentials in WhatsApp. Revoke EAT access at closure and retire the sandbox under the approved retention plan.
+
+Return URL, SHA, 14-file comparison, named admin provisioning status, private access handoff status, per-test PASS/FAIL/BLOCKED/NOT RUN, zero-inference evidence, actual credits if known, defects and readiness. Distinguish technical readiness from human onboarding. No production deployment.
 # Stage 70 workspace release
 
 Import triallens/ only. Preserve existing secrets, database and accounts. Keep TL67_KILL_SWITCH=on and provider credentials unset. The API health version remains 68. Use synthetic studies only. Run tests/landing.py and tests/verify.py in a disposable offline test environment with Chromium. Verify the sample, source trace, rate and participant views, activity, holds, query review and independent approval on preview. Do not enable cloud planning during acceptance. Earlier provider instructions below are for reference only.
