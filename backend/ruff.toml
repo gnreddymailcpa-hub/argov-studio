@@ -1,6 +1,0 @@
-[lint]
-select = ["F", "E9"]
-
-[lint.per-file-ignores]
-"server.py" = ["F403", "F405", "F401"]
-"security.py" = ["F401"]

@@ -33,13 +33,13 @@ h1,h2,h3,p{margin:0 0 12px}h1,h2,h3{line-height:1.16;letter-spacing:-.04em}h2{fo
 label{display:block;margin:7px 0}select{width:100%}summary{font-weight:600;cursor:pointer}details{border-top:1px solid var(--line);padding:13px 0}details[open] summary{color:var(--purple);margin-bottom:10px}pre{white-space:pre-wrap;overflow:auto;max-height:320px;font:14px/1.85 monospace;background:#f6f5fb;border-radius:10px;padding:16px}
 #setup>.row{margin-bottom:15px}#setup{padding:19px 24px}#goal{flex:1;min-width:min(310px,100%)}.filters{margin:10px 0;gap:7px}.filters button{padding:6px 11px;border-radius:20px;color:#51456e;font-weight:500;font-size:13px}.filters button:hover{background:var(--soft)}
 .pill{padding:6px 11px;background:#e1f6ed;color:var(--ok);font-weight:600;border-radius:7px;font-size:12px}.summary{padding:8px 0 18px}.summary h2{margin:0}.summary small{display:block;margin-top:6px}.value{font-size:33px;font-weight:700;letter-spacing:-.04em}.metric{display:flex;align-items:center;gap:15px;margin-bottom:0}.tile{background:var(--soft);padding:13px;border-radius:15px;color:var(--purple);display:flex}.tile svg{width:24px;height:24px}.ring{width:61px;height:61px;border-radius:50%;display:grid;place-items:center}.ring:after{content:'';width:42px;height:42px;background:white;border-radius:50%}.bar{height:12px;border-radius:10px;background:#eeeaf9;margin:8px 0 16px;overflow:hidden}.bar div{background:linear-gradient(90deg,#542fc9,#9f81ff);height:100%;border-radius:10px}.bar:nth-of-type(4n) div{background:#258878}.dash{margin-top:17px}.log{list-style:none;padding:0;margin:0}.log li{position:relative;padding:6px 0 6px 29px;font-size:14px}.log li:before{position:absolute;left:0;content:'✓';background:#dcf7ee;color:var(--ok);font-weight:700;border-radius:50%;width:21px;text-align:center}.math{border-top:1px solid var(--line);padding-top:14px;line-height:1.85}#answer{scroll-margin-top:18px}.link{color:var(--purple);background:none;padding:4px 0;border:0}.empty{max-width:720px;margin:55px auto}.sheet{padding:14px 0;border-top:1px solid var(--line)}
-@media(max-width:930px){#tabs button{padding:12px}.tabs b{margin-right:12px}.case{grid-template-columns:1fr 85px}.metric{padding:15px;gap:10px}.value{font-size:28px}#reset{display:none}}
+@media(max-width:930px){#tabs button{padding:12px}.tabs b{margin-right:12px}.case{grid-template-columns:1fr 85px}.metric{padding:15px;gap:10px}.value{font-size:28px}#tabs:not(.open){display:none}.tabs{flex-wrap:wrap}#tabs.open{order:5;width:100%;display:flex;flex-wrap:wrap}}
 @media(max-width:760px){#tabs{display:none;width:100%;padding:6px 0}#tabs.open{display:grid;grid-template-columns:1fr 1fr}#tabs button{height:41px}.tabs b{font-size:14px}.local{display:none}#reset{display:flex;height:42px}.top{height:59px}.top strong{font-size:20px}.brand{font-size:17px;padding-left:9px}.top svg{height:31px;width:31px}.top .flex{gap:8px}.grid,.dash,.duo{grid-template-columns:1fr;gap:12px}.dash>section{margin-bottom:0}.dash{margin-bottom:14px}.case{padding:17px;grid-template-columns:1fr 82px}.case b{font-size:17px}.hero{padding:26px 14px 104px}.hero h1{font-size:31px}.hero p{font-size:14px}.wave{opacity:.65}main.wrap{margin-top:15px}#composer{padding:10px;margin:-94px auto 23px}#composer textarea{font-size:16px}#composer .row{gap:8px}#composer small{display:none}button{padding:10px 12px}#composer button{padding:11px 9px;font-size:13px}#composer button svg{width:16px}section,#setup,.box{padding:16px}.gallery>.row small{display:none}.assure{font-size:12px}.summary h2{font-size:23px}.value{font-size:26px}.metric{padding:12px}.ring{width:47px;height:47px}.ring:after{width:32px;height:32px}#launcher{height:42px}footer{font-size:12px}.summary{padding-top:0}}
 @media print{header,footer,button,#setup{display:none}pre{max-height:none}}
 #decision{border-top:4px solid #6242cf;overflow-wrap:anywhere}#decision article{padding:16px 0;border-bottom:1px solid #ddd}#decision nav{flex-wrap:wrap}#decision details{margin:14px 0}#decision svg{max-width:410px;display:block}#decision input{margin:8px 0}#decision pre{white-space:pre-wrap;overflow-wrap:anywhere}.quick{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:14px auto 6px}.quick button{padding:6px 11px;font-size:13px;color:#5031b0;border-radius:19px}#localAnswer{overflow-wrap:anywhere}#localAnswer label{margin:12px 0 8px}#localAnswer h3{font-size:16px;color:#5134aa;margin:15px 0 5px}#localAnswer h2{line-height:1.25}#follow{width:100%}#localAnswer button{margin-top:8px}[hidden]{display:none!important}#cloudLabel{background:#f2efff;padding:12px;border-radius:10px;font-weight:500}#cloud66,#consent66{width:auto}</style>
 <header>
 <div class="wrap row top"><div class=flex><strong><svg width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#5b36d1"/><path d="M6 30L18 7H23L35 30H28L20.5 15L13 30Z" fill="white"/><path d="M17 30L21 22L25 30Z" fill="#b9aaff"/></svg> Argov</strong><span class=brand>TrialLens</span></div><div class=flex><span class=local><span></span> Local processing</span><button id=help aria-label="Help and workbook requirements">?</button><button id=profile aria-label="Workspace and review queue">TL</button></div></div>
-<div class="wrap row tabs"><button id=launcher aria-label="Open workspace menu"><svg viewBox="0 0 18 18" width="19" height="19"><path stroke="currentColor" stroke-linecap="round" stroke-width="3.6" stroke-dasharray=".1 6.9" d="M2 2h15M2 9h15M2 16h15"/></svg></button><b id=orgName>Workspace</b><button id=queue>Review queue</button><nav id=tabs><button id=start>Home</button><button id=investigate>Investigations</button><button id=studies>Studies</button><button id=reports>Reports</button><button id=trust>Trust Centre</button></nav><button id=reset>End session</button></div>
+<div class="wrap row tabs"><button id=launcher aria-label="Open workspace menu"><svg viewBox="0 0 18 18" width="19" height="19"><path stroke="currentColor" stroke-linecap="round" stroke-width="3.6" stroke-dasharray=".1 6.9" d="M2 2h15M2 9h15M2 16h15"/></svg></button><b id=orgName>Workspace</b><button id=evidenceInbox>Review queue</button><nav id=tabs><button id=start>Home</button><button id=investigate>Investigations</button><button id=studies>Studies</button><button id=reports>Reports</button><button id=trust>Trust Centre</button></nav><button id=reset>End session</button></div>
 </header>
 <main class=wrap><div id=status role=status></div><div id=app></div></main>
 <footer class="wrap row"><span>Argov TrialLens &nbsp; / &nbsp; Enterprise workspace</span><span>For synthetic studies only &nbsp; · &nbsp; No clinical decisions</span></footer>
@@ -147,7 +147,7 @@ function event65(t,[a,b,c],r){
  const clean=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
  const names=new Set(b.rows.map(x=>x.v[ix]).filter(v=>v&&clean(v).length>=3&&clean(v).length<=90))
  let name=[...names].sort((a,b)=>b.length-a.length).find(n=>(' '+clean(t)+' ').includes(' '+clean(n)+' '))
- if(!name&&lastTerm&&/^(and |what about |how about |break |compare |show )?.*(by arm|by treatment|across arms|which arm|those events|that event|these cases)/.test(t)&&!/(response|survival|safety|age|all events|grade|biomarker)/.test(t))name=lastTerm
+ if(!name&&lastTerm&&/^(and |what about |how about |break |compare |show )?(those events |that event |these cases |it )?(by arm|by treatment|across arms|which arm|those events|that event|these cases)[?.! ]*$/.test(t)&&!/(response|survival|safety|age|all events|grade|biomarker)/.test(t))name=lastTerm
  if(!name)return null
  const roster=new Map(a.rows.filter(x=>flag(x.v[c[1]])===1).map(x=>[x.v[c[0]],x.v[c[2]]||'Unassigned']))
  const hits=b.rows.filter(x=>clean(x.v[ix]||'')===clean(name)&&flag(x.v[c[4]])===1&&roster.has(x.v[c[3]]))
@@ -159,6 +159,12 @@ async function orchestrate(question,cfg,r,d,token){
  const t=readGoal(question),term=event65(t,cfg,r),results=term?[term]:[]
  const rules={G:/biomarker|pd[ -]?l1/,D:/surviv|censor|kaplan|time.to.event|\bpfs\b|\bos\b|life expectancy/,A:/\bage(s)?\b|how old/,H:/quer(y|ies)|draft|clarif|ask the|what next|next step/,I:/exclu|repeat|counted twice|denominator|left out|reconcil/,C:/tumou?r|response|respond|efficacy|benefit|shrink/,F:/serious|grade|severity|severe|toxic|side effect|relatedness/,E:/trust|quality|integrity|invalid|error|suspicious|reliable|wrong|checkin|anomal|red flag|inconsisten/,B:/safety|adverse|qualifying|events?|arm|treatment group|how many (people|participants|subjects|patients)/,J:/investigat|summari|promising|overview|main finding|stand out/}
  let requested=Object.keys(rules).filter(k=>rules[k].test(t)).filter(k=>!(term&&k==='B'))
+ const eventQuestion=/\b(how (common|frequent|often)|incidence of|frequency of|prevalence of|cases of|how many .{0,45}(had|reported|experienced|developed))\b/.test(t)
+ const genericEvents=/\b((adverse|qualifying|serious|treatment.emergent) events?|aes?|teaes?)\b/.test(t)
+ if(!term&&eventQuestion&&!genericEvents){
+  lastTerm=''
+  fail('No matching event term in the selected worksheet. Check the event name and mapping. No rate was calculated.')
+ }
  const ranks=topics65(t)
  if(!requested.length&&!term){
   if(previous&&/^(why|explain|what about|and |tell me more|break|how so|show me|what else)/.test(t))requested=[/why|explain/.test(t)?({D:'E',C:'G',B:'I',E:'H',F:'B'}[lastTopic]||'E'):lastTopic]
@@ -749,6 +755,7 @@ $('trust').onclick=()=>{
 async function service(path,body){
  const res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
  if(res.status===401){location.replace('/');throw Error('Session expired')}
+ if(res.status===409&&path.startsWith('reports/'))throw Error('Evidence unavailable or changed. Refresh the queue and check integrity before proceeding.')
  if(!res.ok)throw Error('Request refused. Check access or refresh the queue.')
  return res.json()
 }
@@ -756,7 +763,7 @@ function submitEvidence(text){
  modal('<h2>Submit for independent review</h2><p>This exact draft, including labels and source references, will be stored encrypted for your organization. Confirm synthetic content only. The workbook stays here.</p><pre style="white-space:pre-wrap">'+esc(text)+'</pre><button class=go id=submitDraft>Submit synthetic report</button>')
  $('submitDraft').onclick=async e=>{
  e.target.disabled=true
- try{await service('reports',{text});await inbox()}catch(err){alert(err.message)}
+ try{await service('reports',{text});await inbox()}catch(err){e.target.disabled=false;alert(err.message)}
  }
 }
 async function inbox(){
@@ -765,7 +772,9 @@ async function inbox(){
  modal('<h2>Evidence queue</h2><p>'+esc(account.org+' · '+account.role)+'</p>'+list.map(x=>'<p><button data-id="'+x._id+'">'+esc(x.state+' · '+x.author+' · '+new Date(x.created*1000).toLocaleString())+'</button></p>').join('')+(list.length?'':'No submitted reports.')+(account.role==='Owner'?'<button id=logbook>Audit history</button>':''))
  if($('logbook'))$('logbook').onclick=async()=>modal('<pre>'+esc(JSON.stringify(await service('audit'),null,2))+'</pre>')
  document.querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{
- const path='reports/'+b.dataset.id,x=await service(path)
+ const path='reports/'+b.dataset.id
+ let x
+ try{x=await service(path)}catch(e){alert(e.message);return}
  modal('<h2>'+esc(x.state)+'</h2><p>Submitted by '+esc(x.author)+' · Review against the source independently.</p><pre style="white-space:pre-wrap">'+esc(x.text)+'</pre><p>SHA-256 '+esc(x.sha)+'</p>'+(x.state==='Pending'&&x.author!==account.email&&account.role!=='Analyst'?'<button id=yes>Approve exact draft</button> <button id=no>Reject</button>':'')+(x.state==='Approved'?'<button id=exportFile>Download reviewed report</button>':''))
  if($('yes'))for(const [id,state] of [['yes','Approved'],['no','Rejected']])$(id).onclick=async()=>{try{await service(path,{state,sha:x.sha});await inbox()}catch(e){alert(e.message)}}
  if($('exportFile'))$('exportFile').onclick=async()=>{
@@ -776,7 +785,7 @@ async function inbox(){
  }catch(e){alert(e.message)}
 }
 let account
-$('queue').onclick=inbox
+$('evidenceInbox').onclick=inbox
 $('profile').onclick=inbox
 $('reset').onclick=async()=>{await service('logout',{});location.replace('/')}
 document.body.hidden=true

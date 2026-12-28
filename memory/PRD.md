@@ -18,6 +18,14 @@ User choices: report source corrections before applying them; use the built-in T
 - tests/make_unseen.py writes UnseenStudy.xlsx, UnseenStudy_malformed.xlsx and unseen_expected.json
 - Browser flows and screenshots are saved in tests/screenshots/
 
+## Corrective acceptance (2026-12-28) — commit e0591f6488c6f06908a0c8c0ebf9ee3a11790c14
+- Imported server.py, workspace.html and verify.py byte-identical. All 12 files match the new commit
+- Removed the temporary backend/ruff.toml. The wildcard-import lint errors are gone
+- hosted_acceptance.py 81/81 PASS (adds the D1 view/approve/export checks and an index check). Offline verify.py PASS (D1, D2, D3, D4)
+- Hosted browser checks: D2, D3 and D4 PASS (all 7 widths), retry after a failed submission PASS, independent approval and export SHA match PASS, partner-test isolation PASS
+- New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
+- New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
+
 ## Defect register (not fixed. Codex will fix them in GitHub)
 D1 Corrupted ciphertext returns HTTP 500 (server.py view: Fernet InvalidToken not handled)
 D2 The "Review queries" button does not open the Data queries panel (duplicate id=queue)

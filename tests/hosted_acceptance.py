@@ -129,11 +129,23 @@ db.reports.update_one({"_id": exp}, {"$set": {"until": time.time() - 1}})
 check("Expired report refused", cr.get("reports/" + exp).status_code == 403 and cr.post("reports/" + exp, json=dict(state="Approved", sha=sha(draft + " expire"))).status_code == 409)
 alt = ca.post("reports", json={"text": draft + " alter"}).json()["id"]
 db.reports.update_one({"_id": alt}, {"$set": {"body": Fernet(E["TL67_EVIDENCE_KEY"]).encrypt(b"tampered text")}})
-check("Altered stored evidence (re-encrypted) refused", cr.get("reports/" + alt).status_code == 403)
+check("Altered stored evidence (re-encrypted): view refused 409", cr.get("reports/" + alt).status_code == 409)
+check("Altered stored evidence: approval refused 409", cr.post("reports/" + alt, json=dict(state="Approved", sha=sha(draft + " alter"))).status_code == 409)
 tam = ca.post("reports", json={"text": draft + " corrupt"}).json()["id"]
 db.reports.update_one({"_id": tam}, {"$set": {"body": b"corrupted-ciphertext"}})
 st = cr.get("reports/" + tam).status_code
-check("Corrupted ciphertext refused (non-2xx)", st >= 400, f"status {st}")
+check("D1 corrupted ciphertext: view refused 409 (no 500)", st == 409, f"status {st}")
+st = cr.post("reports/" + tam, json=dict(state="Approved", sha=sha(draft + " corrupt"))).status_code
+check("D1 corrupted ciphertext: approval refused 409", st == 409, f"status {st}")
+st2 = db.reports.find_one({"_id": tam})["state"]
+check("D1 corrupted report stays Pending", st2 == "Pending")
+good = ca.post("reports", json={"text": draft + " postcorrupt"}).json()["id"]
+cr.post("reports/" + good, json=dict(state="Approved", sha=sha(draft + " postcorrupt")))
+db.reports.update_one({"_id": good}, {"$set": {"body": b"damaged"}})
+st = ca.get("reports/" + good + "?download=true").status_code
+check("D1 corrupted approved report: export refused 409", st == 409, f"status {st}")
+ix = {c: [list(i["key"].items()) for i in db[c].list_indexes()] for c in ["reports", "audit", "sessions"]}
+check("Indexes present", [("org", 1), ("created", -1)] in ix["reports"] and [("org", 1), ("author", 1), ("created", -1)] in ix["reports"] and [("org", 1), ("at", -1)] in ix["audit"] and [("email", 1)] in ix["sessions"], ix)
 
 aud = co.get("audit").json()
 check("Owner audit history scoped to org", aud and all(x["org"] == "championship" for x in aud), f"{len(aud)} entries")
@@ -174,7 +186,7 @@ codes = [client().post("login", json=dict(email=junk, password="x" * 12)).status
 check("Login rate limit (11th attempt 429)", codes[-1] == 429, codes[-2:])
 
 # Cleanup synthetic test residue (keep the 6 provisioned accounts)
-db.reports.delete_many({"_id": {"$in": [own, rej, exp, alt, tam]}})
+db.reports.delete_many({"_id": {"$in": [own, rej, exp, alt, tam, good]}})
 db.members.delete_many({"_id": {"$in": [rv, ex]}})
 db.sessions.delete_many({"email": {"$in": [rv, ex]}})
 ai = admin.get("triallens/admin").json()
