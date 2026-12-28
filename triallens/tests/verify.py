@@ -13,11 +13,12 @@ def intercept(req):
     assert all(v not in str(data) for v in ('ZZPRIVATE','NewStudy','Headache','North','Patients!'))
     assert req.url.host in ('api.cloudflare.com','openrouter.ai')
     if req.url.host=='openrouter.ai':
+        assert data['usage']=={'include':True}
         assert data['model'].endswith(':free') and not data['provider']['allow_fallbacks']
         assert all(v==0 for v in data['provider']['max_price'].values())
     second='Review this proposed' in data['messages'][0]['content']
     answer='["D","E"]' if second else '["D"]'
-    return httpx.Response(200,json={'choices':[{'message':{'content':answer}}]})
+    return httpx.Response(200,json={'usage':{'cost':0},'choices':[{'message':{'content':answer}}]})
 s.ai.transport_client=lambda **kw:httpx.AsyncClient(transport=httpx.MockTransport(intercept),**kw)
 def client():
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=s.app),base_url=url+'/api/',headers={'origin':url})
@@ -153,6 +154,25 @@ async def main():
         assert 'Dizziness' not in str(calls) and len(calls)==4
         print('Generated alternate workbook, reordered columns, repeats and two exclusions passed')
         assert not errors
+        os.environ['TL67_KILL_SWITCH']='on'
+        panel=await br.new_page()
+        panel.set_default_timeout(4000)
+        async def admin_route(route):
+            req=route.request
+            if req.url==url+'/admin':
+                return await route.fulfill(path='frontend/index.html',content_type='text/html')
+            assert req.url==url+'/api/triallens/admin'
+            res=await admin.request(req.method,req.url,content=req.post_data,headers={'Content-Type':'application/json'})
+            await route.fulfill(status=res.status_code,body=res.text,content_type='application/json')
+        await panel.route('**/*',admin_route)
+        await panel.goto(url+'/admin')
+        await panel.select_option('select[name=model]','qwen/qwen3-32b:free')
+        await panel.check('input[name=enabled]')
+        await panel.click('#policy button')
+        await panel.get_by_text('blocked by the kill switch',exact=False).wait_for()
+        assert (await s.ai.load()).revision==1 and len(calls)==4
+        os.environ['TL67_KILL_SWITCH']='off'
+        print('S68-1 admin refusal visible, no settings change or model request')
         await br.close()
         print('Tenant isolation, self-approval refusal, altered digest, replay, independent review and browser export passed')
     os.environ['TL68_OPENROUTER_KEY']='fake'
@@ -161,6 +181,18 @@ async def main():
     assert (await admin.post('triallens/admin',json=v)).status_code==200
     payload={'concepts':[1,2],'revision':2}
     assert (await a.post('triallens/plan',json=payload)).json()['tools']==['D','E']
+    original_transport=s.ai.transport_client
+    for field in ('','"usage":null,','"usage":{},','"usage":{"cost":null},','"usage":{"cost":false},','"usage":{"cost":"0"},','"usage":{"cost":1e-500},','"usage":{"cost":0.02},','"usage":{"cost":-1},'):
+        def invalid_cost(req):
+            return httpx.Response(200,content='{'+field+'"choices":[{"message":{"content":"[]"}}]}')
+        s.ai.transport_client=lambda **kw:httpx.AsyncClient(transport=httpx.MockTransport(invalid_cost),**kw)
+        try:
+            await s.ai.provider(await s.ai.load(),[1])
+        except ValueError:
+            continue
+        raise AssertionError(field)
+    s.ai.transport_client=original_transport
+    print('S68-2 explicit zero accepted, nine ambiguous or nonzero replies refused')
     assert not s.ai.ready('qwen/qwen3-32b')
     assert (await a.post('triallens/plan',json=dict(payload,concepts=[999]))).status_code==400
     assert (await a.post('triallens/plan',json=dict(payload,revision=1))).status_code==409

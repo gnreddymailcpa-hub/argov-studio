@@ -4,6 +4,7 @@ import json
 import os
 import re
 import time
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Literal
 
@@ -119,7 +120,13 @@ async def admin(request: Request, ident=Depends(current_identity)):
             raise HTTPException(400, "Review the settings and limits.") from None
         if any(not q.strip() or len(q) > 180 or not q.isprintable() for q in s.examples):
             raise HTTPException(400, "Provide short public examples.")
-        if s.enabled and (not ready(s.model) or s.model not in profiles()):
+        if s.enabled and os.getenv("TL67_KILL_SWITCH") != "off":
+            raise HTTPException(409, "Cloud planning is blocked by the kill switch. Local analysis remains available.")
+        if s.enabled and s.model not in profiles():
+            raise HTTPException(409, "The selected model is outside the approved model list.")
+        if s.enabled and os.getenv("TL68_VERIFIED_FREE_MODEL") != s.model:
+            raise HTTPException(409, "This model has no verified free route. Keep cloud planning disabled.")
+        if s.enabled and not ready(s.model):
             raise HTTPException(409, "Check provider secrets, approved models and free account confirmation.")
         old = s.revision
         s.revision += 1
@@ -177,6 +184,7 @@ async def provider(s, concepts, draft=None):
     body = {"model":s.model,"messages":[{"role":"system","content":system},{"role":"user","content":message}],
             "temperature":0,"max_tokens":s.tokens,"stream":False}
     if free_route:
+        body["usage"] = {"include": True}
         body["provider"] = {"allow_fallbacks":False, "data_collection":"deny",
                             "max_price":{"prompt":0,"completion":0,"request":0}}
         body["reasoning"] = {"enabled":False}
@@ -185,9 +193,18 @@ async def provider(s, concepts, draft=None):
     async with transport_client(timeout=s.timeout, follow_redirects=False, trust_env=False) as client:
         res = await client.post(url,headers={"Authorization":"Bearer "+key},json=body)
         res.raise_for_status()
-        reply=res.json()
-        if free_route and reply.get("usage",{}).get("cost",0) != 0:
-            raise ValueError()
+        if free_route:
+            # Only explicit numeric zero is acceptable. Avoid float underflow.
+            try:
+                reply = json.loads(res.content, parse_float=Decimal)
+            except InvalidOperation as exc:
+                raise ValueError("Invalid usage data") from exc
+            usage = reply.get("usage")
+            cost = usage.get("cost") if isinstance(usage, dict) else None
+            if type(cost) not in (int, Decimal) or cost != 0:
+                raise ValueError("Free usage could not be verified")
+        else:
+            reply = res.json()
         return reply["choices"][0]["message"]["content"]
 
 
