@@ -192,6 +192,7 @@ async def main():
         assert 'ADAE!' in await p.inner_text('#inside') and 'ADSL!' in await p.inner_text('#inside')
         await p.click('#close')
         await p.click('#math70')
+        assert (await p.inner_text('#inside')).count('How the count was built') == 1
         assert '13' in await p.inner_text('#inside') or '3 repeats' in await p.inner_text('#inside')
         await p.click('#close')
         for width in [1440,1024,768,390,320]:

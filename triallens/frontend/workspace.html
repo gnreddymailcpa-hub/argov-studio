@@ -357,7 +357,7 @@ function board70([a,b,c],r,d,plan,q,steps){
  root.querySelector('.grid')?.remove()
  const old=root.querySelector('.dash')
  const math=old.querySelector('.math')
- $('math70').onclick=()=>modal('<div class=tag>Evidence trail</div><h2>How the count was built</h2>'+math.outerHTML+'<h3>Processing log</h3><ol>'+steps.slice(1).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>')
+ $('math70').onclick=()=>modal('<div class=tag>Evidence trail</div>'+math.outerHTML+'<h3>Processing log</h3><ol>'+steps.slice(1).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>')
  old.remove()
  if(query){
   const callout=document.createElement('section')
@@ -898,7 +898,7 @@ function render([a,b,c],r,q,steps){
  $('answer').innerHTML=`${q==='query'?query:''}<div class="row summary"><div><div class=tag>Whole study · ${esc(steps[0].split(" · ")[0])} · ${held?'On hold':'Draft'}</div><h2>${held?'Counts withheld for source review':y+' of '+n+' safety participants had qualifying events'}</h2><small>${esc(filename)} · Each eligible participant counts once. Descriptive review only.</small></div><nav>${filename==='Duplicate ID challenge'?'<button id=repair class=go>Try corrected sample →</button>':''}<button id=revise>Check revised workbook</button>${held?'':'<button id=download class=go>'+icon('file')+' Safety report</button>'}</nav></div>
  ${comparison}
  ${held?`<div class=dash><section class=warn><h3>Source verification required</h3>${log('Blocking findings · '+issues.length,issues)}</section>${feed}</div>`:`<div class=grid>${metric(pct(y,n),'Participants with events',ring)}${metric(kept,'Qualifying event rows','<div class=tile>'+icon('chart')+'</div>')}${metric(kept-y,'Additional events after first','<div class=tile>'+icon('copy')+'</div>')}</div>
- <div class=dash><section>${/arm|compar/.test(q)?'<h3>By treatment arm</h3>'+arms:''}<div class=math><b>How the count was built</b><br>${a.rows.length} roster rows − ${a.rows.length-n} outside safety = <b>${n} eligible</b><br>${b.rows.length} events − ${skipped} excluded − ${kept-y} repeats = <b>${y} distinct people</b><br><small>${n-y} eligible participants have no qualifying event.</small></div></section>${feed}</div>`}
+ <div class=dash><section>${/arm|compar/.test(q)?'<h3>By treatment arm</h3>'+arms:''}<div class=math><h2>How the count was built</h2>${a.rows.length} roster rows − ${a.rows.length-n} outside safety = <b>${n} eligible</b><br>${b.rows.length} events − ${skipped} excluded − ${kept-y} repeats = <b>${y} distinct people</b><br><small>${n-y} eligible participants have no qualifying event.</small></div></section>${feed}</div>`}
  ${q==='query'?'':query}<section><h3>Evidence &amp; decisions</h3>${log('Investigation steps',steps)}${log('Field mapping',[map])}${held?'':log('Event decisions · '+r.events.length,r.events)+log('Roster decisions · '+r.trace.length,r.trace)}</section>`
  if(q==='exclusions'&&!held)$('answer').querySelectorAll('details')[2].open=true
  $('copyQuery').onclick=async function(){
