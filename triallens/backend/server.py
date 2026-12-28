@@ -1,0 +1,132 @@
+from fastapi import FastAPI, Depends
+from fastapi.responses import JSONResponse
+from contextlib import asynccontextmanager
+import asyncio, pyotp, json, re, datetime
+from security import *
+import triallens66 as ai
+
+def password(p,salt):
+    return hashlib.scrypt(p.encode(),salt=salt.encode(),n=16384,r=8,p=1).hex()
+def expiry(t):
+    return datetime.datetime.fromtimestamp(t,datetime.timezone.utc)
+@asynccontextmanager
+async def lifespan(app):
+    need(env["TL67_PUBLIC_ORIGIN"].startswith("https://") and len(env["TL67_ADMIN_PASSWORD"])>=16 and len(env["TL67_TOTP_SECRET"])>=32)
+    await db.platform_settings.create_index("key",unique=True)
+    for c in [db.sessions,db.reports,db.limits]:
+        await c.create_index("expires",expireAfterSeconds=0)
+    await db.members.update_one({"_id":env["TL67_ADMIN_EMAIL"].lower(),"role":"Admin"},{"$set":dict(org="platform",active=True)},upsert=True)
+    yield
+app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
+app.include_router(ai.router)
+@app.middleware("http")
+async def secure(r,nxt):
+    if r.method!="GET" and not same_origin(r):return JSONResponse({},403)
+    res=await nxt(r)
+    res.headers.update({"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Strict-Transport-Security":"max-age=31536000"})
+    return res
+@app.get("/api/health")
+async def health():
+    await db.command("ping")
+    return {"version":"67"}
+@app.post("/api/login")
+async def login(request:Request):
+    a=await ai.read(request,2048)
+    email=str(a.get("email")).lower().strip()
+    pwd=str(a.get("password",""))
+    now=time.time()
+    need(12<=len(pwd)<=200 and len(email)<=200,400)
+    n=await db.limits.find_one_and_update({"_id":digest(email)+str(int(now//300))},{"$inc":{"n":1},"$set":{"expires":expiry(now+600)}},upsert=True,return_document=True)
+    need(n["n"]<=10,429)
+    u=await db.members.find_one({"_id":email,"active":True})
+    need(u)
+    if u["role"]=="Admin":
+        need(email==env["TL67_ADMIN_EMAIL"].lower() and secrets.compare_digest(pwd.encode(),env["TL67_ADMIN_PASSWORD"].encode()) and pyotp.TOTP(env["TL67_TOTP_SECRET"]).verify(str(a.get("code"))))
+        tick=int(now//30)
+        need((await db.members.update_one({"_id":email,"tick":{"$ne":tick}},{"$set":{"tick":tick}})).modified_count)
+    elif "invite" in u:
+        code=digest(str(a.get("code")))
+        need(code==u["invite"] and u["until"]>now)
+        salt=secrets.token_hex()
+        value=await asyncio.to_thread(password,pwd,salt)
+        need((await db.members.update_one({"_id":email,"invite":code,"active":True},{"$set":dict(salt=salt,value=value),"$unset":{"invite":1}})).modified_count)
+    else:
+        need(secrets.compare_digest(u["value"],await asyncio.to_thread(password,pwd,u["salt"])))
+    token=secrets.token_urlsafe(32)
+    ttl=int(env.get("TL67_SESSION_SECONDS",3600))
+    await db.sessions.insert_one(dict(_id=digest(token),email=email,until=now+ttl,expires=expiry(now+ttl)))
+    await Audit.log(u["org"],email,"login",u["role"])
+    res=JSONResponse({"path":"/admin" if u["role"]=="Admin" else "/workspace"})
+    res.set_cookie("__Host-tl",token,secure=True,httponly=True,samesite="strict",max_age=ttl)
+    return res
+@app.post("/api/logout")
+async def logout(request:Request):
+    await db.sessions.delete_one({"_id":digest(request.cookies.get("__Host-tl",""))})
+    res=JSONResponse({})
+    res.delete_cookie("__Host-tl",secure=True,httponly=True)
+    return res
+@app.get("/api/me")
+async def me(u=Depends(current_identity)):
+    return vars(u)
+@app.post("/api/member")
+async def member(request:Request,u=Depends(current_identity)):
+    need(u.role=="Admin")
+    a=await ai.read(request,1024)
+    email=str(a.get("email")).lower().strip()
+    org=str(a.get("org")).strip().lower()
+    role=a.get("role")
+    need(re.fullmatch(r"[a-z0-9-]{3,60}",org) and org!="platform" and re.fullmatch(r"[^@\s]+@[^@\s]+",email),400)
+    if role=="Revoke":
+        need((await db.members.update_one({"_id":email,"org":org},{"$set":{"active":False}})).modified_count)
+        await db.sessions.delete_many({"email":email})
+        code="Revoked"
+    else:
+        need(role in ("Analyst","Reviewer","Owner"))
+        code=secrets.token_urlsafe(32)
+        try:await db.members.insert_one(dict(_id=email,org=org,role=role,active=True,invite=digest(code),until=time.time()+86400))
+        except ai.DuplicateKeyError:raise HTTPException(409,"Account already exists")
+    await Audit.log(org,u.email,"membership "+role,email)
+    return {"code":code}
+from cryptography.fernet import Fernet
+vault=Fernet(env["TL67_EVIDENCE_KEY"])
+def live(u):
+    need(u.role!="Admin")
+    return {"org":u.org,"until":{"$gt":time.time()}}
+@app.post("/api/reports")
+async def submit(request:Request,u=Depends(current_identity)):
+    live(u)
+    a=await ai.read(request,160000)
+    need(set(a)=={"text"} and isinstance(a["text"],str) and 1<len(a["text"])<=100000,400)
+    text=a["text"]
+    key=secrets.token_hex(12)
+    until=time.time()+86400*int(env.get("TL67_REPORT_DAYS",7))
+    await db.reports.insert_one(dict(_id=key,org=u.org,author=u.email,state="Pending",sha=digest(text),body=vault.encrypt(text.encode()),until=until,expires=expiry(until),created=int(time.time())))
+    await Audit.log(u.org,u.email,"submitted",key+" "+digest(text))
+    return {"id":key}
+@app.get("/api/reports")
+async def history(u=Depends(current_identity)):
+    q=live(u)
+    if u.role=="Analyst":q["author"]=u.email
+    return [r async for r in db.reports.find(q,{"body":0}).sort("created",-1).limit(100)]
+@app.get("/api/reports/{key}")
+async def view(key:str,download:bool=False,u=Depends(current_identity)):
+    r=await db.reports.find_one({**live(u),"_id":key})
+    need(r and (u.role!="Analyst" or r["author"]==u.email))
+    need(not download or r["state"]=="Approved")
+    text=vault.decrypt(r.pop("body")).decode()
+    need(digest(text)==r["sha"])
+    await Audit.log(u.org,u.email,"export" if download else "view",key)
+    return dict(**r,text=text)
+@app.post("/api/reports/{key}")
+async def decide(key:str,request:Request,u=Depends(current_identity)):
+    need(u.role in ("Owner","Reviewer"))
+    a=await ai.read(request,512)
+    need(a.get("state") in ("Approved","Rejected") and isinstance(a.get("sha"),str))
+    result=await db.reports.update_one({**live(u),"_id":key,"author":{"$ne":u.email},"sha":a["sha"],"state":"Pending"},{"$set":{"state":a["state"],"reviewer":u.email,"decided":int(time.time())}})
+    need(result.modified_count,409)
+    await Audit.log(u.org,u.email,a["state"],key+" "+a["sha"])
+    return {"ok":True}
+@app.get("/api/audit")
+async def audit(u=Depends(current_identity)):
+    need(u.role in ("Owner","Admin"))
+    return [r async for r in db.audit.find({"org":u.org},{"_id":0}).sort("at",-1).limit(200)]
