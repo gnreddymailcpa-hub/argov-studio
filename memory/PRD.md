@@ -26,7 +26,14 @@ User choices: report source corrections before applying them; use the built-in T
 - New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
 - New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
 
-## Defect register (not fixed. Codex will fix them in GitHub)
+## Final D9–D10 acceptance (2026-12-28): commit bc0f6fa9aa57e21b4da3c6c4e86b77fc4592129f
+- Imported security.py, workspace.html and verify.py. All 12 files match the commit. Lint passes (pyflakes) with no suppression file
+- D9 PASS: NewStudy age by arm gives North 32.5 and South 38.5. Missing ages are counted and excluded, a missing arm withholds the result, no arm field gives "unavailable", groups under 5 are withheld
+- D10 PASS: unused import removed
+- Offline verify.py PASS. Headache still 4 events in 3 of 12. Zero planning calls and no usage records
+- Stage 67 closed. D1–D10 resolved. Real cloud AI remains BLOCKED
+
+## Defect register (history; D1–D10 resolved in GitHub)
 D1 Corrupted ciphertext returns HTTP 500 (server.py view: Fernet InvalidToken not handled)
 D2 The "Review queries" button does not open the Data queries panel (duplicate id=queue)
 D3 A question about an event that is absent (for example "migraine") returns age statistics instead of 0 or a refusal (workspace.html orchestrate/topics65)

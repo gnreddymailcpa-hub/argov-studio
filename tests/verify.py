@@ -54,6 +54,23 @@ async def main():
             await p.locator('#localAnswer').wait_for()
             assert len(calls)==1 and 'qwen' in (await p.inner_text('#localAnswer')).lower()
             await p.uncheck('#cloud66')
+            await p.fill('#goal','Average age by arm')
+            await p.click('#run')
+            age=await p.inner_text('#localAnswer')
+            assert 'North · mean 32.5' in age and 'South · mean 38.5' in age,age
+            assert 'qualifying events' not in age and age.count('6 included')==2
+            cases=await p.evaluate("""() => {
+              const a={head:['id','safety','arm','age'],rows:Array.from({length:12},(_,i)=>({v:[String(i),'Y',i<6?'X':'Y',String(i+20)]}))}
+              const check=j=>evidenceTool('A',[a,null,[0,1,j]],null,null,true).text
+              const missing=check(-1)
+              a.rows[0].v[3]=''
+              const five=check(2)
+              a.rows[1].v[3]=''
+              return [missing,five,check(2)]
+            }""")
+            assert 'unavailable' in cases[0] and '5 included, 1 missing' in cases[1]
+            assert 'withheld' in cases[2] and 'mean' not in cases[2]
+            print('D9 age by arm, missing mapping, missing ages and small-group hold passed')
             await p.fill('#goal','How common was headache?')
             await p.click('#run')
             assert '4 treatment-emergent' in await p.inner_text('#localAnswer') and len(calls)==1

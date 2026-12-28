@@ -157,6 +157,12 @@ function event65(t,[a,b,c],r){
 }
 async function orchestrate(question,cfg,r,d,token){
  const t=readGoal(question),term=event65(t,cfg,r),results=term?[term]:[]
+ const ageSplit=/\b(ages?|how old)\b/.test(t)&&/\b(arms?|treatment groups?|cohorts?|by treatment|by group)\b/.test(t)
+ if(ageSplit&&!term){
+  const out=evidenceTool('A',cfg,r,d,true,/\bsafety\b/.test(t))
+  previous=question;lastTopic='A';lastTerm=''
+  return {results:[{...out,key:'A',origin:'By treatment arm'}],question,model:'Local age calculation'}
+ }
  const rules={G:/biomarker|pd[ -]?l1/,D:/surviv|censor|kaplan|time.to.event|\bpfs\b|\bos\b|life expectancy/,A:/\bage(s)?\b|how old/,H:/quer(y|ies)|draft|clarif|ask the|what next|next step/,I:/exclu|repeat|counted twice|denominator|left out|reconcil/,C:/tumou?r|response|respond|efficacy|benefit|shrink/,F:/serious|grade|severity|severe|toxic|side effect|relatedness/,E:/trust|quality|integrity|invalid|error|suspicious|reliable|wrong|checkin|anomal|red flag|inconsisten/,B:/safety|adverse|qualifying|events?|arm|treatment group|how many (people|participants|subjects|patients)/,J:/investigat|summari|promising|overview|main finding|stand out/}
  let requested=Object.keys(rules).filter(k=>rules[k].test(t)).filter(k=>!(term&&k==='B'))
  const eventQuestion=/\b(how (common|frequent|often)|incidence of|frequency of|prevalence of|cases of|how many .{0,45}(had|reported|experienced|developed))\b/.test(t)
@@ -204,16 +210,31 @@ async function orchestrate(question,cfg,r,d,token){
 const tools64={
  T:'Named adverse event',A:'Age statistics',B:'Safety counts and treatment arms',C:'Tumour response',D:'Survival and censoring',E:'Data quality and trust',F:'Severity and adverse event terms',G:'PD-L1 biomarker',H:'Draft a query',I:'Exclusions and repeat events',J:'Study overview',K:'Outside supported analysis',Z:'Finish'
 }
-function evidenceTool(key,cfg,r,d){
+function evidenceTool(key,cfg,r,d,split=false,safety=false){
  const [a,b,c]=cfg,record=(text,summary)=>({text,summary})
  switch(key){
  case 'A':{
   let i=a.head.map(norm).findIndex(x=>['age','ageyears','ageinyears'].includes(x))
   if(i<0)return record('Age was not found on the roster.','age unavailable')
-  const xs=a.rows.map(x=>x.v[i]).filter(Boolean)
-  if(xs.length<5||xs.some(v=>!/^\d+(\.\d+)?$/.test(v)||+v>120))return record('Age summary withheld. Check units, numeric values and minimum group size of five.','age held')
-  const ages=xs.map(Number).sort((a,b)=>a-b),n=ages.length
-  return record('All roster rows with age recorded · mean '+(ages.reduce((a,b)=>a+b,0)/n).toFixed(1)+' · median '+((ages[(n-1)>>1]+ages[n>>1])/2)+' in source units. '+n+' included, '+(a.rows.length-n)+' missing. Source '+a.name+'!'+col(i)+'1 ('+a.head[i]+').','age summarized')
+  if(split&&!(c[2]>=0))return record('Age by arm unavailable. Select a treatment arm field on the roster.','arm unavailable')
+  const rows=safety?a.rows.filter(x=>flag(x.v[c[1]])===1):a.rows
+  const groups=new Map()
+  for(const row of rows){
+   const label=split?String(row.v[c[2]]??'').trim():'All roster rows'
+   if(!label)return record('Age by arm withheld. Check missing arm assignments.','age held')
+   if(!groups.has(label))groups.set(label,[])
+   groups.get(label).push(String(row.v[i]??'').trim())
+  }
+  if(!groups.size)return record('No eligible roster rows.','age held')
+  const lines=[]
+  for(const [label,values] of groups){
+   const xs=values.filter(Boolean)
+   if(xs.length<5||xs.some(v=>!/^\d+(\.\d+)?$/.test(v)||+v>120))return record('Age summary withheld. Check units, numeric values and minimum group size of five.','age held')
+   const ages=xs.map(Number).sort((a,b)=>a-b),n=ages.length
+   lines.push(label+' · mean '+(ages.reduce((a,b)=>a+b,0)/n).toFixed(1)+' · median '+((ages[(n-1)>>1]+ages[n>>1])/2)+' in source units. '+n+' included, '+(values.length-n)+' missing.')
+  }
+  const population=split?(safety?'Safety participants':'All roster participants')+' by treatment arm.\n':''
+  return record(population+lines.join('\n')+'\nSource '+a.name+'!'+col(i)+'1 ('+a.head[i]+')'+(split?' grouped by '+col(c[2])+'1 ('+a.head[c[2]]+')':'')+'.','age summarized')
  }
  case 'B':return record(r.y+' of '+r.n+ ' in the safety group ('+pct(r.y,r.n)+') had qualifying events. '+r.kept+' qualifying rows.\n'+[...r.groups].map(([k,g])=>k+' · '+g.y+'/'+g.n+' ('+pct(g.y,g.n)+')').join('\n'),'safety reconciled')
  case 'C':return record(d.response.map(h=>h.k+' · '+h.y+'/'+h.n+' recorded a partial response ('+pct(h.y,h.n)+'). '+h.total+' assigned.').join('\n')+'\nRecorded at an included visit. No confirmed response rate or benefit inference.',d.response.some(x=>x.y===x.n)?'all evaluable responded in an arm, verify eligibility':'response summarized')
@@ -234,7 +255,7 @@ function answer64(plan,d){
  d.text+='\nLocal tool results · '+plan.model+'\n'+data
  const box=document.createElement('section');box.id='localAnswer'
  box.style.borderLeft='5px solid #663acb'
- box.innerHTML='<div class=tag>Evidence · '+esc(plan.model)+'</div><h2>'+esc(plan.question)+'</h2>'+plan.results.map(x=>'<h3>'+esc(x.origin+' · '+tools64[x.key])+'</h3><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(x.text)+'</div>').join('')+'<p><b>'+esc(d.decision)+' · '+esc(d.survival)+'</b></p><small>Whole-study results. Verify the selected checks and source cells below.</small><label>Ask a follow-up<input id=follow maxlength=250 autocomplete=off spellcheck=false placeholder="What should we check next?"></label><button class=go id=ask>Ask follow-up</button>'
+ box.innerHTML='<div class=tag>Evidence · '+esc(plan.model)+'</div><h2>'+esc(plan.question)+'</h2>'+plan.results.map(x=>'<h3>'+esc(x.origin+' · '+tools64[x.key])+'</h3><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(x.text)+'</div>').join('')+'<p><b>'+esc(d.decision)+' · '+esc(d.survival)+'</b></p><small>Verify the selected checks and source cells below.</small><label>Ask a follow-up<input id=follow maxlength=250 autocomplete=off spellcheck=false placeholder="What should we check next?"></label><button class=go id=ask>Ask follow-up</button>'
  if($('draftQuery')?.matches(':first-child'))$('draftQuery').after(box);else $('answer').prepend(box)
  $('ask').onclick=()=>{const text=$('follow').value.trim();if(!text)return;$('goal').value=text;run()}
  if(policy?.followups===false){$('follow').parentElement.hidden=true;$('ask').hidden=true}
