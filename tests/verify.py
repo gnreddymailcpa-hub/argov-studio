@@ -3,14 +3,22 @@ from cryptography.fernet import Fernet
 from mongomock_motor import AsyncMongoMockClient
 from playwright.async_api import async_playwright
 url='https://demo.test'
-os.environ.update(MONGO_URL='mongodb://localhost',DB_NAME='test',TL67_PUBLIC_ORIGIN=url,TL67_EVIDENCE_KEY=Fernet.generate_key().decode(),TL67_ADMIN_EMAIL='admin@test.org',TL67_ADMIN_PASSWORD='synthetic-test-only',TL67_TOTP_SECRET=pyotp.random_base32(),TL67_CF_ACCOUNT_ID='a'*32,TL67_CF_API_TOKEN='fake',TL67_FREE_ACCOUNT_CONFIRMED='yes')
+os.environ.update(MONGO_URL='mongodb://localhost',DB_NAME='test',TL67_PUBLIC_ORIGIN=url,TL67_EVIDENCE_KEY=Fernet.generate_key().decode(),TL67_ADMIN_EMAIL='admin@test.org',TL67_ADMIN_PASSWORD='synthetic-test-only',TL67_TOTP_SECRET=pyotp.random_base32(),TL67_CF_ACCOUNT_ID='a'*32,TL67_CF_API_TOKEN='fake',TL67_FREE_ACCOUNT_CONFIRMED='yes',TL67_KILL_SWITCH='off',TL68_VERIFIED_FREE_MODEL='@cf/qwen/qwen3.8-27b',TL67_QWEN_MODELS='@cf/qwen/qwen3.8-27b,qwen/qwen3-32b:free')
 import server as s,security
 db=s.db=security.db=s.ai.db=AsyncMongoMockClient().test
 calls=[]
-async def fake(settings,ids):
-    calls.append(ids)
-    return json.dumps([next(iter(s.ai.TOOLS))])
-s.ai.provider=fake
+def intercept(req):
+    data=json.loads(req.content)
+    calls.append(data)
+    assert all(v not in str(data) for v in ('ZZPRIVATE','NewStudy','Headache','North','Patients!'))
+    assert req.url.host in ('api.cloudflare.com','openrouter.ai')
+    if req.url.host=='openrouter.ai':
+        assert data['model'].endswith(':free') and not data['provider']['allow_fallbacks']
+        assert all(v==0 for v in data['provider']['max_price'].values())
+    second='Review this proposed' in data['messages'][0]['content']
+    answer='["D","E"]' if second else '["D"]'
+    return httpx.Response(200,json={'choices':[{'message':{'content':answer}}]})
+s.ai.transport_client=lambda **kw:httpx.AsyncClient(transport=httpx.MockTransport(intercept),**kw)
 def client():
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=s.app),base_url=url+'/api/',headers={'origin':url})
 async def login(c,email,code):
@@ -52,7 +60,9 @@ async def main():
             async with p.expect_file_chooser() as fc:await p.click('#launch')
             await (await fc.value).set_files('tests/NewStudy.xlsx')
             await p.locator('#localAnswer').wait_for()
-            assert len(calls)==1 and 'qwen' in (await p.inner_text('#localAnswer')).lower()
+            assert len(calls)==2 and 'qwen' in (await p.inner_text('#localAnswer')).lower()
+            assert 'Reviewed by Qwen' in await p.inner_text('#localAnswer')
+            assert 'Qwen plan · Data quality' in await p.inner_text('#localAnswer')
             await p.uncheck('#cloud66')
             await p.fill('#goal','Average age by arm')
             await p.click('#run')
@@ -73,7 +83,7 @@ async def main():
             print('D9 age by arm, missing mapping, missing ages and small-group hold passed')
             await p.fill('#goal','How common was headache?')
             await p.click('#run')
-            assert '4 treatment-emergent' in await p.inner_text('#localAnswer') and len(calls)==1
+            assert '4 treatment-emergent' in await p.inner_text('#localAnswer') and len(calls)==2
             assert await p.evaluate('document.body.scrollWidth<=innerWidth')
             await p.click('#questions')
             assert await p.evaluate("document.querySelector('details#queue').open && document.querySelectorAll('#queue').length===1")
@@ -118,7 +128,56 @@ async def main():
         await p.click('[data-id]')
         async with p.expect_download() as dl:await p.click('#exportFile')
         assert s.digest((await (await dl.value).path()).read_text())==x['sha']
+        import io, openpyxl
+        w=openpyxl.Workbook()
+        events=w.active
+        events.title='ADAE'
+        events.append(['AETERM','TRTEMFL','USUBJID'])
+        people=w.create_sheet('ADSL')
+        people.append(['TRT01A','SAFFL','AGE','USUBJID'])
+        for i in range(17):
+            people.append(['Blue' if i<8 else 'Gold','Y' if i!=16 else 'N',45+i,'S'+str(i)])
+        for i in [1,1,3,9,11,14,16]:
+            events.append(['Dizziness','Y','S'+str(i)])
+        events.append(['Dizziness','N','S4'])
+        buf=io.BytesIO()
+        w.save(buf)
+        await p.reload()
+        await p.locator('#consent66').wait_for()
+        await p.fill('textarea','How common was dizziness?')
+        async with p.expect_file_chooser() as fc:await p.click('#launch')
+        await (await fc.value).set_files(dict(name='new.xlsx',mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer=buf.getvalue()))
+        await p.locator('#localAnswer').wait_for()
+        text=await p.inner_text('#localAnswer')
+        assert '6 treatment-emergent events in 5 of 16' in text and 'Reviewed by Qwen' in text,text
+        assert 'Dizziness' not in str(calls) and len(calls)==4
+        print('Generated alternate workbook, reordered columns, repeats and two exclusions passed')
         assert not errors
         await br.close()
         print('Tenant isolation, self-approval refusal, altered digest, replay, independent review and browser export passed')
+    os.environ['TL68_OPENROUTER_KEY']='fake'
+    os.environ['TL68_VERIFIED_FREE_MODEL']='qwen/qwen3-32b:free'
+    v.update(revision=1,model='qwen/qwen3-32b:free',minute=15,daily=15)
+    assert (await admin.post('triallens/admin',json=v)).status_code==200
+    payload={'concepts':[1,2],'revision':2}
+    assert (await a.post('triallens/plan',json=payload)).json()['tools']==['D','E']
+    assert not s.ai.ready('qwen/qwen3-32b')
+    assert (await a.post('triallens/plan',json=dict(payload,concepts=[999]))).status_code==400
+    assert (await a.post('triallens/plan',json=dict(payload,revision=1))).status_code==409
+    for bad in ('["A","A"]','["upload"]','garbage','["B","C","D"]'):
+        async def malformed(*args):
+            return bad
+        s.ai.provider=malformed
+        assert (await a.post('triallens/plan',json=payload)).status_code==503
+    async def stop(*args):
+        os.environ['TL67_KILL_SWITCH']='on'
+        return '["B"]'
+    s.ai.provider=stop
+    assert (await a.post('triallens/plan',json=payload)).status_code==409
+    assert (await a.post('triallens/plan',json=payload)).status_code==409
+    os.environ['TL67_KILL_SWITCH']='off'
+    v.update(revision=2,daily=1)
+    assert (await admin.post('triallens/admin',json=v)).status_code==200
+    assert (await a.post('triallens/plan',json=dict(payload,revision=3))).status_code==429
+    print('Both intercepted routes, plan review, privacy, invalid outputs, stale policy, kill switch and quota passed')
 asyncio.run(main())

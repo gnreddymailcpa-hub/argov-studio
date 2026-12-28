@@ -28,7 +28,7 @@ def cookie_attrs(r):
 # 67A health and headers
 c = client()
 r = c.get("health")
-check("health version 67", r.status_code == 200 and r.json() == {"version": "67"})
+check("health version 68", r.status_code == 200 and r.json() == {"version": "68"})
 check("API security headers", all(k in r.headers for k in ["strict-transport-security", "x-content-type-options", "referrer-policy", "cache-control"]), r.headers.get("strict-transport-security"))
 
 # 67I origin checks

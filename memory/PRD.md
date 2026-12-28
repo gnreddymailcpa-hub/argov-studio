@@ -26,7 +26,14 @@ User choices: report source corrections before applying them; use the built-in T
 - New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
 - New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
 
-## Final D9–D10 acceptance (2026-12-28): commit bc0f6fa9aa57e21b4da3c6c4e86b77fc4592129f
+## Stage 68 (2026-12-28): commit 48c3072c7e4b6fa102ec1d295f9c65bd894f52b3 (rollback bc0f6fa)
+- All 12 files match the GitHub blobs. Health returns 68. Kill switch on. Offline verify.py PASS, including both intercepted Qwen adapters and the two-pass plan
+- hosted_acceptance.py 81/81. Hosted UI: NewStudy (headache 4 events in 3 of 12) and the ADAE/ADSL case (6 events in 5 of 16)
+- Executive and scientific report sections PASS. Exact export PASS. Tenant isolation PASS. Trust Centre PASS. Admin refuses to enable cloud planning PASS. Layouts at 390/768/1440 PASS
+- Provider readiness: OpenRouter has no Qwen :free model (14 free IDs, none Qwen) → BLOCKED. Cloudflare Workers Free lists @cf/qwen/qwen3.8-27b, but it needs the user's own dedicated free account → BLOCKED
+- New: S68-1 the admin refusal shows a generic "Conflict" message. S68-2 the OpenRouter cost guard allows the request when usage.cost is missing
+
+## Stage 67 final D9–D10 acceptance (2026-12-28): commit bc0f6fa9aa57e21b4da3c6c4e86b77fc4592129f
 - Imported security.py, workspace.html and verify.py. All 12 files match the commit. Lint passes (pyflakes) with no suppression file
 - D9 PASS: NewStudy age by arm gives North 32.5 and South 38.5. Missing ages are counted and excluded, a missing arm withholds the result, no arm field gives "unavailable", groups under 5 are withheld
 - D10 PASS: unused import removed
