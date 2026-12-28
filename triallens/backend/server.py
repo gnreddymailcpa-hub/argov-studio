@@ -40,7 +40,7 @@ async def secure(r,nxt):
 @app.get("/api/health")
 async def health():
     await db.command("ping")
-    return {"version":"67"}
+    return {"version":"68"}
 @app.post("/api/login")
 async def login(request:Request):
     a=await ai.read(request,2048)

@@ -25,6 +25,7 @@ TOOLS = manifest["tools"]
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     revision: int = Field(ge=0)
+    review_plan: bool = True
     enabled: bool
     cloud_default: bool
     model: str = Field(max_length=90)
@@ -41,16 +42,20 @@ class Settings(BaseModel):
 
 
 def profiles():
-    return [m.strip() for m in os.getenv("TL67_QWEN_MODELS", manifest["defaults"]["model"]).split(",")
-            if re.fullmatch(r"@cf/qwen/[a-z0-9.-]{2,64}", m.strip())]
+    choices = os.getenv("TL67_QWEN_MODELS", manifest["defaults"]["model"]+",qwen/qwen3-32b:free")
+    return [m for m in dict.fromkeys(x.strip() for x in choices.split(","))
+            if re.fullmatch(r"(@cf/qwen/[a-z0-9.-]{2,64}|qwen/qwen[a-z0-9.-]{2,64}:free)", m)]
 
 
-def ready():
+def ready(model):
+    if (os.getenv("TL67_KILL_SWITCH") != "off" or model not in profiles()
+            or os.getenv("TL68_VERIFIED_FREE_MODEL") != model):
+        return False
+    if model.endswith(":free"):
+        return bool(os.getenv("TL68_OPENROUTER_KEY","").strip())
     return bool(os.getenv("TL67_FREE_ACCOUNT_CONFIRMED") == "yes"
-                and os.getenv("TL67_KILL_SWITCH", "off") == "off"
                 and re.fullmatch("[0-9a-fA-F]{32}", os.getenv("TL67_CF_ACCOUNT_ID", ""))
-                and os.getenv("TL67_CF_API_TOKEN", "").strip()
-                and profiles())
+                and os.getenv("TL67_CF_API_TOKEN", "").strip())
 
 
 def out(data, status=200):
@@ -88,7 +93,7 @@ async def read(request, maximum):
 
 
 def active(s):
-    return s.enabled and ready() and s.model in profiles()
+    return s.enabled and ready(s.model) and s.model in profiles()
 
 
 def period():
@@ -100,7 +105,7 @@ async def config(user=Depends(current_identity)):
     s = await load()
     return out(dict(cloud=active(s), default_on=s.cloud_default, revision=s.revision, examples=s.examples,
                     samples=s.samples, followups=s.followups, browser=s.local_browser_ai,
-                    timeout=s.timeout, model=s.model if active(s) else None))
+                    review_plan=s.review_plan, timeout=s.timeout, model=s.model if active(s) else None))
 
 
 @router.api_route("/admin", methods=["GET", "POST"])
@@ -114,7 +119,7 @@ async def admin(request: Request, ident=Depends(current_identity)):
             raise HTTPException(400, "Review the settings and limits.") from None
         if any(not q.strip() or len(q) > 180 or not q.isprintable() for q in s.examples):
             raise HTTPException(400, "Provide short public examples.")
-        if s.enabled and (not ready() or s.model not in profiles()):
+        if s.enabled and (not ready(s.model) or s.model not in profiles()):
             raise HTTPException(409, "Check provider secrets, approved models and free account confirmation.")
         old = s.revision
         s.revision += 1
@@ -129,7 +134,7 @@ async def admin(request: Request, ident=Depends(current_identity)):
     s = await load()
     stats = await db.platform_settings.find_one({"key": "tl66_day"}) or {}
     v = stats.get("value", {})
-    return out(dict(settings=s.model_dump(), profiles=profiles(), configured=ready(),
+    return out(dict(settings=s.model_dump(), profiles=profiles(), configured=ready(s.model),
                     active=active(s), attempts=v.get("count", 0) if v.get("period") == period() else 0))
 
 
@@ -147,21 +152,43 @@ async def reserve(key, bucket, limit):
     return bool(result.modified_count)
 
 
-async def provider(s, concepts):
-    account = os.environ["TL67_CF_ACCOUNT_ID"]
-    url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions"
-    # Both messages are built from server-owned strings only.
-    system = ("Choose the best read-only clinical analysis tools. Order by relevance. "
-              f"Priority: {s.priority}. Return ONLY a JSON array of one to {s.max_tools} unique tool keys. "
-              "Never generate clinical answers. Tools: " + json.dumps(TOOLS))
+# Separate transport factory makes offline interception possible without a live key.
+transport_client = httpx.AsyncClient
+
+
+async def provider(s, concepts, draft=None):
+    free_route = s.model.endswith(":free")
+    if free_route:
+        url = "https://openrouter.ai/api/v1/chat/completions"
+        key = os.environ["TL68_OPENROUTER_KEY"]
+    else:
+        account = os.environ["TL67_CF_ACCOUNT_ID"]
+        url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions"
+        key = os.environ["TL67_CF_API_TOKEN"]
+    instruction = "Plan an investigation. Select primary checks first."
+    if draft:
+        instruction = ("Review this proposed tool order " + json.dumps(draft) +
+                       ". Replace irrelevant checks. Include verification or a query when useful. "
+                       "Return the entire revised plan.")
+    system = (instruction + f" Priority {s.priority}. Return ONLY a JSON array of 1 to "
+              f"{s.max_tools} unique single-letter keys. Never generate clinical answers. "
+              "Choose from " + json.dumps(TOOLS))
     message = "Question topics: " + ", ".join(WORDS[k][0] for k in concepts)
-    body = {"model": s.model, "messages": [{"role":"system","content":system},{"role":"user","content":message}],
-            "temperature":0, "max_tokens":s.tokens, "stream":False,
-            "chat_template_kwargs":{"enable_thinking":False}}
-    async with httpx.AsyncClient(timeout=s.timeout, follow_redirects=False, trust_env=False) as client:
-        res = await client.post(url, headers={"Authorization":"Bearer "+os.environ["TL67_CF_API_TOKEN"]}, json=body)
+    body = {"model":s.model,"messages":[{"role":"system","content":system},{"role":"user","content":message}],
+            "temperature":0,"max_tokens":s.tokens,"stream":False}
+    if free_route:
+        body["provider"] = {"allow_fallbacks":False, "data_collection":"deny",
+                            "max_price":{"prompt":0,"completion":0,"request":0}}
+        body["reasoning"] = {"enabled":False}
+    else:
+        body["chat_template_kwargs"] = {"enable_thinking":False}
+    async with transport_client(timeout=s.timeout, follow_redirects=False, trust_env=False) as client:
+        res = await client.post(url,headers={"Authorization":"Bearer "+key},json=body)
         res.raise_for_status()
-        return res.json()["choices"][0]["message"]["content"]
+        reply=res.json()
+        if free_route and reply.get("usage",{}).get("cost",0) != 0:
+            raise ValueError()
+        return reply["choices"][0]["message"]["content"]
 
 
 @router.post("/plan")
@@ -176,18 +203,28 @@ async def plan(request: Request, user=Depends(current_identity)):
     s = await load()
     if payload["revision"] != s.revision or not active(s):
         return out({"fallback":True}, 409)
-    if not await reserve("tl66_min", int(time.time())//60, s.minute) or not await reserve("tl66_day", period(), s.daily):
-        return out({"fallback":True}, 429)
-    try:
-        raw = await asyncio.wait_for(provider(s, ids), s.timeout)
-        if not isinstance(raw,str) or len(raw)>120:
-            raise ValueError()
-        keys=json.loads(raw)
-        if (not isinstance(keys,list) or not 1<=len(keys)<=s.max_tools or
-                any(not isinstance(k,str) or k not in TOOLS for k in keys) or len(set(keys))!=len(keys)):
-            raise ValueError()
-    except (ValueError, KeyError, IndexError, TypeError, httpx.HTTPError, asyncio.TimeoutError):
-        return out({"fallback":True}, 503)
-    if not active(s) or (await load()).revision != s.revision:
-        return out({"fallback":True},409)
-    return out({"tools":keys,"revision":s.revision})
+    need_rounds = 2 if s.review_plan else 1
+    draft = None
+    for turn in range(need_rounds):
+        if not active(s) or (await load()).revision != s.revision:
+            return out({"fallback":True},409)
+        if not await reserve("tl66_min", int(time.time())//60, s.minute) or not await reserve("tl66_day", period(), s.daily):
+            return out({"fallback":True},429)
+        await Audit.log(user.org,user.email,"planning attempt",f"{s.model} r{s.revision} step {turn+1}")
+        try:
+            raw = await asyncio.wait_for(provider(s,ids,draft),s.timeout)
+            if not isinstance(raw,str) or len(raw)>120:
+                raise ValueError()
+            keys=json.loads(raw)
+            if (not isinstance(keys,list) or not 1<=len(keys)<=s.max_tools or
+                    any(not isinstance(k,str) or k not in TOOLS for k in keys) or len(set(keys))!=len(keys)):
+                raise ValueError()
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError, httpx.HTTPError, asyncio.TimeoutError):
+            return out({"fallback":True},503)
+        await current_identity(request)
+        if not active(s) or (await load()).revision != s.revision:
+            return out({"fallback":True},409)
+        if turn == 0:
+            draft = keys
+    await Audit.log(user.org,user.email,"planning complete",f"r{s.revision} steps {need_rounds}")
+    return out({"tools":keys,"draft":draft,"rounds":need_rounds,"revision":s.revision})

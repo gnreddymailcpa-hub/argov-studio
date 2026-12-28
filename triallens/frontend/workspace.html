@@ -83,7 +83,7 @@ async function configure(){
  }
  if(policy?.cloud){localOnly=!v.default_on;$('consentRow').hidden=false;$('consent66').checked=!localOnly;$('consent66').onchange=()=>localOnly=!$('consent66').checked}
  const msg=$('privacy66')
- if(msg)msg.textContent=policy?.cloud?'Cloud planning available · Only general question topics leave this browser.':'Local analysis · No cloud inference'
+ if(msg)msg.textContent=policy?.cloud?'Qwen via '+(policy.model.endsWith(':free')?'OpenRouter':'Cloudflare')+' · '+(policy.review_plan?'Two planning passes':'One planning pass')+' · General topics only':'Local analysis · No cloud inference'
 }
 async function cloudPlan(t,token){
  if(!policy?.cloud||!$('cloud66')?.checked)return null
@@ -92,9 +92,10 @@ async function cloudPlan(t,token){
  if(!concepts.length)return null
  const revision=policy.revision
  show('Requesting a plan from general topics only…')
- const response=await gateway('plan',{revision,concepts:concepts.slice(0,12)},(policy.timeout+2)*1000)
+ const response=await gateway('plan',{revision,concepts:concepts.slice(0,12)},(policy.timeout*(policy.review_plan?2:1)+3)*1000)
  if(epoch!==token||!$('cloud66')?.checked||response?.revision!==revision||!Array.isArray(response.tools)||!response.tools.length||response.tools.length>3||!response.tools.every(x=>typeof x==='string'&&/^[A-J]$/.test(x)))return []
- return response.tools
+ if(!Array.isArray(response.draft)||!response.draft.every(k=>typeof k==='string'&&/^[A-J]$/.test(k))||response.rounds!==(policy.review_plan?2:1))return []
+ return Object.assign(response.tools,{draft:response.draft,rounds:response.rounds})
 }
 
 let previous='',lastTopic='',lastTerm=''
@@ -182,10 +183,22 @@ async function orchestrate(question,cfg,r,d,token){
   if(key==='C'&&!d.response.length||key==='G'&&!d.markers.length){out.text='Required fields are missing or held. No estimate available.';out.summary='unavailable'}
   results.push({...out,key,origin})
  }
- requested.slice(0,2).forEach(k=>add(k,'Requested'))
  const routed=await cloudPlan(t,token)
  if(token!==epoch)return
- if(routed?.length)for(const k of routed){if(results.length<3)add(k,'Cloud plan')}
+ const trace=[]
+ if(routed?.length){
+  const labels=keys=>keys.map(k=>tools64[k]).join(' → ')
+  trace.push('Proposed by Qwen · '+labels(routed.draft))
+  if(routed.rounds===2)trace.push('Reviewed by Qwen · '+labels(routed))
+  for(const k of routed)add(k,'Qwen plan')
+ }else if(routed)trace.push('Planning unavailable · local checks only')
+ requested.slice(0,2).forEach(k=>add(k,'Requested'))
+ if(d.invalid.length||d.tasks.length){
+  add('E','Local verification')
+  add('H','Review required')
+  trace.push('Review flags · '+d.tasks.length+' queries, '+d.invalid.length+' invalid cells')
+ }
+ trace.push('Safety count reconciled against roster and event rows')
  let used=false
  const allowed='ABCDEFGHIJK'.split(''),choices=ks=>ks.map(k=>k+' '+tools64[k]).join(', ')
  const clean=t.replace(/[<>|]/g,' ')
@@ -205,7 +218,7 @@ async function orchestrate(question,cfg,r,d,token){
   add(next||keys[0],next?'Browser model':'Related check')
  }
  previous=question;lastTopic=first==='T'?'B':first;lastTerm=term?.name||''
- return {results,question,model:routed?.length?'Qwen · '+policy.model:routed?'Cloud unavailable · local fallback':used?'Browser LLM + verified tools':'Local language matching + tools'}
+ return {results,trace,question,model:routed?.length?'Qwen · '+policy.model:routed?'Cloud unavailable · local fallback':used?'Browser LLM + verified tools':'Local language matching + tools'}
 }
 const tools64={
  T:'Named adverse event',A:'Age statistics',B:'Safety counts and treatment arms',C:'Tumour response',D:'Survival and censoring',E:'Data quality and trust',F:'Severity and adverse event terms',G:'PD-L1 biomarker',H:'Draft a query',I:'Exclusions and repeat events',J:'Study overview',K:'Outside supported analysis',Z:'Finish'
@@ -252,10 +265,17 @@ function answer64(plan,d){
  if(!plan)return
  const data=plan.results.map(x=>tools64[x.key]+' · '+x.text).join('\n')
  d.audit.push(new Date().toISOString()+' · '+plan.model+' · '+plan.results.map(x=>x.origin+' · '+tools64[x.key]).join(' → '))
- d.text+='\nLocal tool results · '+plan.model+'\n'+data
+ const trail=(plan.trace||[]).concat('Checks run · '+plan.results.map(x=>tools64[x.key]).join(' → '))
+ const brief=['Executive brief · descriptive use only',d.headline||'Safety review',d.decision,d.survival,
+  d.tasks.length?'Next review · '+d.tasks[0].body:'Verify source records before release.'].join('\n')
+ d.text=brief+'\n\nScientific evidence\n'+d.text+'\nInvestigation record · '+plan.model+'\n'+trail.join('\n')+'\n'+data
  const box=document.createElement('section');box.id='localAnswer'
  box.style.borderLeft='5px solid #663acb'
  box.innerHTML='<div class=tag>Evidence · '+esc(plan.model)+'</div><h2>'+esc(plan.question)+'</h2>'+plan.results.map(x=>'<h3>'+esc(x.origin+' · '+tools64[x.key])+'</h3><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(x.text)+'</div>').join('')+'<p><b>'+esc(d.decision)+' · '+esc(d.survival)+'</b></p><small>Verify the selected checks and source cells below.</small><label>Ask a follow-up<input id=follow maxlength=250 autocomplete=off spellcheck=false placeholder="What should we check next?"></label><button class=go id=ask>Ask follow-up</button>'
+ const activity=document.createElement('details')
+ activity.open=true
+ activity.innerHTML='<summary>Investigation activity</summary><ol>'+trail.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol>'
+ box.querySelector('h2').after(activity)
  if($('draftQuery')?.matches(':first-child'))$('draftQuery').after(box);else $('answer').prepend(box)
  $('ask').onclick=()=>{const text=$('follow').value.trim();if(!text)return;$('goal').value=text;run()}
  if(policy?.followups===false){$('follow').parentElement.hidden=true;$('ask').hidden=true}
@@ -768,7 +788,7 @@ $('close').onclick=()=>$('panel').close()
 $('panel').onclose=()=>{if(!$('panel').open)$('inside').replaceChildren()}
 $('trust').onclick=()=>{
  modal(`<div class=tag>Argov Trust Centre</div><h2>Can you reproduce the decision?</h2><p>Run two in-memory challenges without changing your study.</p><button id=test class=go>Run both checks</button><p role=status id=result></p>
- <details open><summary>Privacy and human oversight</summary>Workbook processing stays in this tab. The app keeps the workbook, raw question, labels and results in this browser until you explicitly submit a draft for review. With cloud planning on, the server receives predefined topic codes and a configuration revision. Cloudflare Workers AI receives generic topics and tool descriptions. The host sees normal network metadata. Clear the cloud checkbox to use local analysis. It never requests a model download. Use synthetic data only. Clear study drops the current session references. Downloaded text stays on your device. Anyone with this offline copy can approve a download.</details>
+ <details open><summary>Privacy and human oversight</summary>Workbook processing stays in this tab. The app keeps the workbook, raw question, labels and results in this browser until you explicitly submit a draft for review. With cloud planning on, the server receives predefined topic codes and a configuration revision. Cloudflare or OpenRouter receives generic topics, tool descriptions and optionally the initial tool order. Each pass uses one quota slot. The host sees normal network metadata. Clear the cloud checkbox to use local analysis. It never requests a model download. Use synthetic data only. Clear study drops the current session references. Downloaded text stays on your device. A different authorized reviewer must approve a submitted draft before export.</details>
  <details open><summary>Transparency and reliability</summary>Qwen can suggest read-only checks from topic labels. It cannot change a calculation, release a report or clear a hold. If unavailable, TrialLens continues with local English language matching. When available, a preinstalled browser model can choose a related read-only check. The model sees question text and fixed status descriptions, never workbook rows. Without it, local language matching and follow-up rules continue. A question may be misunderstood. Confirm the selected analysis. Every supported question triggers whole-study checks. Recorded partial responses are descriptive. Kaplan–Meier uses source time units, code 0 for an event and 1 for censoring. Calculations are deterministic. A cloud label means a valid plan was received. Ambiguous identity and flags stop release. Human review must confirm field meanings, study scope and data quality.</details>
  <details><summary>OECD principles and UAE AI Charter</summary><p><b>Transparency and explainability</b> · Check the interpreted goal, mapped fields and cell references. The classifier can misunderstand wording.</p><p><b>Safety and accountability</b> · Ambiguous IDs withhold counts. A person reviews the draft before export. Independent review and export decisions are logged.</p><p><b>Privacy</b> · Analysis runs locally. No study storage on a server. Downloads remain on your device. Never enter real clinical records.</p><p><b>Outstanding work</b> · Bias assessment, security assessment and independent clinical validation.</p></details><p>Self-assessment against <a href="https://oecd.ai/en/ai-principles" target=_blank rel=noreferrer>OECD AI Principles</a> and the <a href="https://ai.gov.ae/wp-content/uploads/2024/07/UAEAI-Methaq-EN2-3.pdf" target=_blank rel=noreferrer>UAE AI Charter</a>. No certification or endorsement. No claim of clinical validation or bias testing.</p>`)
  $('test').onclick=()=>{let [x,y]=[false,true].map(b=>analyze([...sample(b),[0,1,2,0,1]]));$('result').textContent=!x.issues.length&&x.y===10&&x.n===20&&x.kept===13&&y.issues[0]?.includes('A3')?'Passed · 10 of 20 from 13 qualifying events. Passed · Duplicate at ADSL!A3 triggers a hold.':'Check failed. Stop review.'}
