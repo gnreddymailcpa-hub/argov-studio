@@ -1,0 +1,37 @@
+# Argov TrialLens: Stage 67 hosted acceptance (PRD / handoff)
+
+## Original problem statement
+STAGE 67 — ARGOV TRIALLENS ENTERPRISE SAAS HOSTED ACCEPTANCE. Create a NEW standalone Emergent application named Argov TrialLens from https://github.com/gnreddymailcpa-hub/argov-studio, branch triallens-stage67, commit 31aab20383ae5fb15343e12e689581b92bbf82a0. Import ONLY triallens/. Stages 67A–67J: setup, authentication with admin MFA, two isolated tenants (Championship, Partner-Test) with Owner/Analyst/Reviewer, managed AI policy with TL67_KILL_SWITCH=on and no provider credentials, Excel investigation (NewStudy.xlsx plus an unseen workbook), evidence and approval, Trust Centre, UX routes at 390/768/1440, security, final acceptance. Max 30 credits, zero paid AI, no deployment, no invitations. Do not silently modify app code; report corrections first.
+
+User choices: report source corrections before applying them; use the built-in TrialLens auth and MFA; workbook at tests/NewStudy.xlsx.
+
+## Architecture (as imported, unmodified)
+- frontend/: Node http server (server.js) on 3000 serving index.html and workspace.html with CSP/HSTS headers
+- backend/: FastAPI (server.py, security.py, triallens66.py) on 8001, MongoDB via MONGO_URL/DB_NAME
+- Hosting config only: supervisor uvicorn gets `--env-file /app/backend/.env` because the source does not load .env
+
+## Implemented (2026-12-28)
+- 12/12 source files match the pinned commit (SHA-256)
+- Generated secrets in backend/.env (never printed): admin password, TOTP, Fernet key; kill switch on
+- Provisioned 6 synthetic accounts plus the admin. Passwords are in /app/memory/synthetic_accounts.json (chmod 600)
+- tests/hosted_acceptance.py: 76/76 PASS against the hosted origin
+- tests/make_unseen.py writes UnseenStudy.xlsx, UnseenStudy_malformed.xlsx and unseen_expected.json
+- Browser flows and screenshots are saved in tests/screenshots/
+
+## Defect register (not fixed. Codex will fix them in GitHub)
+D1 Corrupted ciphertext returns HTTP 500 (server.py view: Fernet InvalidToken not handled)
+D2 The "Review queries" button does not open the Data queries panel (duplicate id=queue)
+D3 A question about an event that is absent (for example "migraine") returns age statistics instead of 0 or a refusal (workspace.html orchestrate/topics65)
+D4 At 761–930 px there is no visible sign-out in the workspace (#reset is hidden)
+D5 decide() approves on the stored digest without decrypting. Export still refuses an altered body
+D6 Event-term detection accepts only aedecod/aeterm/eventterm, and only one event sheet is used
+D7 Failed evidence submission leaves the Submit button disabled
+D8 No indexes on reports(org,created), audit(org,at) or sessions.email
+
+## Backlog
+P0: Codex fixes D1–D4 in GitHub, then re-import and re-run hosted_acceptance.py
+P1: production secrets in the platform secret store, a least-privilege DB user, TTL/backup verification
+P2: live Qwen stays BLOCKED until separately authorised
+
+## Next tasks
+Wait for Codex source corrections. Do not deploy without approval.
