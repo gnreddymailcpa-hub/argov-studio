@@ -163,7 +163,7 @@ async def main():
             req=route.request
             if req.url==url+'/admin':
                 return await route.fulfill(path='frontend/index.html',content_type='text/html')
-            assert req.url==url+'/api/triallens/admin'
+            assert req.url in (url+'/api/triallens/admin',url+'/api/access-mode')
             res=await admin.request(req.method,req.url,content=req.post_data,headers={'Content-Type':'application/json'})
             await route.fulfill(status=res.status_code,body=res.text,content_type='application/json')
         await panel.route('**/*',admin_route)

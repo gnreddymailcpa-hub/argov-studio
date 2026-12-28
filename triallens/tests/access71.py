@@ -20,16 +20,24 @@ env.update(TL_ENVIRONMENT="preproduction", TL71_EAT_ORIGIN=url,
            TL67_EVIDENCE_KEY=Fernet.generate_key().decode(),
            DB_NAME="cpvia_eat_test", MONGO_URL="mongodb://localhost")
 
-async def main():
+async def main(shared=False):
     import server as s
     import security
+    if shared:
+        env.update(TL_ENVIRONMENT='shared', DB_NAME='existing', TL71_TEMP_PASSWORD_LOGIN='on')
     db = s.db = security.db = s.ai.db = AsyncMongoMockClient().test
     def client():
         return httpx.AsyncClient(transport=httpx.ASGITransport(app=s.app),
                                  base_url=url+'/api/', headers={'origin':url})
     async with s.lifespan(s.app), client() as admin, client() as tester, client() as prod:
         account = dict(email=admin_email, password=env['TL67_ADMIN_PASSWORD'])
+        if shared:
+            assert (await admin.get('access-mode')).json()==dict(eat=False,passwordOnlyAdmin=False,temporaryLogin=True)
+            assert (await admin.post('login',json=account)).status_code==403
+            account['code']=pyotp.TOTP(env['TL67_TOTP_SECRET']).now()
         assert (await admin.post('login',json=account)).json()['path']=='/admin'
+        if shared:
+            assert (await prod.post('login',json=account)).status_code==403
         async def action(role):
             res = await admin.post('member',json=dict(email='t01@example.test',org='cpvia-eat',
                                                       role=role,username='T01'))
@@ -59,13 +67,20 @@ async def main():
                 await r.fulfill(status=res.status_code,body=res.text,content_type='application/json')
             await page.route('**/*',route)
             await page.goto(url+'/')
-            await page.wait_for_selector('#eatBadge')
-            assert not await page.is_visible('#adminMode')
+            await page.wait_for_selector('#switchMode',state='hidden')
+            assert await page.is_visible('#eatBadge') == (not shared)
+            assert await page.is_visible('#adminMode') == shared
+            if shared:
+                await page.click('#adminMode')
+                assert await page.is_visible('#codeBox')
+                await page.click('#switchMode')
+                assert not await page.is_visible('#codeBox')
             assert await page.evaluate('document.body.scrollWidth<=innerWidth')
             await page.fill('#login [name=email]','T01')
             await page.fill('#password',code)
             await page.click('#submit')
             await page.get_by_text('Set your password',exact=True).wait_for()
+            assert not await page.is_visible('#codeBox')
             await page.fill('#password',pwd)
             await page.click('#submit')
             await page.wait_for_url(url+'/workspace')
@@ -88,6 +103,11 @@ async def main():
         assert (await login(pwd)).status_code==403
         assert (await login(secrets.token_urlsafe(),await action('Reactivate'))).status_code==200
         assert (await admin.get('audit')).status_code==200
+        if shared:
+            env.pop('TL71_TEMP_PASSWORD_LOGIN')
+            assert not (await tester.get('access-mode')).json()['temporaryLogin']
+            print('PASS shared DB, mandatory admin MFA, workspace temporary password, lifecycle, feature off')
+            return
         for k,bad in [('TL67_KILL_SWITCH','off'),('TL71_SYNTHETIC_ONLY','no'),('TL71_EAT_ORIGIN',''),
                       ('TL_ADMIN_MFA_REQUIRED','invalid'),('DB_NAME','live'),('TL_ENVIRONMENT','')]:
             old=env[k]
@@ -103,3 +123,4 @@ async def main():
         assert (await prod.post('login',json=account)).status_code==403
         print('PASS isolated admin, mobile activation, username and email, rate limits, reset, revoke, reactivation, policy changes, mandatory production admin MFA and replay denial')
 asyncio.run(main())
+asyncio.run(main(shared=True))

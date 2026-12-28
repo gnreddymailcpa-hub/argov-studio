@@ -45,9 +45,12 @@ async def secure(r,nxt):
 async def health():
     await db.command("ping")
     return {"version":"68"}
+def temporary_login():
+    return eat_mode() or env.get("TL71_TEMP_PASSWORD_LOGIN") == "on"
+
 @app.get("/api/access-mode")
 async def access_mode():
-    return {"eat": eat_mode(), "passwordOnlyAdmin": password_only()}
+    return {"eat": eat_mode(), "passwordOnlyAdmin": password_only(), "temporaryLogin": temporary_login()}
 
 @app.post("/api/login")
 async def login(request:Request):
@@ -76,7 +79,7 @@ async def login(request:Request):
                                                   {"$set": {"tick": tick}})).modified_count)
                 mfa = True
         elif "invite" in u:
-            if eat_mode() and not a.get("code"):
+            if temporary_login() and not a.get("code"):
                 need(secrets.compare_digest(digest(pwd), u["invite"]) and u["until"] > now)
                 return {"changeRequired": True}
             code = digest(str(a.get("code")))

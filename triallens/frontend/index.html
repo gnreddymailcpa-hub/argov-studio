@@ -89,11 +89,11 @@ dialog::backdrop{background:#18133766}dialog li{padding-left:5px;margin:15px 0}
 <details style="margin-top:12px;font-size:14px"><summary>Forgot your password?</summary><p>Contact your test coordinator privately for a one-time reset. Never share your password. Administrators should contact their hosting operator.</p></details><div class="choice"><span id="promptText">First time here?</span><button class="plain" id="switchMode">Accept invitation</button></div>
 <div class="divider"><button id="adminMode" class="plain"><svg class="icon"><use href="#lock"/></svg>Administrator sign-in</button></div>
 </section></main>
-<dialog id="guide" aria-labelledby="guideTitle"><h2 id="guideTitle">How TrialLens works</h2><ol><li>Sign in or accept your organization’s invitation.</li><li>Choose a synthetic Excel workbook. TrialLens checks the participant and event sheets on your device.</li><li>Ask about safety or data quality. Inspect the source cells and any results held for review.</li><li>Submit the draft to a different reviewer before export. Only the displayed report is shared for review.</li></ol><button class="solid" id="dismiss">Got it</button></dialog>
+<dialog id="guide" aria-labelledby="guideTitle"><h2 id="guideTitle">How TrialLens works</h2><ol><li>Sign in using the access details from your coordinator.</li><li>Choose a synthetic Excel workbook. TrialLens checks the participant and event sheets on your device.</li><li>Ask about safety or data quality. Inspect the source cells and any results held for review.</li><li>Submit the draft to a different reviewer before export. Only the displayed report is shared for review.</li></ol><button class="solid" id="dismiss">Got it</button></dialog>
 <main id=trust hidden><article><small>ARGOV TRUST CENTRE</small><h1>What leaves <em>your device?</em></h1><p>The workbook stays in the browser. Optional Qwen planning sends standardized topics through Argov to the configured Cloudflare or OpenRouter Qwen route. The provider receives neither the workbook nor the original question. Local fallback is labelled.</p><a href="/">Return to sign in →</a></article>
 <section><h2>Controls you can inspect</h2><b>Privacy and accountability</b><p>Submitting a synthetic draft shares the displayed content with authorized reviewers in your organization. Drafts are encrypted at rest and expire after the configured period. Audit records include account and decision metadata.</p><b>Transparency and oversight</b><p>Inspect field mappings and source references. A different reviewer must approve the exact draft before the app enables export. Approval records human review of a submitted draft. It cannot certify the source workbook.</p><b>OECD AI Principles and UAE AI Charter</b><p>These controls support transparency, privacy and human oversight. Formal conformity, fairness and clinical validity have not been assessed. Synthetic evaluation only.</p></section></main>
 <main id=manage hidden><section><small>PLATFORM ADMINISTRATION</small><h2>Planning policy</h2><p>Review plan requests a second model pass. Each pass counts toward the shared limits. Only the exact free model verified by the operator can run.</p><p id=statusText></p><form id=policy></form><output id=message role=alert></output></section>
-<section><h2>Workspace access</h2><p>Use a distinct organization ID for each tenant. The first invitation establishes its workspace.</p><form id=invite><label>Organization ID<input name=org pattern="[a-z0-9\-]{3,60}" required></label><label>Work email<input name=email type=email required></label><label>Username (optional for new users)<input name=username maxlength=50 placeholder="e.g. cpvia.t01"></label><label>Role or action<select name=role><option>Analyst<option>Reviewer<option>Owner<option>Reset<option>End sessions<option>Revoke<option>Reactivate</select></label><button>Apply access change</button></form><output style="overflow-wrap:anywhere" id=result></output><p>Share the temporary password privately within 24 hours. Reset replaces the current password. Reactivate issues a new one. Revoke disables the account. End sessions keeps the account active.</p><button id=hideCode>Clear result</button><button id=history>Access history</button><pre id=events style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px"></pre><p></p><button id=logout>Sign out</button></section></main>
+<section><h2>Workspace access</h2><p>Use a distinct organization ID for each tenant. The first invitation establishes its workspace.</p><form id=invite><label>Organization ID<input name=org pattern="[a-z0-9\-]{3,60}" required></label><label>Work email<input name=email type=email required></label><label>Username (optional for new users)<input name=username maxlength=50 placeholder="e.g. cpvia.t01"></label><label>Role or action<select name=role><option>Analyst<option>Reviewer<option>Owner<option>Reset<option>End sessions<option>Revoke<option>Reactivate</select></label><button>Apply access change</button></form><output style="overflow-wrap:anywhere" id=result></output><p>Provide credentials privately within 24 hours. Reset replaces the current password. Reactivate issues a new one. Revoke disables the account. End sessions keeps the account active.</p><button id=hideCode>Clear result</button><button id=history>Access history</button><pre id=events style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px"></pre><p></p><button id=logout>Sign out</button></section></main>
 <script>
 const el=id=>document.getElementById(id)
 async function api(path,data){
@@ -107,7 +107,7 @@ async function api(path,data){
 }
 function form(id,target,action){el(id).onsubmit=async e=>{e.preventDefault();try{await action(Object.fromEntries(new FormData(e.target)))}catch(err){el(target).textContent=err.message}}}
 const loginForm=el('login'),pass=el('password'),code=loginForm.elements.code
-let mode='login',eat=false,noAdminCode=false
+let mode='login',tempLogin=false,noAdminCode=false
 function reveal(on){
  pass.type=on?'text':'password'
  el('peek').setAttribute('aria-pressed',String(on))
@@ -133,7 +133,7 @@ function choose(next){
  code.placeholder=invite?'Enter your invitation code':'6-digit code'
  el('submitLabel').textContent=invite?'Activate workspace access':'Sign in'
  el('adminMode').parentNode.hidden=adminLogin||noAdminCode
- el('switchMode').parentNode.hidden=eat&&mode==='login'
+ el('switchMode').parentNode.hidden=tempLogin&&mode==='login'
  el('promptText').textContent=mode==='login'?'First time here?':''
  el('switchMode').textContent=mode==='login'?'Accept invitation':'Back to sign in'
  loginForm.elements.email.focus()
@@ -192,7 +192,8 @@ form('invite','result',async a=>{
  const button=el('invite').querySelector('button')
  button.disabled=true
  try{
-  el('result').textContent=(await api('member',a)).code
+  const issued=(await api('member',a)).code
+  el('result').textContent=['Revoke','End sessions'].includes(a.role)?issued:(tempLogin?'Temporary password (24 h, single use) — ':'Invitation code (24 h, single use) — ')+issued
   clearTimeout(clearTimer)
   clearTimer=setTimeout(()=>el('hideCode').click(),60000)
  }finally{button.disabled=false}
@@ -222,11 +223,11 @@ async function admin(){
  form('policy','message',async a=>{for(const [k,v] of Object.entries(s))if(k!=='revision')s[k]=typeof v==='boolean'?!!a[k]:typeof v==='number'?Number(a[k]):Array.isArray(v)?a[k].split('\n'):a[k];await api(path,s);location.reload()})
 }
 const route=location.pathname.replace(/\/$/,'')
-if(route==='')api('access-mode').then(v=>{
- if(v.eat!==true)return
- eat=true
+if(route===''||route==='/admin')api('access-mode').then(v=>{
+ if(v.temporaryLogin!==true)return
+ tempLogin=true
  noAdminCode=v.passwordOnlyAdmin===true
- el('eatBadge').hidden=false
+ el('eatBadge').hidden=v.eat!==true
  if(mode==='login'){
   el('switchMode').parentNode.hidden=true
   el('adminMode').parentNode.hidden=noAdminCode
