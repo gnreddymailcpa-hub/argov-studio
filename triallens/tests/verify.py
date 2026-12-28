@@ -62,9 +62,11 @@ async def main():
             await (await fc.value).set_files('tests/NewStudy.xlsx')
             await p.locator('#localAnswer').wait_for()
             assert len(calls)==2 and 'qwen' in (await p.inner_text('#localAnswer')).lower()
-            assert 'Reviewed by Qwen' in await p.inner_text('#localAnswer')
             assert 'Qwen plan · Data quality' in await p.inner_text('#localAnswer')
+            await p.locator('#board70').wait_for()
+            assert 'Reviewed by Qwen' in await p.inner_text('#timeline70')
             await p.uncheck('#cloud66')
+            assert not await p.locator('#board70').count()
             await p.fill('#goal','Average age by arm')
             await p.click('#run')
             age=await p.inner_text('#localAnswer')
@@ -150,7 +152,7 @@ async def main():
         await (await fc.value).set_files(dict(name='new.xlsx',mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer=buf.getvalue()))
         await p.locator('#localAnswer').wait_for()
         text=await p.inner_text('#localAnswer')
-        assert '6 treatment-emergent events in 5 of 16' in text and 'Reviewed by Qwen' in text,text
+        assert '6 treatment-emergent events in 5 of 16' in text and 'Reviewed by Qwen' in await p.inner_text('#timeline70'),text
         assert 'Dizziness' not in str(calls) and len(calls)==4
         print('Generated alternate workbook, reordered columns, repeats and two exclusions passed')
         assert not errors
@@ -171,8 +173,39 @@ async def main():
         await panel.click('#policy button')
         await panel.get_by_text('blocked by the kill switch',exact=False).wait_for()
         assert (await s.ai.load()).revision==1 and len(calls)==4
-        os.environ['TL67_KILL_SWITCH']='off'
         print('S68-1 admin refusal visible, no settings change or model request')
+        await p.reload()
+        await p.locator('#sample').wait_for()
+        await p.set_viewport_size(dict(width=1440,height=960))
+        await p.screenshot(path=os.path.join(os.getenv('SHOTS','/tmp'),'Workspace70.png'))
+        await p.click('#sample')
+        await p.locator('#board70').wait_for()
+        assert 'no cloud inference' in await p.inner_text('#timeline70') and not await p.locator('#timeline70').get_by_text('Reviewed by Qwen').count()
+        assert '6/10' in await p.inner_text('#bars70')
+        await p.screenshot(path=os.path.join(os.getenv('SHOTS','/tmp'),'Dashboard70.png'))
+        await p.click('#count70')
+        await p.locator('#bars70 button').nth(1).click()
+        assert 'Violet · 4 of 10' in await p.inner_text('#insight70')
+        await p.click('#rate70')
+        assert await p.locator('#bars70 button').nth(1).get_attribute('aria-pressed')=='true'
+        await p.click('#insight70 button')
+        assert 'ADAE!' in await p.inner_text('#inside') and 'ADSL!' in await p.inner_text('#inside')
+        await p.click('#close')
+        await p.click('#math70')
+        assert '13' in await p.inner_text('#inside') or '3 repeats' in await p.inner_text('#inside')
+        await p.click('#close')
+        for width in [1440,1024,768,390,320]:
+            await p.set_viewport_size(dict(width=width,height=860))
+            await p.evaluate("document.getElementById('answer').scrollIntoView()")
+            assert await p.evaluate('document.body.scrollWidth<=innerWidth'),width
+            if width in [390,768]:await p.screenshot(path=os.path.join(os.getenv('SHOTS','/tmp'),f'Dashboard70-{width}.png'))
+        await p.reload()
+        await p.click('#challenge')
+        await p.locator('#repair').wait_for()
+        assert not await p.locator('#board70').count()
+        assert not errors,errors
+        os.environ['TL67_KILL_SWITCH']='off'
+        print('Stage 70 activity, units, selected arm, trace, layouts and duplicate hold passed')
         await br.close()
         print('Tenant isolation, self-approval refusal, altered digest, replay, independent review and browser export passed')
     os.environ['TL68_OPENROUTER_KEY']='fake'

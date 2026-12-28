@@ -1,3 +1,7 @@
+# Stage 70 workspace release
+
+Import triallens/ only. Preserve existing secrets, database and accounts. Keep TL67_KILL_SWITCH=on and provider credentials unset. The API health version remains 68. Use synthetic studies only. Run tests/landing.py and tests/verify.py in a disposable offline test environment with Chromium. Verify the sample, source trace, rate and participant views, activity, holds, query review and independent approval on preview. Do not enable cloud planning during acceptance. Earlier provider instructions below are for reference only.
+
 # Argov TrialLens | Stage 68
 
 Upgrade the existing standalone TrialLens preview only. Import triallens/ from the pinned triallens-stage68 commit. Preserve all existing secrets, data and identities. Roll back using the Stage 67 tree at bc0f6fa9aa57e21b4da3c6c4e86b77fc4592129f with the kill switch on. Do not overwrite Argov Studio, reuse its database, send invitations, incur charges or deploy publicly during acceptance. Import backend and frontend at the project root. Keep tests outside the web root.
