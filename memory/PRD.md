@@ -26,6 +26,11 @@ User choices: report source corrections before applying them; use the built-in T
 - New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
 - New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
 
+## Landing redesign (2026-12-28): commit 7f1dcbd66499d8aa0250bbe6d4358e9a7966643d
+- Imported frontend/index.html and tests/landing.py. All 13 GitHub blobs match. Security headers unchanged
+- Offline landing.py and verify.py PASS. Hosted: landing at 390/768/1440, standard sign-in, invitation acceptance (temporary account removed), admin MFA with a wrong code refused, the example card, the guide and the Trust Centre all PASS
+- Note: the "How it works" link is hidden in the 390 px header (the guide is still reachable at larger widths)
+
 ## Stage 68 corrective (2026-12-28): commit 0f759e27512487a4c6e2c885cfc9e9e239e3f1cc
 - Imported triallens66.py, index.html and verify.py. All 12 GitHub blobs match. Lint passes. Health returns 68. Kill switch on
 - S68-1 PASS: the admin page shows "Cloud planning is blocked by the kill switch. Local analysis remains available."
