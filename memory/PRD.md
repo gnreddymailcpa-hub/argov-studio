@@ -26,6 +26,13 @@ User choices: report source corrections before applying them; use the built-in T
 - New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
 - New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
 
+## Stage 68 corrective (2026-12-28): commit 0f759e27512487a4c6e2c885cfc9e9e239e3f1cc
+- Imported triallens66.py, index.html and verify.py. All 12 GitHub blobs match. Lint passes. Health returns 68. Kill switch on
+- S68-1 PASS: the admin page shows "Cloud planning is blocked by the kill switch. Local analysis remains available."
+- S68-2 PASS (offline): requests ask for usage; only an explicit numeric zero cost is accepted. Missing, null, false, string, underflow, positive and negative values are refused
+- Direct access PASS. Embedding blocked by frame-ancestors 'none' PASS. Security policy unchanged
+- Zero planning attempts and no provider keys. Live inference still BLOCKED
+
 ## Stage 68 (2026-12-28): commit 48c3072c7e4b6fa102ec1d295f9c65bd894f52b3 (rollback bc0f6fa)
 - All 12 files match the GitHub blobs. Health returns 68. Kill switch on. Offline verify.py PASS, including both intercepted Qwen adapters and the two-pass plan
 - hosted_acceptance.py 81/81. Hosted UI: NewStudy (headache 4 events in 3 of 12) and the ADAE/ADSL case (6 events in 5 of 16)
