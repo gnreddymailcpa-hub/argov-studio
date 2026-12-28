@@ -58,7 +58,20 @@ async def main():
             await p.click('#run')
             assert '4 treatment-emergent' in await p.inner_text('#localAnswer') and len(calls)==1
             assert await p.evaluate('document.body.scrollWidth<=innerWidth')
+            await p.click('#questions')
+            assert await p.evaluate("document.querySelector('details#queue').open && document.querySelectorAll('#queue').length===1")
+            for width in [761,768,850,930,931,1440,390]:
+                await p.set_viewport_size(dict(width=width,height=844))
+                assert await p.is_visible('#reset') and await p.evaluate("document.getElementById('reset').getBoundingClientRect().right<=innerWidth && document.body.scrollWidth<=innerWidth"),width
+            for query in ['How common was migraine?', 'How common was migraine by arm?', 'How many participants experienced insomnia?']:
+                await p.fill('#goal',query)
+                await p.click('#run')
+                await p.get_by_text('No matching event term',exact=False).wait_for()
+                assert not await p.locator('#localAnswer').count()
+            await p.fill('#goal','How common was headache?')
+            await p.click('#run')
             await p.click('#pack')
+            print('D2 D3 D4 passed')
             await p.click('#submitDraft')
             await p.locator('[data-id]').wait_for()
             print('Mobile Excel, simulated planning, local follow-up, evidence submission passed')
@@ -72,7 +85,18 @@ async def main():
         assert (await c.get('reports')).json()==[]
         assert (await a.get(path+'?download=true')).status_code==403
         assert (await b.post(path,json=dict(m,sha='wrong'))).status_code==409
+        lookup={'_id':x['_id']}
+        original=(await db.reports.find_one(lookup))['body']
+        for bad in (b'damaged',s.vault.encrypt(b'altered')):
+            await db.reports.update_one(lookup,{'$set':{'body':bad}})
+            assert (await b.get(path)).status_code==409
+            assert (await b.post(path,json=m)).status_code==409
+        await db.reports.update_one(lookup,{'$set':{'body':original}})
         assert (await b.post(path,json=m)).status_code==200
+        await db.reports.update_one(lookup,{'$set':{'body':b'damaged'}})
+        assert (await a.get(path+'?download=true')).status_code==409
+        await db.reports.update_one(lookup,{'$set':{'body':original}})
+        print('D1 passed')
         assert (await b.post(path,json=m)).status_code==409
         await p.click('[data-id]')
         async with p.expect_download() as dl:await p.click('#exportFile')

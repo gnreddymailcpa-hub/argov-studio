@@ -1,8 +1,16 @@
 from fastapi import FastAPI, Depends
 from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
-import asyncio, pyotp, json, re, datetime
-from security import *
+import asyncio
+import datetime
+import hashlib
+import re
+import secrets
+import time
+import pyotp
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import HTTPException, Request
+from security import Audit, current_identity, db, digest, env, need, same_origin
 import triallens66 as ai
 
 def password(p,salt):
@@ -13,6 +21,10 @@ def expiry(t):
 async def lifespan(app):
     need(env["TL67_PUBLIC_ORIGIN"].startswith("https://") and len(env["TL67_ADMIN_PASSWORD"])>=16 and len(env["TL67_TOTP_SECRET"])>=32)
     await db.platform_settings.create_index("key",unique=True)
+    await db.sessions.create_index("email")
+    await db.audit.create_index([("org",1),("at",-1)])
+    await db.reports.create_index([("org",1),("created",-1)])
+    await db.reports.create_index([("org",1),("author",1),("created",-1)])
     for c in [db.sessions,db.reports,db.limits]:
         await c.create_index("expires",expireAfterSeconds=0)
     await db.members.update_one({"_id":env["TL67_ADMIN_EMAIL"].lower(),"role":"Admin"},{"$set":dict(org="platform",active=True)},upsert=True)
@@ -87,7 +99,6 @@ async def member(request:Request,u=Depends(current_identity)):
         except ai.DuplicateKeyError:raise HTTPException(409,"Account already exists")
     await Audit.log(org,u.email,"membership "+role,email)
     return {"code":code}
-from cryptography.fernet import Fernet
 vault=Fernet(env["TL67_EVIDENCE_KEY"])
 def live(u):
     need(u.role!="Admin")
@@ -108,13 +119,22 @@ async def history(u=Depends(current_identity)):
     q=live(u)
     if u.role=="Analyst":q["author"]=u.email
     return [r async for r in db.reports.find(q,{"body":0}).sort("created",-1).limit(100)]
+def verified_text(report):
+    try:
+        text = vault.decrypt(report["body"]).decode("utf-8")
+        if digest(text) == report["sha"]:
+            return text
+    except (InvalidToken, UnicodeError, TypeError, KeyError, ValueError):
+        pass
+    raise HTTPException(409, "Evidence integrity check failed. Review and export are blocked.")
+
 @app.get("/api/reports/{key}")
 async def view(key:str,download:bool=False,u=Depends(current_identity)):
     r=await db.reports.find_one({**live(u),"_id":key})
     need(r and (u.role!="Analyst" or r["author"]==u.email))
     need(not download or r["state"]=="Approved")
-    text=vault.decrypt(r.pop("body")).decode()
-    need(digest(text)==r["sha"])
+    text=verified_text(r)
+    del r["body"]
     await Audit.log(u.org,u.email,"export" if download else "view",key)
     return dict(**r,text=text)
 @app.post("/api/reports/{key}")
@@ -122,7 +142,13 @@ async def decide(key:str,request:Request,u=Depends(current_identity)):
     need(u.role in ("Owner","Reviewer"))
     a=await ai.read(request,512)
     need(a.get("state") in ("Approved","Rejected") and isinstance(a.get("sha"),str))
-    result=await db.reports.update_one({**live(u),"_id":key,"author":{"$ne":u.email},"sha":a["sha"],"state":"Pending"},{"$set":{"state":a["state"],"reviewer":u.email,"decided":int(time.time())}})
+    criteria={**live(u),"_id":key,"author":{"$ne":u.email},"sha":a["sha"],"state":"Pending"}
+    report=await db.reports.find_one(criteria)
+    need(report,409)
+    verified_text(report)
+    criteria["body"]=report["body"]
+    criteria.update(live(u))
+    result=await db.reports.update_one(criteria,{"$set":{"state":a["state"],"reviewer":u.email,"decided":int(time.time())}})
     need(result.modified_count,409)
     await Audit.log(u.org,u.email,a["state"],key+" "+a["sha"])
     return {"ok":True}
