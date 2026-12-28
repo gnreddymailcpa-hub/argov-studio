@@ -1,0 +1,44 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>TrialLens · Argov</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#211c3b;font:16px/1.55 system-ui;background:radial-gradient(ellipse at 15% 35%,#eae3ff,transparent 60%),#f8f8ff;min-height:100vh}header,main{padding:20px max(5vw,18px)}header{display:flex;align-items:center;gap:16px;background:white;border-bottom:3px solid #6032d2}strong{font-size:21px;letter-spacing:-.8px}i{font-style:normal;color:white;background:#6032d2;padding:4px 10px;border-radius:10px}a{color:#5428bf;text-decoration:none;font-weight:600}main{max-width:1340px;margin:6vh auto;display:grid;grid-template-columns:1.45fr 1fr;gap:6vw;align-items:center}h1{font-size:clamp(38px,5vw,76px);line-height:1.04;letter-spacing:-.055em;margin:20px 0}em{color:#6434d3;font-style:normal}p{color:#514b69;max-width:57ch}small{letter-spacing:2px;font-weight:700;color:#6032d2}section{padding:clamp(20px,3vw,40px);background:white;border:1px solid #e2def1;border-radius:22px;box-shadow:0 18px 60px #4b298c0c;min-width:0}h2{margin:0 0 15px}input,button,select,textarea{font:inherit;padding:11px;border:1px solid #c9c2de;border-radius:9px;width:100%;margin:5px 0 15px}button{color:white;background:#6032d2;cursor:pointer;font-weight:650}input[type=checkbox]{width:auto;margin-right:12px}output,pre{display:block;overflow-wrap:anywhere;white-space:pre-wrap;color:#5125b8}label{display:block;font-size:14px;font-weight:600}nav{margin-left:auto}#manage{align-items:start;margin-top:20px}[hidden]{display:none!important}@media(max-width:750px){main{grid-template-columns:1fr;margin:1vh auto}header{flex-wrap:wrap}strong{font-size:18px}}
+</style>
+<header><strong><i>Λ</i> Argov</strong> TrialLens<nav><a href="/trust">Trust Centre</a></nav></header>
+<main id=entry><article><small>CLINICAL EVIDENCE INVESTIGATOR</small><h1>Ask the study.<br><em>Check the evidence.</em></h1><p>Open a synthetic Excel workbook and ask a question. TrialLens checks participant links, compares treatment groups and shows which findings need a closer look.</p><p>Workbook stays on device &nbsp; · &nbsp; Independent review before export</p></article>
+<section><h2>Open your workspace</h2><form id=login>
+<label>Work email<input name=email type=email autocomplete=username required></label><label>Password · 12 or more characters<input name=password type=password minlength=12 required></label><label>Invitation or admin verification code<input name=code autocomplete=one-time-code></label><button>Sign in →</button></form><output id=error></output><p>First visit? Choose a password and enter the invitation code from your administrator.</p></section></main>
+<main id=trust hidden><article><small>ARGOV TRUST CENTRE</small><h1>What leaves <em>your device?</em></h1><p>The workbook stays in the browser. Optional Qwen planning sends standardized topics through Argov to Cloudflare. The provider receives neither the workbook nor the original question. Local fallback is labelled.</p><a href="/">Return to sign in →</a></article>
+<section><h2>Controls you can inspect</h2><b>Privacy and accountability</b><p>Submitting a synthetic draft shares the displayed content with authorized reviewers in your organization. Drafts are encrypted at rest and expire after the configured period. Audit records include account and decision metadata.</p><b>Transparency and oversight</b><p>Inspect field mappings and source references. A different reviewer must approve the exact draft before the app enables export. Approval records human review of a submitted draft. It cannot certify the source workbook.</p><b>OECD AI Principles and UAE AI Charter</b><p>These controls support transparency, privacy and human oversight. Formal conformity, fairness and clinical validity have not been assessed. Synthetic evaluation only.</p></section></main>
+<main id=manage hidden><section><small>PLATFORM ADMINISTRATION</small><h2>Planning policy</h2><p id=statusText></p><form id=policy></form><output id=message></output></section>
+<section><h2>Workspace access</h2><p>Use a distinct organization ID for each tenant. The first invitation establishes its workspace.</p><form id=invite><label>Organization ID<input name=org pattern="[a-z0-9\-]{3,60}" required></label><label>Work email<input name=email type=email required></label><label>Role or action<select name=role><option>Analyst<option>Reviewer<option>Owner<option>Revoke</select></label><button>Apply access change</button></form><output id=result></output><p>Share each one-time code privately. Codes expire in 24 hours.</p><button id=logout>Sign out</button></section></main>
+<script>
+const el=id=>document.getElementById(id)
+async function api(path,data){
+ const res=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ if(!res.ok)throw Error(res.status===409?'Conflict. Refresh and check existing settings or membership.':'Unable to complete request. Check credentials, access and settings.')
+ return res.json()
+}
+function form(id,target,action){el(id).onsubmit=async e=>{e.preventDefault();try{await action(Object.fromEntries(new FormData(e.target)))}catch(err){el(target).textContent=err.message}}}
+form('login','error',async a=>location.replace((await api('login',a)).path))
+form('invite','result',async a=>{el('result').textContent='';if(a.role==='Revoke'&&!confirm('Revoke access immediately?'))return;el('result').textContent=(await api('member',a)).code})
+el('logout').onclick=async()=>{await api('logout',{});location.replace('/')}
+async function admin(){
+ const path='triallens/admin',v=await api(path),s=v.settings,f=el('policy')
+ el('entry').hidden=true;el('manage').hidden=false
+ el('statusText').textContent=(v.active?'Cloud active':v.configured?'Cloud disabled':'Provider unavailable')+' · '+v.attempts+' attempts today'
+ for(const [k,val] of Object.entries(s)){
+ if(k==='revision')continue
+ const options=k==='model'?v.profiles:k==='priority'?['balanced','integrity','safety']:null
+ const l=document.createElement('label'),c=document.createElement(options?'select':Array.isArray(val)?'textarea':'input')
+ l.textContent=k.replaceAll('_',' ')+(Array.isArray(val)?' · one per line':'')
+ if(options)options.forEach(x=>c.add(new Option(x,x)))
+ if(typeof val==='boolean'){c.type='checkbox';c.checked=val}
+ else {if(typeof val==='number')c.type='number';c.value=Array.isArray(val)?val.join('\n'):val}
+ c.name=k;l.append(c);f.append(l)
+ }
+ f.insertAdjacentHTML('beforeend','<button>Save policy</button>')
+ form('policy','message',async a=>{for(const [k,v] of Object.entries(s))if(k!=='revision')s[k]=typeof v==='boolean'?!!a[k]:typeof v==='number'?Number(a[k]):Array.isArray(v)?a[k].split('\n'):a[k];await api(path,s);location.reload()})
+}
+const route=location.pathname.replace(/\/$/,'')
+if(route==='/trust'){el('entry').hidden=true;el('trust').hidden=false}
+if(route==='/admin')admin().catch(()=>location.replace('/'))
+</script></html>

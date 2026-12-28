@@ -1,0 +1,32 @@
+{
+ "owner@championship.synthetic": {
+  "org": "championship",
+  "role": "Owner",
+  "password": "48wDBwpKrWyYCjvv888vVXHC"
+ },
+ "analyst@championship.synthetic": {
+  "org": "championship",
+  "role": "Analyst",
+  "password": "Hme6uJpoKzIUbVx5opkYDGXd"
+ },
+ "reviewer@championship.synthetic": {
+  "org": "championship",
+  "role": "Reviewer",
+  "password": "lrhcsux_Hkf8-IzfDm2pZmYS"
+ },
+ "owner@partner-test.synthetic": {
+  "org": "partner-test",
+  "role": "Owner",
+  "password": "vCLA8vV2_Gx41d-a0ad5Bv4Z"
+ },
+ "analyst@partner-test.synthetic": {
+  "org": "partner-test",
+  "role": "Analyst",
+  "password": "uBJrvOuKhT6VJBlxn_Sp6qrT"
+ },
+ "reviewer@partner-test.synthetic": {
+  "org": "partner-test",
+  "role": "Reviewer",
+  "password": "MiGpZd-H8jnEymwQa69dMfgq"
+ }
+}

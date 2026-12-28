@@ -1,0 +1,37 @@
+{
+ "safety_n": 27,
+ "qualifying_rows": 14,
+ "distinct": 12,
+ "arms": {
+  "Alpha 10mg": [
+   3,
+   10
+  ],
+  "Beta 20mg": [
+   4,
+   8
+  ],
+  "Placebo": [
+   5,
+   9
+  ]
+ },
+ "terms": {
+  "Nausea": [
+   3,
+   3
+  ],
+  "Fatigue": [
+   4,
+   4
+  ],
+  "Dizziness": [
+   4,
+   3
+  ],
+  "Rash": [
+   3,
+   3
+  ]
+ }
+}
