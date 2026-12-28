@@ -26,6 +26,11 @@ User choices: report source corrections before applying them; use the built-in T
 - New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
 - New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
 
+## Stage 70 workspace (2026-12-28): commit da63f503bf565f404e57d158b1c913386139467d (health still 68)
+- Imported triallens/. All 13 GitHub blobs match. Offline landing.py and verify.py PASS (including the Stage 70 checks)
+- Hosted: NewStudy shows 3/12 (North 2/6, South 1/6). The unseen Stage70_Unseen.xlsx shows 12/22 with arms and colours correct. Drill-down, Rate/People toggle, trace, activity ("Local analysis · no cloud inference"), queries, duplicate-ID hold, the revised workbook, approval, exact export and isolation all PASS. No overflow at 390/768/1440
+- Minor: S70-1 the "How the count was built" heading appears twice in the trace modal
+
 ## Landing redesign (2026-12-28): commit 7f1dcbd66499d8aa0250bbe6d4358e9a7966643d
 - Imported frontend/index.html and tests/landing.py. All 13 GitHub blobs match. Security headers unchanged
 - Offline landing.py and verify.py PASS. Hosted: landing at 390/768/1440, standard sign-in, invitation acceptance (temporary account removed), admin MFA with a wrong code refused, the example card, the guide and the Trust Centre all PASS

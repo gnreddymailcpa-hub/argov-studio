@@ -1,0 +1,22 @@
+{
+ "safety_n": 22,
+ "people": 12,
+ "rows": 15,
+ "arms": {
+  "Green": {
+   "people": 4,
+   "n": 7,
+   "rows": 6
+  },
+  "Violet": {
+   "people": 4,
+   "n": 8,
+   "rows": 5
+  },
+  "Blue": {
+   "people": 4,
+   "n": 7,
+   "rows": 4
+  }
+ }
+}

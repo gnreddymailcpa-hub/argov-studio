@@ -37,6 +37,66 @@ label{display:block;margin:7px 0}select{width:100%}summary{font-weight:600;curso
 @media(max-width:760px){#tabs{display:none;width:100%;padding:6px 0}#tabs.open{display:grid;grid-template-columns:1fr 1fr}#tabs button{height:41px}.tabs b{font-size:14px}.local{display:none}#reset{display:flex;height:42px}.top{height:59px}.top strong{font-size:20px}.brand{font-size:17px;padding-left:9px}.top svg{height:31px;width:31px}.top .flex{gap:8px}.grid,.dash,.duo{grid-template-columns:1fr;gap:12px}.dash>section{margin-bottom:0}.dash{margin-bottom:14px}.case{padding:17px;grid-template-columns:1fr 82px}.case b{font-size:17px}.hero{padding:26px 14px 104px}.hero h1{font-size:31px}.hero p{font-size:14px}.wave{opacity:.65}main.wrap{margin-top:15px}#composer{padding:10px;margin:-94px auto 23px}#composer textarea{font-size:16px}#composer .row{gap:8px}#composer small{display:none}button{padding:10px 12px}#composer button{padding:11px 9px;font-size:13px}#composer button svg{width:16px}section,#setup,.box{padding:16px}.gallery>.row small{display:none}.assure{font-size:12px}.summary h2{font-size:23px}.value{font-size:26px}.metric{padding:12px}.ring{width:47px;height:47px}.ring:after{width:32px;height:32px}#launcher{height:42px}footer{font-size:12px}.summary{padding-top:0}}
 @media print{header,footer,button,#setup{display:none}pre{max-height:none}}
 #decision{border-top:4px solid #6242cf;overflow-wrap:anywhere}#decision article{padding:16px 0;border-bottom:1px solid #ddd}#decision nav{flex-wrap:wrap}#decision details{margin:14px 0}#decision svg{max-width:410px;display:block}#decision input{margin:8px 0}#decision pre{white-space:pre-wrap;overflow-wrap:anywhere}.quick{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:14px auto 6px}.quick button{padding:6px 11px;font-size:13px;color:#5031b0;border-radius:19px}#localAnswer{overflow-wrap:anywhere}#localAnswer label{margin:12px 0 8px}#localAnswer h3{font-size:16px;color:#5134aa;margin:15px 0 5px}#localAnswer h2{line-height:1.25}#follow{width:100%}#localAnswer button{margin-top:8px}[hidden]{display:none!important}#cloudLabel{background:#f2efff;padding:12px;border-radius:10px;font-weight:500}#cloud66,#consent66{width:auto}</style>
+<style>
+:root{--purple:#5b32cd;--ink:#1d1b39;--paper:#f5f6fc;--muted:#605e77}
+body{font-family:system-ui,-apple-system,sans-serif}
+header{border-bottom:1px solid #dcd8ec}
+.top{height:64px}
+#orgName{max-width:145px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#evidenceInbox{color:var(--purple)}
+#composer{box-shadow:0 14px 50px #44278b14;border:1px solid #d5ccfa;border-radius:21px}
+.go{background:linear-gradient(110deg,#683ae2,#522ac4)}
+#answer{scroll-margin-top:14px}
+#board70{margin-bottom:18px}
+#board70 section,#localAnswer{margin:0;border-color:#e3e1ef;box-shadow:0 4px 12px #28146305;min-width:0}
+#board70 h2,#board70 h3{letter-spacing:-.035em;margin:0}
+#board70 h2{font-size:clamp(22px,2.1vw,32px);line-height:1.2;margin:7px 0}
+#board70 h3{font-size:18px}
+#board70 .tag{font-size:11px;letter-spacing:1.45px}
+.over70{padding:10px 0 21px}
+.over70>div{flex:1;min-width:min(310px,100%);overflow-wrap:anywhere}
+.over70 small{color:var(--muted)}
+#board70 .surface70{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(290px,1fr);gap:17px;align-items:start}
+.split70{display:grid;gap:17px;min-width:0}
+#board70 .hero70{background:linear-gradient(111deg,#352580,#592ac3 55%,#7244db);overflow:hidden;position:relative;color:white;border:none;display:flex;gap:28px;align-items:center;padding:25px 28px}
+.hero70:after{content:"";position:absolute;right:-145px;bottom:-178px;width:420px;height:415px;transform:rotate(20deg) scaleY(.62);border-radius:50%;background:repeating-radial-gradient(ellipse,transparent 0 8px,#ffffff26 9px,transparent 10px);pointer-events:none}
+.hero70>div{position:relative;z-index:1}
+.hero70 .tag,.hero70 small{color:#eeeaff}
+.dial70{display:grid;place-items:center;width:111px;height:111px;flex:none;border-radius:50%;background:conic-gradient(#8ff2dc var(--rate),#ffffff35 0)}
+.dial70 b{background:#4630a1;border-radius:50%;display:grid;place-items:center;width:89px;height:89px;font-size:23px;letter-spacing:-.04em}
+.hero70 button{margin-top:14px;background:#ffffff16;border:1px solid #ffffff52;color:white;font-size:13px;padding:7px 12px}
+#board70 .modes{gap:2px;background:#f0eff8;border-radius:10px;padding:3px}
+.modes button{padding:7px 11px;border:0;background:transparent;color:#55506c;font-size:13px}
+.modes [aria-pressed=true]{background:white;color:var(--purple);box-shadow:0 1px 4px #35227420}
+#bars70{display:grid;gap:5px;margin:14px 0;max-height:295px;overflow:auto}
+#bars70 button{display:grid;grid-template-columns:minmax(65px,22%) 1fr 115px;gap:14px;width:100%;border:1px solid transparent;background:transparent;text-align:left;padding:12px;color:var(--ink);font-weight:580}
+#bars70 button:hover,#bars70 [aria-pressed=true]{border-color:#d8cbff;background:#f7f5ff}
+#bars70 button span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.rail70,.rail70 i{height:13px;display:block;border-radius:5px;background:#eae9f5}
+#insight70{border-radius:12px;background:#f6f7fc;padding:14px 16px;font-size:14px}
+#insight70 p{margin:6px 0;color:var(--muted)}
+#insight70 button{border:none;background:none;padding:4px 0;color:var(--purple);font-size:13px}
+#timeline70{padding:22px}
+#timeline70 ol{list-style:none;margin:22px 0 0;padding:0}
+#timeline70 li{position:relative;padding:0 0 21px 37px;font-size:14px}
+#timeline70 li:before{content:'✓';position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#087761;background:#daf8ef;font-weight:bold}
+#timeline70 li.pending70:before{content:"!";background:#fff0d0;color:#975004}
+#timeline70 li:not(:last-child):after{content:'';position:absolute;left:11px;top:28px;bottom:4px;border-left:1px solid #dad8e9}
+#timeline70 small{display:block;font-size:13px;margin-top:4px;line-height:1.5}
+#timeline70 .engine70{margin-top:12px;display:flex;gap:7px;align-items:center;font-size:12px;background:#efebff;color:#5024b9;padding:9px 11px;border-radius:9px;font-weight:630}
+#timeline70 button{width:100%;color:var(--purple);margin-top:5px}
+#timeline70 button.go{color:white}
+#board70 #localAnswer h2{font-size:20px}
+#board70 #localAnswer h3{margin:15px 0 4px;font-size:15px}
+#localAnswer details{margin-top:15px;padding-bottom:0}
+#localAnswer #ask{margin-top:9px}
+#board70 .focus70{padding:18px;border-left:4px solid #d08a11;background:#fff9eb}
+#board70 .focus70 p{margin:7px 0;font-size:14px}
+#board70 .focus70 button{color:#714407;border-color:#efcf93;padding:8px 12px;margin-top:12px}
+#status.running{white-space:pre-line;background:#efebff;color:#432494;border-radius:15px;border-left:4px solid var(--purple);line-height:1.9}
+@media(max-width:950px){#board70 .surface70{grid-template-columns:1fr}#timeline70 ol{display:grid;grid-template-columns:1fr 1fr;gap:10px}#timeline70 li:after{display:none}#orgName{max-width:110px}}
+@media(max-width:650px){#board70 .hero70{padding:18px 15px;gap:13px}.dial70{width:75px;height:75px}.dial70 b{width:59px;height:59px;font-size:16px}#board70 h2{font-size:21px}#board70 section{padding:16px}#bars70 button{grid-template-columns:1fr auto;gap:8px;padding:9px}.rail70{grid-column:1/-1;grid-row:2}.over70 nav{width:100%;gap:6px}.over70 button{font-size:12px;padding:11px 8px;flex:1}#timeline70 ol{display:block}#orgName{max-width:76px}.tabs #evidenceInbox{font-size:12px;padding:6px}#board70 .tag{letter-spacing:1px}.hero70 small{font-size:12px}}
+</style>
 <header>
 <div class="wrap row top"><div class=flex><strong><svg width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#5b36d1"/><path d="M6 30L18 7H23L35 30H28L20.5 15L13 30Z" fill="white"/><path d="M17 30L21 22L25 30Z" fill="#b9aaff"/></svg> Argov</strong><span class=brand>TrialLens</span></div><div class=flex><span class=local><span></span> Local processing</span><button id=help aria-label="Help and workbook requirements">?</button><button id=profile aria-label="Workspace and review queue">TL</button></div></div>
 <div class="wrap row tabs"><button id=launcher aria-label="Open workspace menu"><svg viewBox="0 0 18 18" width="19" height="19"><path stroke="currentColor" stroke-linecap="round" stroke-width="3.6" stroke-dasharray=".1 6.9" d="M2 2h15M2 9h15M2 16h15"/></svg></button><b id=orgName>Workspace</b><button id=evidenceInbox>Review queue</button><nav id=tabs><button id=start>Home</button><button id=investigate>Investigations</button><button id=studies>Studies</button><button id=reports>Reports</button><button id=trust>Trust Centre</button></nav><button id=reset>End session</button></div>
@@ -91,7 +151,7 @@ async function cloudPlan(t,token){
  vocabulary.forEach((p,i)=>{if(new RegExp(p,'i').test(t))concepts.push(i)})
  if(!concepts.length)return null
  const revision=policy.revision
- show('Requesting a plan from general topics only…')
+ show('Reviewing locally · Source checks complete\nRequesting '+(policy.review_plan?'a plan and a second review':'a plan')+' from Qwen using general topics only…')
  const response=await gateway('plan',{revision,concepts:concepts.slice(0,12)},(policy.timeout*(policy.review_plan?2:1)+3)*1000)
  if(epoch!==token||!$('cloud66')?.checked||response?.revision!==revision||!Array.isArray(response.tools)||!response.tools.length||response.tools.length>3||!response.tools.every(x=>typeof x==='string'&&/^[A-J]$/.test(x)))return []
  if(!Array.isArray(response.draft)||!response.draft.every(k=>typeof k==='string'&&/^[A-J]$/.test(k))||response.rounds!==(policy.review_plan?2:1))return []
@@ -261,6 +321,87 @@ function evidenceTool(key,cfg,r,d,split=false,safety=false){
  default:return record('I cannot substantiate this request with the available tools. Ask about safety, age, response, quality, survival or study queries.','unsupported')
  }
 }
+function board70([a,b,c],r,d,plan,q,steps){
+ if(!d||!plan||r.issues.length)return
+ const root=$('answer'),panel=document.createElement('div')
+ panel.id='board70'
+ const engine=plan.model.startsWith('Qwen')?plan.model:plan.model.includes('fallback')?'Cloud unavailable · local fallback':plan.model.includes('Browser')?'Browser model · local tools':'Local analysis · no cloud inference'
+ const item=(title,info,warn=false)=>'<li class="'+(warn?'pending70':'')+'"><b>'+esc(title)+'</b><small>'+esc(info)+'</small></li>'
+ const query=d.tasks.find(t=>t.title.includes('survival times'))||d.tasks[0]
+ const activity=[
+  item('Mapped the workbook',a.name+' · '+a.rows.length+' roster rows / '+b.name+' · '+b.rows.length+' event rows'),
+  item('Checked participant links','Verified IDs, safety and event flags'),
+  item('Reconciled safety counts',r.kept+' qualifying rows minus '+(r.kept-r.y)+' repeats = '+r.y+' people'),
+  ...(plan.trace||[]).filter(x=>/Qwen|Planning unavailable/.test(x)).map(x=>item(x.split(' · ')[0],x.split(' · ').slice(1).join(' · '),x.includes('unavailable'))),
+  item('Ran local checks',plan.results.map(x=>tools64[x.key]).join(' · ')),
+  item('Human review required',d.tasks.length?d.tasks.length+' data queries to review':'Independent approval before export',true)
+ ].join('')
+ panel.innerHTML=`<div class="row over70"><div><div class=tag>Argov TrialLens · Draft</div><h2>${esc(filename)}</h2><small>Whole study · Descriptive results · Synthetic data only</small><br><a href="#timeline70" style="font-size:13px;color:var(--purple)">${esc(engine)} · Activity ↓</a></div><nav id=actions70></nav></div>
+ <div class=surface70><div class=split70 id=primary70>
+ <section class=hero70><div class=dial70 style="--rate:${pct(r.y,r.n)}"><b>${pct(r.y,r.n)}</b></div><div><div class=tag>Safety population</div><h2>${r.y} of ${r.n} had a qualifying event</h2><small>${r.kept} qualifying records · ${r.skipped} excluded · ${r.kept-r.y} additional events</small><button id=math70>Trace the count →</button></div></section>
+ <section id=chart70><div class=row><h3>All qualifying events by arm</h3><nav class=modes aria-label="Chart units"><button id=rate70 aria-pressed=true>Rate</button><button id=count70 aria-pressed=false>People</button></nav></div>
+ <div id=bars70></div><div id=insight70 aria-live=polite></div></section>
+ </div><div class=split70 id=side70><section id=timeline70><div class=row><h3>Investigation activity</h3>${icon('spark')}</div><div class=engine70>${esc(engine)}</div><ol>${activity}</ol><div id=jump70></div></section></div></div>`
+ root.prepend(panel)
+ const main=$('primary70'),answer=$('localAnswer')
+ const pack=$('pack'),questions=$('questions')
+ pack.className='go';pack.textContent='Review report →'
+ questions.className='';questions.textContent='Review queries ('+d.tasks.length+')'
+ $('actions70').append(questions,pack)
+ const summary=root.querySelector('.summary')
+ const edit=document.createElement('button')
+ edit.textContent='Edit investigation goal ↑'
+ edit.onclick=()=>{$('goal').focus();$('setup').scrollIntoView()}
+ $('jump70').append(edit,$('revise'),$('download'))
+ summary.remove()
+ root.querySelector('.grid')?.remove()
+ const old=root.querySelector('.dash')
+ const math=old.querySelector('.math')
+ $('math70').onclick=()=>modal('<div class=tag>Evidence trail</div><h2>How the count was built</h2>'+math.outerHTML+'<h3>Processing log</h3><ol>'+steps.slice(1).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>')
+ old.remove()
+ if(query){
+  const callout=document.createElement('section')
+  callout.className='focus70'
+  callout.innerHTML='<div class=tag>Needs review</div><h3>'+esc(query.title)+'</h3><p>'+esc(query.body)+'</p><button>Inspect query →</button>'
+  callout.querySelector('button').onclick=()=>{const target=$('queue').querySelectorAll('article')[d.tasks.indexOf(query)];$('queue').open=true;(target||$('queue')).scrollIntoView({block:'center'})}
+  $('side70').append(callout)
+ }
+ const extra=document.createElement('details')
+ extra.innerHTML='<summary>Detailed tool activity</summary>'
+ const details=answer.querySelector('details')
+ if(details){extra.append(details.querySelector('ol'));details.remove();answer.append(extra)}
+ main.append(answer)
+ if(q==='query')main.prepend($('draftQuery'))
+ else if(!/investigat|overview|full review|summari|arm comparison|compare arms/i.test(plan.question))main.prepend(answer)
+ if(c[2]<0){$('chart70').innerHTML='<h3>Arm comparison unavailable</h3><p>Choose a treatment arm column in the field mapping to compare groups.</p>';return}
+ const arms=[...r.groups],bars=$('bars70'),info=$('insight70')
+ const colors={green:'#158574',violet:'#713edb',blue:'#2567cf',amber:'#b56e09',red:'#c9495a',purple:'#7641e5',gold:'#ad760b'}
+ const palette=['#6940d5','#118477','#3477c9','#bd6c21','#a84691']
+ let selected=0
+ function select(i){
+  selected=i
+  const [name,g]=arms[i]
+  Array.from(bars.children).forEach((btn,j)=>btn.setAttribute('aria-pressed',String(i===j)))
+  const rows=a.rows.map((row,j)=>[row,j]).filter(([row])=>flag(row.v[c[1]])===1&&(row.v[c[2]]||'Unassigned')===name)
+  const ids=new Set(rows.map(([row])=>row.v[c[0]]))
+  const events=b.rows.map((row,j)=>[row,j]).filter(([row])=>ids.has(row.v[c[3]])&&flag(row.v[c[4]])===1)
+  info.innerHTML='<b>'+esc(name)+' · '+g.y+' of '+g.n+' participants</b><p>'+events.length+' qualifying event rows · '+(events.length-g.y)+' additional events · '+(g.n-g.y)+' people without a qualifying event</p><button>View source cells →</button>'
+  info.querySelector('button').onclick=()=>modal('<div class=tag>Selected treatment arm</div><h2>'+esc(name)+'</h2><p>Safety roster · '+g.n+' participants</p><pre>'+esc(rows.map(([,j])=>r.trace[j]).join('\n'))+'</pre><p>Qualifying events · '+events.length+' rows</p><pre>'+esc(events.map(([,j])=>r.events[j]).join('\n')||'No qualifying rows')+'</pre>')
+ }
+ function plot(rate){
+  $('rate70').setAttribute('aria-pressed',String(rate));$('count70').setAttribute('aria-pressed',String(!rate))
+  const max=Math.max(...arms.map(([,g])=>g.n))
+  bars.replaceChildren()
+  arms.forEach(([name,g],i)=>{
+   const btn=document.createElement('button'),color=Object.hasOwn(colors,name.toLowerCase())?colors[name.toLowerCase()]:palette[i%palette.length]
+   btn.innerHTML='<span>'+esc(name)+'</span><span class=rail70><i style="background:'+color+';width:'+pct(g.y,rate?g.n:max)+'"></i></span><span>'+g.y+'/'+g.n+(rate?' · '+pct(g.y,g.n):' people')+'</span>'
+   btn.onclick=()=>select(i);bars.append(btn)
+  })
+  select(selected)
+ }
+ $('rate70').onclick=()=>plot(true);$('count70').onclick=()=>plot(false);plot(true)
+}
+
 function answer64(plan,d){
  if(!plan)return
  const data=plan.results.map(x=>tools64[x.key]+' · '+x.text).join('\n')
@@ -290,7 +431,7 @@ function landing(){
  policy=null
  active('start');window.scrollTo(0,0)
  const wave=Array.from({length:23},(_,i)=>'<path d="M-10 '+(68+i*6)+' Q120 '+(300-i*6)+' 296 '+(205+i*6)+' T700 250 Q950 '+(430-i*10)+' 1200 '+(11+i*7)+'" stroke="#cbb8ff" stroke-opacity=".32" fill="none"/>').join('')
- $('app').innerHTML=`<div id=lobby><section class=hero><svg aria-hidden=true class=wave preserveAspectRatio=none viewBox="0 0 1180 300">${wave}</svg><div><div class=tag>${icon('spark')} Autonomous Clinical Evidence Investigator</div><h1>What does your study show?</h1><p>Ask a question. Trace the answer to your Excel workbook.</p></div></section>
+ $('app').innerHTML=`<div id=lobby><section class=hero><svg aria-hidden=true class=wave preserveAspectRatio=none viewBox="0 0 1180 300">${wave}</svg><div><div class=tag>${icon('spark')} Clinical Evidence Investigator</div><h1>What would you like to investigate?</h1><p>Start with a question, then open a synthetic Excel workbook.</p></div></section>
  <section id=composer><textarea rows=2 spellcheck=false autocomplete=off maxlength=250 aria-label="Investigation objective" placeholder="Ask a question about your study…"></textarea>
  <div class=row><nav><button id=pick>${icon('upload')} Upload Excel</button><small>Synthetic .xlsx only · 5 MB max</small></nav><button class=go id=launch>${icon('spark')} Investigate</button></div></section>
  <label id=consentRow hidden style="text-align:center;font-weight:500"><input type=checkbox id=consent66> Allow Qwen to plan from general question topics only</label><div class=quick><button>Compare safety across arms</button><button>Why is survival withheld?</button><button>What needs checking?</button></div><div style="text-align:center"><small><span id=privacy66>Workbook stays local · Checking availability</span></small></div><div class=gallery><div class=row><h2>Explore a sample study</h2><small>No file needed</small></div><div class=duo>
@@ -576,7 +717,7 @@ async function run(){
  const plan=d?await orchestrate(question,cfg,r,d,token):null
  if(token!==epoch)return
  show('');render(cfg,r,q,steps);present(d,r,q);answer64(plan,d)
- if(d)$('answer').scrollIntoView()
+ if(d){board70(cfg,r,d,plan,q,steps);$('answer').scrollIntoView()}
  }catch(err){if(token===epoch){show(err.message);window.scrollTo(0,0)}}
 }
 const pct=(y,n)=>(100*y/n).toFixed(1)+'%'
