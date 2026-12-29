@@ -265,6 +265,18 @@ async def mfa_verify(request: Request, u=Depends(current_identity)):
     await Audit.log("platform", u.email, "login MFA enrolment verified", "Admin")
     return JSONResponse({"secret": key}, headers=NO_STORE)
 
+@app.post("/api/admin/mfa/key")
+async def mfa_key(request: Request, u=Depends(current_identity)):
+    need(u.role == "Admin")
+    doc, key = await enrolment()
+    pwd = str((await request.json()).get("password", ""))
+    if not secrets.compare_digest(pwd.encode(), env["TL67_ADMIN_PASSWORD"].encode()):
+        await db.platform_settings.update_one(ENROL, {"$inc": {"tries": 1}})
+        await Audit.log("platform", u.email, "login MFA manual key denied", "Admin")
+        raise HTTPException(403, "Password not accepted.")
+    await Audit.log("platform", u.email, "login MFA manual key revealed", "Admin")
+    return JSONResponse({"secret": key}, headers=NO_STORE)
+
 @app.post("/api/admin/mfa/clear")
 async def mfa_clear(u=Depends(current_identity)):
     need(u.role == "Admin")

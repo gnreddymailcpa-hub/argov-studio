@@ -133,11 +133,14 @@ dialog::backdrop{background:#18133766}dialog li{padding-left:5px;margin:15px 0}
 <section id=activity hidden><div class=bar><h2>Access history</h2><button id=history>Refresh</button></div><pre id=events></pre></section>
 <section id=settings hidden><h2>AI planning</h2><p id=statusText></p><p>Plan review uses a second model request. Each request counts toward the shared limits.</p><form id=policy></form><output id=message role=alert></output></section>
 <section id=mfa hidden><h2>Production MFA enrolment</h2><p>Creates a new random key for the production administrator. The preview sign-in is not changed.</p>
-<ol><li>Generate the QR code and scan it with Google Authenticator.</li><li>Enter the six-digit code to verify the enrolment.</li><li>Copy the key into the live <b>TL67_TOTP_SECRET</b> value in the Secrets panel, then clear it here.</li></ol>
-<button class=primary id=mfaStart>Generate QR code</button>
+<ol><li>Start a new enrolment. Any earlier enrolment stops working.</li><li>Choose <b>Scan QR code</b> or, on the same device, <b>Manual setup</b> (time-based, 6 digits).</li><li>Enter the six-digit code from Google Authenticator and select Verify.</li><li>Copy the key into the live <b>TL67_TOTP_SECRET</b> value in the Secrets panel, then clear it here.</li></ol>
+<button class=primary id=mfaStart>Start new enrolment</button>
+<div id=mfaChoice hidden style="margin:14px 0"><button id=mfaScan type=button>Scan QR code</button> <button id=mfaManual type=button>Manual setup</button></div>
 <div id=mfaQr style="max-width:260px;margin:16px 0"></div>
+<form id=mfaPass hidden autocomplete=off><label>Confirm administrator password<input name=password type=password autocomplete=current-password required></label><button>Reveal setup key</button></form>
 <form id=mfaVerify hidden autocomplete=off><label>Six-digit code<input name=code inputmode=numeric autocomplete=one-time-code pattern="[0-9]{6}" maxlength=6 required></label><button>Verify code</button></form>
-<div id=mfaKey hidden><label>Production MFA key<input id=mfaSecret type=password readonly autocomplete=off spellcheck=false></label><button id=mfaShow type=button>Show</button> <button id=mfaCopy type=button>Copy</button><p>This key closes in 2 minutes.</p></div>
+<div id=mfaKey hidden><label>Setup key<input id=mfaSecret type=password readonly autocomplete=off spellcheck=false></label><button id=mfaShow type=button>Show</button> <button id=mfaCopy type=button>Copy</button><p id=mfaKeyNote>In Google Authenticator choose Add code, then Enter a setup key. Account: traillens.admin@argov.ai, type: Time based.</p></div>
+<p id=mfaDone hidden style="color:#13795b;font-weight:700">&#10003; Production MFA enrolment verified.</p>
 <button id=mfaClear type=button>Clear enrolment</button>
 <p id=mfaMsg role=alert></p></section>
 <dialog id=editor aria-labelledby=title><div class=bar><h2 id=title>Add user</h2><button id=closeEditor>Close</button></div>
@@ -415,10 +418,14 @@ async function admin(){
 function mfaSetup(){
  const post=async(path,data)=>{const r=await fetch('/api/admin/mfa/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:r.status===409?'Enrolment expired. Generate a new QR code.':'Request refused.');return j}
  const msg=t=>el('mfaMsg').textContent=t,secret=el('mfaSecret')
- let timer
- const reset=()=>{clearTimeout(timer);secret.value='';secret.type='password';el('mfaKey').hidden=true;el('mfaVerify').hidden=true;el('mfaQr').replaceChildren()}
- el('mfaStart').onclick=async()=>{try{reset();const v=await post('start');el('mfaQr').innerHTML=v.svg;el('mfaVerify').hidden=false;msg('Scan with Google Authenticator: '+v.issuer+' · '+v.account+'. Valid for 15 minutes.')}catch(e){msg(e.message)}}
- el('mfaVerify').onsubmit=async e=>{e.preventDefault();try{const v=await post('verify',{code:e.target.code.value.trim()});e.target.reset();el('mfaQr').replaceChildren();el('mfaVerify').hidden=true;secret.value=v.secret;el('mfaKey').hidden=false;msg('Code verified. Copy the key into the live TL67_TOTP_SECRET value now.');timer=setTimeout(()=>el('mfaClear').click(),120000)}catch(err){msg(err.message)}}
+ let timer,svg=''
+ const reset=()=>{clearTimeout(timer);svg='';secret.value='';secret.type='password';el('mfaShow').textContent='Show';for(const id of ['mfaKey','mfaVerify','mfaChoice','mfaPass','mfaDone'])el(id).hidden=true;el('mfaPass').reset();el('mfaQr').replaceChildren()}
+ const showKey=key=>{secret.value=key;secret.type='password';el('mfaShow').textContent='Show';el('mfaKey').hidden=false;clearTimeout(timer);timer=setTimeout(()=>el('mfaClear').click(),300000)}
+ el('mfaStart').onclick=async()=>{try{reset();const v=await post('start');svg=v.svg;el('mfaChoice').hidden=false;el('mfaVerify').hidden=false;msg('New enrolment for '+v.issuer+' · '+v.account+'. Valid for 15 minutes. Earlier enrolments no longer work.')}catch(e){msg(e.message)}}
+ el('mfaScan').onclick=()=>{el('mfaPass').hidden=true;el('mfaKey').hidden=true;secret.value='';el('mfaQr').innerHTML=svg;msg('Scan the QR code with Google Authenticator, then enter the six-digit code.')}
+ el('mfaManual').onclick=()=>{el('mfaQr').replaceChildren();el('mfaPass').hidden=false;el('mfaPass').password.focus();msg('Confirm your administrator password to reveal the setup key.')}
+ el('mfaPass').onsubmit=async e=>{e.preventDefault();try{const v=await post('key',{password:e.target.password.value});e.target.reset();el('mfaPass').hidden=true;showKey(v.secret);msg('Copy the setup key into Google Authenticator, then enter the six-digit code.')}catch(err){e.target.reset();msg(err.message)}}
+ el('mfaVerify').onsubmit=async e=>{e.preventDefault();try{const v=await post('verify',{code:e.target.code.value.trim()});e.target.reset();el('mfaQr').replaceChildren();el('mfaChoice').hidden=true;el('mfaPass').hidden=true;el('mfaVerify').hidden=true;showKey(v.secret);el('mfaKeyNote').textContent='Paste this key into the live TL67_TOTP_SECRET value in the Secrets panel. It clears in 5 minutes.';el('mfaDone').hidden=false;msg('Verified. Your authenticator code matches this enrolment.')}catch(err){msg(err.message)}}
  el('mfaShow').onclick=()=>{secret.type=secret.type==='password'?'text':'password';el('mfaShow').textContent=secret.type==='password'?'Show':'Hide'}
  el('mfaCopy').onclick=async()=>{try{await navigator.clipboard.writeText(secret.value);msg('Copied. Clear your clipboard after saving it in the Secrets panel.')}catch{msg('Copy blocked. Use Show and copy it manually.')}}
  el('mfaClear').onclick=async()=>{reset();try{await post('clear')}catch{}msg('Enrolment cleared.')}

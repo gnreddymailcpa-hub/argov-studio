@@ -30,6 +30,7 @@ User choices: report source corrections before applying them; use the built-in T
 - server.py: POST /api/admin/mfa/start, /verify and /clear (admin only). The 32-character Base32 key is Fernet-encrypted in platform_settings key=mfa_enrolment, expires after 15 min, allows 5 tries, and is returned only after a correct code (no-store). The QR is an inline SVG. Audit events "login MFA enrolment …"
 - index.html: a "Production MFA" admin tab (QR → code → masked key with Show/Copy, auto-clear after 2 min)
 - requirements.txt: qrcode>=8,<9
+- Stage 72A: added POST /api/admin/mfa/key (admin password re-check, counts towards the 5-try limit, audited, no-store). The UI has Start → Scan QR code / Manual setup (password → masked key with Show/Hide/Copy) → six-digit Verify → green success message; the key clears after 5 min. Each new start makes the earlier key invalid
 
 ## Deployment build fix (2026-12-29), LOCAL CHANGE (not yet in GitHub)
 - Added frontend/build.js and changed the package.json build to "node --check server.js && node build.js". It writes a static build/ (/, /trust, /admin, /workspace, /welcome, /demo redirect, 404) with a meta CSP and no-referrer. The preview (server.js) is unchanged
