@@ -28,7 +28,7 @@ User choices: report source corrections before applying them; use the built-in T
 
 ## Admin console (2026-12-29): commit 0421c9dab9a1cbbd26277b370333b8cafc477563
 - Imported server.py, index.html and verify.py. All 14 files match GitHub. Offline verify PASS. Hosted: admin signs in with password only; directory, organisation filter, search, add, revoke, history, AI refusal and 390 px layout PASS
-- D71-1: Stage 67 accounts activated under older code keep `until`, so /api/members shows them as Pending (the status should check `invite`)
+- D71-1: Stage 67 accounts activated under older code keep `until`, so /api/members shows them as Pending (the status should check `invite`). FIXED in cce9cb8c76f2385d76747d83722c45f9e9b34798 and verified on the preview (Active, Pending, Expired and Revoked all correct)
 - Note: cpvia.owner01@argov.ai is in org "cpvia-ai", not "cpvia-eat"
 
 ## Stage 71B final sync (2026-12-29): commit c7364e7131cd9b555d44513746388c282b9c52a6

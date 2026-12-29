@@ -38,6 +38,19 @@ async def main():
         r=await admin.post('member',json=dict(org='buyer' if i==2 else 'championship',email=email,role='Owner' if i==0 else 'Reviewer'))
         await login(user,email,r.json()['code'])
     assert (await a.get('members')).status_code==403
+    # D71-1: activated accounts with legacy expiry timestamps remain active.
+    for email, until in [('0@test.org', 1), ('1@test.org', 4102444800)]:
+        await s.db.members.update_one({'_id': email}, {'$set': {'until': until}})
+    fixture = dict(_id='expired@example.test', org='buyer', role='Analyst',
+                   active=True, invite='synthetic', until=1)
+    await s.db.members.insert_one(fixture.copy())
+    listed = (await admin.get('members')).json()
+    assert {x['email']: x['status'] for x in listed} == {
+        '0@test.org': 'Active', '1@test.org': 'Active', '2@test.org': 'Active',
+        'expired@example.test': 'Expired'}
+    assert all('invite' not in x and 'until' not in x for x in listed)
+    await s.db.members.delete_one({'_id': fixture['_id']})
+    print('D71-1 legacy status and expired invitation passed')
     directory = (await admin.get('members')).json()
     assert len(directory)==3 and all(set(x)=={'email','username','org','role','status'} for x in directory)
     assert (await a.get('triallens/admin')).status_code==403
