@@ -26,6 +26,10 @@ User choices: report source corrections before applying them; use the built-in T
 - New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
 - New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
 
+## Deployment build fix (2026-12-29), LOCAL CHANGE (not yet in GitHub)
+- Added frontend/build.js and changed the package.json build to "node --check server.js && node build.js". It writes a static build/ (/, /trust, /admin, /workspace, /welcome, /demo redirect, 404) with a meta CSP and no-referrer. The preview (server.js) is unchanged
+- Still open for production: HSTS and frame-ancestors need edge headers. TL67_PUBLIC_ORIGIN (live) must be the production URL. Production then requires admin MFA plus a valid 32-character TL67_TOTP_SECRET (the current one is invalid, so the backend won't start)
+
 ## Stage 71D (2026-12-29): commit c17f4588fdea7d107811fc754e43980ef5b80aec
 - Imported server.py, index.html and verify.py (all match GitHub). Lowercase, autocapitalize=none, duplicate messages, masked credential with Show/Hide/Copy, 60 s clearing, first login, password-only admin, welcome screen and 3 widths PASS. One disposable account was revoked. Offline verify PASS
 - Minor: a bad username shows the browser's generic "Please match the requested format."; validation messages use the same purple as normal text. FIXED in b4ce1e00dff4c31e2550e4187f189e282dc38dee (specific message, red with ⚠, field highlighted, cleared on correction). Stage 71D CLOSED
