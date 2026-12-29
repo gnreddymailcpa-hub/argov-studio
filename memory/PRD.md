@@ -26,6 +26,9 @@ User choices: report source corrections before applying them; use the built-in T
 - New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
 - New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
 
+## Stage 71C (2026-12-29): commit 5099c64f1e72c57c1d48c9acd4e484d274b1dc1f
+- Imported index.html, welcome.html, server.js and welcome.py (all match GitHub; 16 files). The welcome wording is the exact clinical-study message with no Excel-only claim. Welcome, login, admin, trust, embedding protection and 3 widths PASS with a simulated app.emergent.sh parent. The real Emergent panel origin is unverified
+
 ## CPVIA welcome (2026-12-29): commit 0123d89a61cb5b9c295a002c4b85047d7f34f18d
 - Imported server.js, welcome.html and welcome.py. All 16 files match GitHub. TL_CPVIA_WELCOME=on is in frontend/.env and in the supervisor frontend environment (preview hosting config)
 - Only / with Sec-Fetch-Dest iframe and /welcome get frame-ancestors https://app.emergent.sh. /workspace, /admin and /trust keep 'none'. Offline welcome.py PASS. The simulated app.emergent.sh parent shows the welcome, and Open TrialLens opens sign-in in a new tab
