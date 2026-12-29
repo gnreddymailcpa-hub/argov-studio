@@ -37,6 +37,9 @@ async def main():
         email=str(i)+'@test.org'
         r=await admin.post('member',json=dict(org='buyer' if i==2 else 'championship',email=email,role='Owner' if i==0 else 'Reviewer'))
         await login(user,email,r.json()['code'])
+    assert (await a.get('members')).status_code==403
+    directory = (await admin.get('members')).json()
+    assert len(directory)==3 and all(set(x)=={'email','username','org','role','status'} for x in directory)
     assert (await a.get('triallens/admin')).status_code==403
     assert (await a.post('triallens/plan',json={'question':'private'})).status_code==400
     print('Admin MFA, invitations, role guards, raw question refusal passed',flush=True)
@@ -163,11 +166,34 @@ async def main():
             req=route.request
             if req.url==url+'/admin':
                 return await route.fulfill(path='frontend/index.html',content_type='text/html')
-            assert req.url in (url+'/api/triallens/admin',url+'/api/access-mode')
+            assert req.url in (url+'/api/triallens/admin',url+'/api/access-mode',url+'/api/me',url+'/api/members',url+'/api/member',url+'/api/audit')
             res=await admin.request(req.method,req.url,content=req.post_data,headers={'Content-Type':'application/json'})
             await route.fulfill(status=res.status_code,body=res.text,content_type='application/json')
         await panel.route('**/*',admin_route)
         await panel.goto(url+'/admin')
+        await panel.locator('.account').first.wait_for()
+        for width in [390,768,1440]:
+            await panel.set_viewport_size(dict(width=width,height=840))
+            assert await panel.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            if width==768:
+                await panel.screenshot(path='/tmp/console71.png')
+        await panel.fill('#find','1@test.org')
+        assert await panel.locator('.account').count()==1
+        await panel.click('#add')
+        for k,vv in dict(org='test-org',email='new@example.test',username='test.user').items():
+            await panel.fill('#invite [name='+k+']',vv)
+        panel.on('dialog',lambda d: asyncio.create_task(d.accept()))
+        await panel.click('#apply')
+        await panel.click('#hideCode')
+        await panel.fill('#find','test.user')
+        await panel.locator('.account .pending').wait_for()
+        await panel.select_option('.account select','Revoke')
+        await panel.click('#apply')
+        await panel.click('#hideCode')
+        await panel.get_by_text('Revoked',exact=True).wait_for()
+        await panel.click('[data-view=activity]')
+        await panel.locator('#events').get_by_text('membership Revoke',exact=False).wait_for()
+        await panel.click('[data-view=settings]')
         await panel.select_option('select[name=model]','qwen/qwen3-32b:free')
         await panel.check('input[name=enabled]')
         await panel.click('#policy button')

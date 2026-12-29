@@ -26,6 +26,11 @@ User choices: report source corrections before applying them; use the built-in T
 - New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
 - New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
 
+## Admin console (2026-12-29): commit 0421c9dab9a1cbbd26277b370333b8cafc477563
+- Imported server.py, index.html and verify.py. All 14 files match GitHub. Offline verify PASS. Hosted: admin signs in with password only; directory, organisation filter, search, add, revoke, history, AI refusal and 390 px layout PASS
+- D71-1: Stage 67 accounts activated under older code keep `until`, so /api/members shows them as Pending (the status should check `invite`)
+- Note: cpvia.owner01@argov.ai is in org "cpvia-ai", not "cpvia-eat"
+
 ## Stage 71B final sync (2026-12-29): commit c7364e7131cd9b555d44513746388c282b9c52a6
 - All 14 files match GitHub. The local change is superseded by the official TL71_SHARED_CPVIA_EAT setting, and the local flag TL71_SHARED_ADMIN_PASSWORD_ONLY is removed from .env
 - Env: TL_ENVIRONMENT=shared, TL71_SHARED_CPVIA_EAT=on, TL71_TEMP_PASSWORD_LOGIN=on, TL_ADMIN_MFA_REQUIRED=false, TL71_SYNTHETIC_ONLY=yes, TL71_EAT_ORIGIN=the preview origin, TL67_KILL_SWITCH=on

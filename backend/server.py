@@ -116,6 +116,21 @@ async def logout(request:Request):
 @app.get("/api/me")
 async def me(u=Depends(current_identity)):
     return vars(u)
+@app.get("/api/members")
+async def members(u=Depends(current_identity)):
+    need(u.role == "Admin")
+    now = time.time()
+    rows = []
+    fields = {"username": 1, "org": 1, "role": 1, "active": 1, "until": 1}
+    async for m in db.members.find({"role": {"$in": ["Owner", "Reviewer", "Analyst"]}}, fields).sort("_id", 1):
+        status = "Active" if m.get("active") else "Revoked"
+        if status == "Active" and "until" in m:
+            status = "Pending" if m["until"] > now else "Expired"
+        rows.append(dict(email=m["_id"], username=m.get("username", ""), org=m["org"],
+                         role=m["role"], status=status))
+    return JSONResponse(rows, headers={"Cache-Control": "no-store"})
+
+
 @app.post("/api/member")
 async def member(request:Request,u=Depends(current_identity)):
     need(u.role=="Admin")
