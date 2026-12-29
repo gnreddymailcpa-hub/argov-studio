@@ -26,6 +26,10 @@ User choices: report source corrections before applying them; use the built-in T
 - New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
 - New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
 
+## CPVIA welcome (2026-12-29): commit 0123d89a61cb5b9c295a002c4b85047d7f34f18d
+- Imported server.js, welcome.html and welcome.py. All 16 files match GitHub. TL_CPVIA_WELCOME=on is in frontend/.env and in the supervisor frontend environment (preview hosting config)
+- Only / with Sec-Fetch-Dest iframe and /welcome get frame-ancestors https://app.emergent.sh. /workspace, /admin and /trust keep 'none'. Offline welcome.py PASS. The simulated app.emergent.sh parent shows the welcome, and Open TrialLens opens sign-in in a new tab
+
 ## Admin console (2026-12-29): commit 0421c9dab9a1cbbd26277b370333b8cafc477563
 - Imported server.py, index.html and verify.py. All 14 files match GitHub. Offline verify PASS. Hosted: admin signs in with password only; directory, organisation filter, search, add, revoke, history, AI refusal and 390 px layout PASS
 - D71-1: Stage 67 accounts activated under older code keep `until`, so /api/members shows them as Pending (the status should check `invite`). FIXED in cce9cb8c76f2385d76747d83722c45f9e9b34798 and verified on the preview (Active, Pending, Expired and Revoked all correct)
