@@ -26,6 +26,11 @@ User choices: report source corrections before applying them; use the built-in T
 - New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
 - New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
 
+## Production MFA enrolment (2026-12-29), LOCAL CHANGE (not yet in GitHub)
+- server.py: POST /api/admin/mfa/start, /verify and /clear (admin only). The 32-character Base32 key is Fernet-encrypted in platform_settings key=mfa_enrolment, expires after 15 min, allows 5 tries, and is returned only after a correct code (no-store). The QR is an inline SVG. Audit events "login MFA enrolment …"
+- index.html: a "Production MFA" admin tab (QR → code → masked key with Show/Copy, auto-clear after 2 min)
+- requirements.txt: qrcode>=8,<9
+
 ## Deployment build fix (2026-12-29), LOCAL CHANGE (not yet in GitHub)
 - Added frontend/build.js and changed the package.json build to "node --check server.js && node build.js". It writes a static build/ (/, /trust, /admin, /workspace, /welcome, /demo redirect, 404) with a meta CSP and no-referrer. The preview (server.js) is unchanged
 - Still open for production: HSTS and frame-ancestors need edge headers. TL67_PUBLIC_ORIGIN (live) must be the production URL. Production then requires admin MFA plus a valid 32-character TL67_TOTP_SECRET (the current one is invalid, so the backend won't start)

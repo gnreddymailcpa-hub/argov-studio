@@ -8,6 +8,8 @@ import re
 import secrets
 import time
 import pyotp
+import qrcode
+import qrcode.image.svg
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import HTTPException, Request
 from security import Audit, current_identity, db, digest, env, need, same_origin
@@ -231,3 +233,41 @@ async def audit(u=Depends(current_identity)):
     need(u.role in ("Owner","Admin"))
     scope = {"org": u.org} if u.role == "Owner" else {"event": {"$regex": "^(login|membership )"}}
     return [r async for r in db.audit.find(scope,{"_id":0}).sort("at",-1).limit(200)]
+
+
+ENROL = {"key": "mfa_enrolment"}
+NO_STORE = {"Cache-Control": "no-store"}
+
+async def enrolment():
+    doc = await db.platform_settings.find_one(ENROL)
+    need(doc and doc["until"] > time.time() and doc["tries"] < 5, 409)
+    return doc, vault.decrypt(doc["body"]).decode()
+
+@app.post("/api/admin/mfa/start")
+async def mfa_start(u=Depends(current_identity)):
+    need(u.role == "Admin")
+    key = pyotp.random_base32(32)
+    await db.platform_settings.update_one(ENROL, {"$set": dict(body=vault.encrypt(key.encode()), until=time.time()+900, tries=0, verified=False)}, upsert=True)
+    uri = pyotp.TOTP(key).provisioning_uri(name=u.email, issuer_name="TrialLens production")
+    svg = qrcode.make(uri, image_factory=qrcode.image.svg.SvgPathImage, box_size=8).to_string(encoding="unicode")
+    await Audit.log("platform", u.email, "login MFA enrolment started", "Admin")
+    return JSONResponse({"svg": svg, "account": u.email, "issuer": "TrialLens production"}, headers=NO_STORE)
+
+@app.post("/api/admin/mfa/verify")
+async def mfa_verify(request: Request, u=Depends(current_identity)):
+    need(u.role == "Admin")
+    doc, key = await enrolment()
+    code = str((await request.json()).get("code", ""))
+    if not (re.fullmatch(r"\d{6}", code) and pyotp.TOTP(key).verify(code, valid_window=1)):
+        await db.platform_settings.update_one(ENROL, {"$inc": {"tries": 1}})
+        raise HTTPException(403, "Code not accepted. Wait for a new code and try again.")
+    await db.platform_settings.update_one(ENROL, {"$set": {"verified": True}})
+    await Audit.log("platform", u.email, "login MFA enrolment verified", "Admin")
+    return JSONResponse({"secret": key}, headers=NO_STORE)
+
+@app.post("/api/admin/mfa/clear")
+async def mfa_clear(u=Depends(current_identity)):
+    need(u.role == "Admin")
+    await db.platform_settings.delete_one(ENROL)
+    await Audit.log("platform", u.email, "login MFA enrolment cleared", "Admin")
+    return JSONResponse({}, headers=NO_STORE)
