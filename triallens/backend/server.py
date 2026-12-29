@@ -121,11 +121,12 @@ async def members(u=Depends(current_identity)):
     need(u.role == "Admin")
     now = time.time()
     rows = []
-    fields = {"username": 1, "org": 1, "role": 1, "active": 1, "until": 1}
+    fields = {"username": 1, "org": 1, "role": 1, "active": 1, "until": 1, "invite": 1}
     async for m in db.members.find({"role": {"$in": ["Owner", "Reviewer", "Analyst"]}}, fields).sort("_id", 1):
         status = "Active" if m.get("active") else "Revoked"
-        if status == "Active" and "until" in m:
-            status = "Pending" if m["until"] > now else "Expired"
+        # Activated legacy records may retain an old expiry. Match the login check.
+        if status == "Active" and "invite" in m:
+            status = "Pending" if (m.get("until") or 0) > now else "Expired"
         rows.append(dict(email=m["_id"], username=m.get("username", ""), org=m["org"],
                          role=m["role"], status=status))
     return JSONResponse(rows, headers={"Cache-Control": "no-store"})
