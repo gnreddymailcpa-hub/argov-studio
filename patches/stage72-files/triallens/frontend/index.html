@@ -1,0 +1,464 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>TrialLens · Argov</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#211c3b;font:16px/1.55 system-ui;background:radial-gradient(ellipse at 15% 35%,#eae3ff,transparent 60%),#f8f8ff;min-height:100vh}header,main{padding:20px max(5vw,18px)}header{display:flex;align-items:center;gap:16px;background:white;border-bottom:3px solid #6032d2}strong{font-size:21px;letter-spacing:-.8px}i{font-style:normal;color:white;background:#6032d2;padding:4px 10px;border-radius:10px}a{color:#5428bf;text-decoration:none;font-weight:600}main{max-width:1340px;margin:6vh auto;display:grid;grid-template-columns:1.45fr 1fr;gap:6vw;align-items:center}h1{font-size:clamp(38px,5vw,76px);line-height:1.04;letter-spacing:-.055em;margin:20px 0}em{color:#6434d3;font-style:normal}p{color:#514b69;max-width:57ch}small{letter-spacing:2px;font-weight:700;color:#6032d2}section{padding:clamp(20px,3vw,40px);background:white;border:1px solid #e2def1;border-radius:22px;box-shadow:0 18px 60px #4b298c0c;min-width:0}h2{margin:0 0 15px}input,button,select,textarea{font:inherit;padding:11px;border:1px solid #c9c2de;border-radius:9px;width:100%;margin:5px 0 15px}button{color:white;background:#6032d2;cursor:pointer;font-weight:650}input[type=checkbox]{width:auto;margin-right:12px}output,pre{display:block;overflow-wrap:anywhere;white-space:pre-wrap;color:#5125b8}label{display:block;font-size:14px;font-weight:600}nav{margin-left:auto}#manage{align-items:start;margin-top:20px}[hidden]{display:none!important}@media(max-width:750px){main{grid-template-columns:1fr;margin:1vh auto}header{flex-wrap:wrap}strong{font-size:18px}}
+#manage{display:block;max-width:1170px;margin:0 auto;padding-top:12px}
+#manage .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#manage nav.bar{justify-content:flex-start;margin:10px 0 20px;border-bottom:1px solid #d9d4eb}
+#manage button{width:auto;margin:0;background:white;color:#5124b9;padding:10px 15px;font-size:14px}
+#manage nav button{border:none;border-radius:0;background:transparent;padding:10px 8px;color:#585970}
+#manage nav button[aria-pressed=true]{color:#5223c1;box-shadow:inset 0 -3px #6032d2}
+#manage button.primary,#policy button{background:#6032d2;color:white}
+#manage h2{margin:0;letter-spacing:-.04em}
+#manage p{max-width:78ch;font-size:14px}
+#manage section,dialog{padding:clamp(16px,3vw,32px);border:1px solid #ddd8ed;border-radius:18px;color:#201b39}
+dialog{width:min(96vw,470px);max-height:92dvh}
+dialog::backdrop{background:#17103877}
+#manage .filters,#policy,.account{display:grid;gap:14px;grid-template-columns:1fr 1fr auto;align-items:center}
+#policy{grid-template-columns:repeat(auto-fit,minmax(235px,1fr))}
+#manage input,#manage select,#manage textarea{background:white;color:#211c3b;min-height:44px;font-size:16px}
+#manage input[type=checkbox]{min-height:0}
+#manage .filters button{margin-top:10px}
+#count,.account b span{font-size:13px;color:#645c79;font-weight:400}
+.account{grid-template-columns:2fr 1.6fr 1fr 160px;font-size:14px;border-top:1px solid #eeeaf7;padding:14px 0;overflow-wrap:anywhere}
+#rows,#invite,#result,#events{margin:16px 0}
+#events{font:14px/2 system-ui}
+.account select{margin:0}
+.active,.pending{justify-self:start;border-radius:18px;padding:4px 10px;background:#eee9ff;color:#5124b9}
+.active{background:#dcf8ef;color:#08634c}
+@media(max-width:960px){.account{grid-template-columns:1fr 1fr}.account select{max-width:200px}}@media(max-width:640px){#manage .filters,.account{grid-template-columns:1fr;gap:6px}#manage .filters button{margin:0 0 12px}#manage nav.bar{gap:2px}#manage nav button{font-size:13px;padding:10px 5px}#manage small{letter-spacing:1px;font-size:11px}}
+#invite [aria-invalid=true]{border:2px solid #b42318;outline-color:#b42318}
+#invite #result:not(:empty),#message:not(:empty),#notice:not(:empty){background:#fff1ef;color:#981b12;border-left:4px solid #b42318;border-radius:6px;padding:10px 12px;font-size:14px;font-weight:600;margin:0 0 14px}
+#invite #result:not(:empty)::before{content:"⚠  "}
+</style>
+<style>
+:root{--ink:#191736;--purple:#5b32cd;--muted:#585970;--border:#dfdeed}
+body{margin:0;background:#f7f7ff;color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif}
+header{height:78px;flex-wrap:nowrap;padding:0 max(5vw,(100% - 1260px)/2);gap:10px;border:0;border-bottom:1px solid var(--border)}
+header a,.brand,header nav,.inline,.line,.badge,.hint,.choice{display:flex;align-items:center}
+header nav{gap:30px}header a,header button{gap:7px;font-size:14px;font-weight:600;color:#414059}
+.brand{gap:10px;font-size:24px;letter-spacing:-1px;color:var(--ink);font-weight:750}
+.brand span{font-size:21px;letter-spacing:-.8px;font-weight:520;border-left:1px solid #d7d5e6;padding-left:14px;margin-left:4px}
+.plain{background:none;padding:0;margin:0;width:auto;border:0;color:var(--purple);font-size:14px;font-weight:600}
+button:hover,a:hover{filter:brightness(.85)}.plain:hover,header nav a:hover{text-decoration:underline}
+svg{flex:none}svg.icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#entry{position:relative;isolation:isolate;margin:0;max-width:none;min-height:calc(100svh - 78px);padding:clamp(44px,7vh,110px) max(6vw,(100% - 1160px)/2);grid-template-columns:1.26fr 1fr;gap:clamp(36px,7vw,118px);background:radial-gradient(ellipse at 8% 2%,white 0,transparent 62%),linear-gradient(122deg,#f5f2ff,#eeeaff 58%,#e4e4ff);overflow:hidden}
+#wave{position:absolute;bottom:0;left:0;width:100%;height:65%;z-index:-1;pointer-events:none}
+#entry article{min-width:0}.badge{gap:9px;font-weight:700;letter-spacing:1.6px;font-size:12px;color:var(--purple)}
+#entry h1{font-size:clamp(43px,4.65vw,68px);line-height:1.065;letter-spacing:-.059em;margin:20px 0 18px;font-weight:740}
+#entry em{color:var(--purple);background:linear-gradient(110deg,#4c29b4,#8050ee);background-clip:text;-webkit-text-fill-color:transparent}
+.intro{font-size:clamp(16px,1.32vw,19px);line-height:1.6;margin:0 0 28px;max-width:48ch}
+#signin{width:100%;max-width:460px;justify-self:end;padding:clamp(26px,3vw,44px);box-shadow:0 24px 66px #37228316,0 3px 10px #1f126908;border:1px solid #e6e4f2;border-radius:24px}
+#signin h2,dialog h2{letter-spacing:-1px;font-size:30px;line-height:1.2;margin:0 0 8px}
+#signin p{margin:0 0 26px;font-size:15px}
+#login label{font-size:14px;font-weight:600;margin:0 0 18px}
+.field{display:flex;align-items:center;gap:10px;padding:0 14px;color:#77778e;border:1px solid #cfcede;border-radius:10px;margin-top:7px;background:#fff}
+.field input{min-width:0;border:0;padding:13px 0;margin:0;font-size:16px;font-weight:400;color:var(--ink);outline:none;background:transparent}
+.field input::placeholder{color:#79798e}
+.field:focus-within,:focus-visible{outline:3px solid #a893ff;outline-offset:2px}
+#peek{color:#62617a;display:flex;padding:10px;margin:-10px}
+#submit,.solid{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:650;background:linear-gradient(110deg,#6033d9,#5228c9);border:0;box-shadow:0 4px 10px #5024c525;padding:14px;margin:6px 0 0}
+#submit:disabled{opacity:.65}
+.choice{justify-content:center;gap:7px;color:var(--muted);font-size:14px;margin:22px 0;flex-wrap:wrap}
+#adminMode{display:flex;margin:0 auto;align-items:center;gap:7px;color:#585673;font-size:13px;padding:8px}
+.divider{border-top:1px solid #eceaf4;padding-top:14px}
+#error:not(:empty){color:#a02246;font-size:14px;margin-top:15px}
+#sample{background:#ffffffed;border:1px solid #dcd9f1;box-shadow:0 12px 32px #3423730c;border-radius:18px;max-width:505px;padding:20px 22px}
+.line{justify-content:space-between;gap:8px;flex-wrap:wrap}
+.inline{gap:8px;font-size:14px;font-weight:660}
+#sample .icon,.hint .icon{color:var(--purple)}
+.sampleTag{font-size:11px;color:#5537ad;background:#f0ecff;border-radius:20px;padding:4px 10px;font-weight:650}
+#sample h3{font-size:19px;line-height:1.35;letter-spacing:-.5px;margin:17px 0 13px}
+.arm{display:grid;grid-template-columns:50px 1fr 76px;align-items:center;gap:12px;font-size:13px;font-weight:570;margin-top:9px}
+.arm span:last-child{text-align:right}
+.track{background:#eeeef7;height:9px;border-radius:8px;overflow:hidden}.track div{height:100%;border-radius:8px}
+#sample details{margin-top:17px;border-top:1px solid #ebe9f3;padding-top:12px;font-size:13px;color:#54536a}
+summary{color:var(--purple);cursor:pointer;font-weight:600}
+.hint{gap:7px;margin:21px 0 0;font-size:13px;color:#494562;font-weight:520}
+dialog{border:1px solid var(--border);border-radius:22px;color:var(--ink);width:min(470px,92vw);padding:28px}
+dialog::backdrop{background:#18133766}dialog li{padding-left:5px;margin:15px 0}
+@media(max-width:960px){#entry{padding-inline:4vw;gap:3vw;grid-template-columns:1.1fr 1fr}#signin{padding:24px}#entry h1{font-size:4.8vw}.badge{letter-spacing:1px;font-size:11px}.hint{font-size:12px}}
+@media(max-width:750px){header{height:64px;padding:0 5vw}.brand{font-size:19px;gap:6px}.brand span{font-size:17px;margin-left:1px;padding-left:8px}.brand svg{width:29px}header nav a{font-size:12px;gap:4px}header nav{gap:0}#how{display:none}#entry{display:flex;flex-direction:column;align-items:stretch;padding:30px max(5vw,(100% - 470px)/2);gap:19px;min-height:calc(100svh - 64px)}#entry[hidden]{display:none}#entry article{display:contents}#entry h1{font-size:clamp(32px,8.8vw,44px);margin:10px 0}.intro{font-size:15px;margin:0}.badge{font-size:10px}#signin{order:1;max-width:none;border-radius:18px;padding:22px}#sample{order:3;padding:17px}.hint{order:2;justify-content:center;margin:0}#signin h2{font-size:25px}#signin p{font-size:14px;margin-bottom:16px}#login label{margin-bottom:14px}.choice{margin:17px 0}.divider{padding-top:8px}#wave{height:55%}.arm{gap:5px}#sample h3{font-size:17px}}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5.5V11Q4 18 12 22Q20 18 20.5 11V5.5Z M8 12l3 3 5-6"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></symbol>
+<symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l5-6 4 3 6-8"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+</defs></svg>
+<header><a class="brand" href="/"><svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#5b36d1"/><path d="M6 30L18 7H23L35 30H28L20.5 15L13 30Z" fill="white"/><path d="M17 30L21 22L25 30Z" fill="#b9aaff"/></svg>Argov<span>TrialLens</span></a>
+<nav><button class="plain" id="how">How it works</button><a href="/trust"><svg class="icon"><use href="#shield"/></svg>Trust Centre</a></nav></header>
+<main id="entry">
+<svg id="wave" aria-hidden="true" viewBox="0 0 1440 540" preserveAspectRatio="none"></svg>
+<article><div>
+<div class="badge"><svg class="icon"><use href="#chart"/></svg>CLINICAL EVIDENCE INVESTIGATOR</div>
+<h1>Ask the study.<br><em>Check the evidence.</em></h1>
+<p class="intro">Ask a question about your clinical study data. Compare treatment groups, trace the counts and see what needs human review.</p>
+</div>
+<div id="sample">
+<div class="line"><span class="inline"><svg class="icon"><use href="#chart"/></svg>Safety overview</span><span class="sampleTag">Synthetic example</span></div>
+<h3>10 of 20 participants had a qualifying event</h3>
+<div class="arm">Green<div class="track"><div style="width:60%;background:#138577"></div></div><span>6/10 · 60%</span></div>
+<div class="arm">Violet<div class="track"><div style="width:40%;background:#7041dc"></div></div><span>4/10 · 40%</span></div>
+<details><summary>How was this calculated?</summary><p>Of 24 roster entries, 20 met the safety criteria. Of 16 event rows, 13 qualified. Three were additional events for people already counted. Each person counts once in their group.</p></details>
+</div>
+<div class="hint"><svg class="icon"><use href="#shield"/></svg>Workbook stays on device · Review before export</div>
+</article>
+<section id="signin" aria-labelledby="heading">
+<h2 id="heading">Welcome back</h2><p id="lead">Sign in to your TrialLens workspace.</p>
+<p hidden id="eatBadge" style="color:#5136b9;font-weight:bold">Pre-production · Synthetic studies only</p><form id="login" method="post">
+<label>Username or email<span class="field"><svg class="icon"><use href="#mail"/></svg><input type="text" autocapitalize="none" spellcheck="false" autocorrect="off" name="email" autocomplete="username" required placeholder="Username or work email"></span></label>
+<label for="password"><span id="passTitle">Password</span></label>
+<div class="field" style="margin:-10px 0 20px"><svg class="icon"><use href="#lock"/></svg><input id="password" name="password" type="password" autocomplete="current-password" maxlength="200" required placeholder="Enter your password"><button type="button" class="plain" id="peek" aria-label="Show password" aria-pressed="false"><svg class="icon"><use href="#eye"/><path id="slash" visibility="hidden" d="M3 3l18 18"/></svg></button></div>
+<label hidden id="codeBox"><span id="codeTitle">Invitation code</span><span class="field"><svg class="icon"><use href="#lock"/></svg><input name="code" disabled autocomplete="one-time-code" type="password"></span></label>
+<button id="submit"><span id="submitLabel">Sign in</span><svg class="icon"><use href="#arrow"/></svg></button>
+<output id="error" role="alert"></output></form>
+<details style="margin-top:12px;font-size:14px"><summary>Forgot your password?</summary><p>Contact your test coordinator privately for a one-time reset. Never share your password. Administrators should contact their hosting operator.</p></details><div class="choice"><span id="promptText">First time here?</span><button class="plain" id="switchMode">Accept invitation</button></div>
+<div class="divider"><button id="adminMode" class="plain"><svg class="icon"><use href="#lock"/></svg>Administrator sign-in</button></div>
+</section></main>
+<dialog id="guide" aria-labelledby="guideTitle"><h2 id="guideTitle">How TrialLens works</h2><ol><li>Sign in using the access details from your coordinator.</li><li>Choose a synthetic Excel workbook. TrialLens checks the participant and event sheets on your device.</li><li>Ask about safety or data quality. Inspect the source cells and any results held for review.</li><li>Submit the draft to a different reviewer before export. Only the displayed report is shared for review.</li></ol><button class="solid" id="dismiss">Got it</button></dialog>
+<main id=trust hidden><article><small>ARGOV TRUST CENTRE</small><h1>What leaves <em>your device?</em></h1><p>The workbook stays in the browser. Optional Qwen planning sends standardized topics through Argov to the configured Cloudflare or OpenRouter Qwen route. The provider receives neither the workbook nor the original question. Local fallback is labelled.</p><a href="/">Return to sign in →</a></article>
+<section><h2>Controls you can inspect</h2><b>Privacy and accountability</b><p>Submitting a synthetic draft shares the displayed content with authorized reviewers in your organization. Drafts are encrypted at rest and expire after the configured period. Audit records include account and decision metadata.</p><b>Transparency and oversight</b><p>Inspect field mappings and source references. A different reviewer must approve the exact draft before the app enables export. Approval records human review of a submitted draft. It cannot certify the source workbook.</p><b>OECD AI Principles and UAE AI Charter</b><p>These controls support transparency, privacy and human oversight. Formal conformity, fairness and clinical validity have not been assessed. Synthetic evaluation only.</p></section></main>
+<main id=manage hidden>
+<div class=bar><small>PLATFORM ADMINISTRATION</small><button id=logout>Sign out</button></div>
+<nav class=bar aria-label="Administration"><button data-view=people>Users & roles</button><button data-view=activity>Access history</button><button data-view=settings>AI settings</button><button data-view=mfa>Production MFA</button></nav>
+<p id=notice role=alert></p>
+<section id=people>
+<div class=bar><h2>Workspace users</h2><button class=primary id=add>+ Add user</button></div>
+<p>To investigate a study yourself, create a separate Analyst account with a different email. Sign out and use that account to open the workspace.</p>
+<div class=filters><label>Organization<select id=tenant><option value="">All organizations</option></select></label><label>Find a user<input id=find type=search placeholder="Username, email or role"></label><button id=refresh>Refresh</button></div>
+<div id=count role=status></div><div id=rows></div>
+</section>
+<section id=activity hidden><div class=bar><h2>Access history</h2><button id=history>Refresh</button></div><pre id=events></pre></section>
+<section id=settings hidden><h2>AI planning</h2><p id=statusText></p><p>Plan review uses a second model request. Each request counts toward the shared limits.</p><form id=policy></form><output id=message role=alert></output></section>
+<section id=mfa hidden><h2>Production MFA enrolment</h2><p>Creates a new random key for the production administrator. The preview sign-in is not changed.</p>
+<ol><li>Start a new enrolment. Any earlier enrolment stops working.</li><li>Choose <b>Scan QR code</b> or, on the same device, <b>Manual setup</b> (time-based, 6 digits).</li><li>Enter the six-digit code from Google Authenticator and select Verify.</li><li>Copy the key into the live <b>TL67_TOTP_SECRET</b> value in the Secrets panel, then clear it here.</li></ol>
+<button class=primary id=mfaStart>Start new enrolment</button>
+<div id=mfaChoice hidden style="margin:14px 0"><button id=mfaScan type=button>Scan QR code</button> <button id=mfaManual type=button>Manual setup</button></div>
+<div id=mfaQr style="max-width:260px;margin:16px 0"></div>
+<form id=mfaPass hidden autocomplete=off><label>Confirm administrator password<input name=password type=password autocomplete=current-password required></label><button>Reveal setup key</button></form>
+<form id=mfaVerify hidden autocomplete=off><label>Six-digit code<input name=code inputmode=numeric autocomplete=one-time-code pattern="[0-9]{6}" maxlength=6 required></label><button>Verify code</button></form>
+<div id=mfaKey hidden><label>Setup key<input id=mfaSecret type=password readonly autocomplete=off spellcheck=false></label><button id=mfaShow type=button>Show</button> <button id=mfaCopy type=button>Copy</button><p id=mfaKeyNote>In Google Authenticator choose Add code, then Enter a setup key. Account: traillens.admin@argov.ai, type: Time based.</p></div>
+<p id=mfaDone hidden style="color:#13795b;font-weight:700">&#10003; Production MFA enrolment verified.</p>
+<button id=mfaClear type=button>Clear enrolment</button>
+<p id=mfaMsg role=alert></p></section>
+<dialog id=editor aria-labelledby=title><div class=bar><h2 id=title>Add user</h2><button id=closeEditor>Close</button></div>
+<form id=invite novalidate autocomplete=off>
+<label>Organization ID<input name=org autocapitalize=none autocorrect=off spellcheck=false aria-describedby=result placeholder="e.g. cpvia-eat" required></label>
+<label>Work email<input name=email autocapitalize=none autocorrect=off spellcheck=false aria-describedby=result type=email required></label>
+<label>Username<input name=username autocapitalize=none autocorrect=off spellcheck=false aria-describedby=result placeholder="e.g. cpvia.dm01" required></label>
+<div style="font-size:13px;margin-bottom:12px">Usernames are saved in lowercase. Example: judge01.analyst</div><label id=roleLabel>Workspace role<select name=role><option>Analyst<option>Reviewer<option>Owner</select></label>
+<output id=result role=alert></output><p id=hint></p><button class=primary id=apply>Create user</button></form>
+<output id=issuedStatus role=status></output><div id=secretBox hidden>
+<label for=credential id=credentialLabel>Temporary password</label>
+<input type=password id=credential readonly autocomplete=off spellcheck=false>
+<div class=bar><button id=toggleSecret type=button>Show</button><button class=primary id=copySecret type=button>Copy</button></div>
+<p id=copyNote role=status></p></div><button hidden id=hideCode>Clear & close</button></dialog>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+async function api(path,data){
+ const res=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ if(res.status===401&&location.pathname==='/admin'){location.replace('/');throw Error('Session expired.')}
+ if(path==='member'&&res.status===409){
+  const problem=await res.json().catch(()=>({}))
+  throw Error(typeof problem.detail==='string'?problem.detail:'Account conflict. Refresh Users & roles.')
+ }
+ if(!res.ok&&path==='triallens/admin'&&res.status===409){
+  const problem=await res.json().catch(()=>({}))
+  throw Error(typeof problem.detail==='string'?problem.detail:'Planning policy could not be saved. Refresh and try again.')
+ }
+ if(!res.ok)throw Error(res.status===409?'Conflict. Refresh and check existing settings or membership.':'Unable to complete request. Check credentials, access and settings.')
+ return res.json()
+}
+function form(id,target,action){el(id).onsubmit=async e=>{e.preventDefault();try{await action(Object.fromEntries(new FormData(e.target)))}catch(err){el(target).textContent=err.message}}}
+const loginForm=el('login'),pass=el('password'),code=loginForm.elements.code
+let mode='login',tempLogin=false,noAdminCode=false
+function reveal(on){
+ pass.type=on?'text':'password'
+ el('peek').setAttribute('aria-pressed',String(on))
+ el('peek').setAttribute('aria-label',on?'Hide password':'Show password')
+ el('slash').setAttribute('visibility',on?'visible':'hidden')
+}
+function choose(next){
+ mode=next
+ const invite=mode==='invite',adminLogin=mode==='admin'
+ el('heading').textContent=invite?'Accept invitation':adminLogin?'Administrator sign-in':'Welcome back'
+ el('lead').textContent=invite?'Use your invited email and the code sent by your administrator.':adminLogin?'Enter the current code from your authenticator app.':'Sign in to your TrialLens workspace.'
+ el('passTitle').textContent=invite?'Create password':'Password'
+ pass.value=code.value=el('error').textContent=''
+ pass.autocomplete=invite?'new-password':'current-password'
+ pass.minLength=invite?12:1
+ pass.placeholder=invite?'At least 12 characters':'Enter your password'
+ reveal(false)
+ el('codeBox').hidden=code.disabled=mode==='login'
+ code.required=!code.disabled
+ code.inputMode=adminLogin?'numeric':'text'
+ code.pattern=adminLogin?'[0-9]{6}':'.+'
+ el('codeTitle').textContent=invite?'Invitation code':'Authenticator code'
+ code.placeholder=invite?'Enter your invitation code':'6-digit code'
+ el('submitLabel').textContent=invite?'Activate workspace access':'Sign in'
+ el('adminMode').parentNode.hidden=adminLogin||noAdminCode
+ el('switchMode').parentNode.hidden=tempLogin&&mode==='login'
+ el('promptText').textContent=mode==='login'?'First time here?':''
+ el('switchMode').textContent=mode==='login'?'Accept invitation':'Back to sign in'
+ loginForm.elements.email.focus()
+}
+el('peek').onclick=()=>reveal(pass.type==='password')
+el('switchMode').onclick=()=>choose(mode==='login'?'invite':'login')
+el('adminMode').onclick=()=>choose('admin')
+el('how').onclick=()=>el('guide').showModal()
+el('dismiss').onclick=()=>el('guide').close()
+loginForm.onsubmit=async e=>{
+ e.preventDefault()
+ if(el('submit').disabled)return
+ const controls=['submit','switchMode','adminMode']
+ const original=el('submitLabel').textContent
+ controls.forEach(k=>el(k).disabled=true)
+ el('submitLabel').textContent='Signing in…'
+ el('error').textContent=''
+ try{
+  const data=Object.fromEntries(new FormData(loginForm))
+  if(data.code)data.code=data.code.trim()
+  const result=await api('login',data)
+  if(result.changeRequired===true){
+   choose('invite')
+   code.value=data.password
+   el('codeBox').hidden=true
+   el('heading').textContent='Set your password'
+   el('lead').textContent='Choose a new password of at least 12 characters. Your temporary password works only once.'
+   pass.focus()
+   return
+  }
+  if(!['/admin' ,'/workspace'].includes(result.path))throw Error()
+  location.replace(result.path)
+ }catch(err){
+  code.value=''
+  reveal(false)
+  el('error').textContent=err instanceof TypeError?'Connection interrupted. Please try again.':mode==='invite'?'Check the invited email, password and code. Invitations expire after 24 hours.':mode==='admin'?'Check your email and password and use a fresh authenticator code.':'Check your username or email and password. Contact your coordinator if your access has expired.'
+ }finally{
+  controls.forEach(k=>el(k).disabled=false)
+  el('submitLabel').textContent=mode==='invite'?'Save password and sign in':original
+ }
+}
+for(let i=0;i<44;i++){
+ const path=document.createElementNS('http://www.w3.org/2000/svg','path')
+ path.setAttribute('d','M-50 '+(265+i*5)+' C320 '+(850-i*8)+' 760 '+(50+i*14)+' 1010 '+(385+i*3)+' S1470 '+(90+i*10)+' 1560 '+(10+i*4))
+ path.setAttribute('fill','none')
+ path.setAttribute('stroke','#7948dc')
+ path.setAttribute('opacity','.13')
+ el('wave').append(path)
+}
+
+const editor=el('editor'),fields=el('invite').elements
+let users=[],action='',clearTimer,busy=false
+function showUsers(){
+ const term=el('find').value.toLowerCase().trim(),org=el('tenant').value
+ const list=users.filter(u=>(!org||u.org===org)&&[u.email,u.username,u.role,u.org].join(' ').toLowerCase().includes(term))
+ el('count').textContent=list.length+' of '+users.length+' users · '+new Set(users.map(u=>u.org)).size+' organizations'
+ el('rows').replaceChildren()
+ if(!list.length)el('rows').textContent=users.length?'No matches. Check your filters.':'Add the first user to establish a workspace.'
+ for(const u of list){
+  const row=document.createElement('div')
+  row.className='account'
+  el('rows').append(row)
+  const cell=(tag,value)=>{const n=document.createElement(tag);n.textContent=value;row.append(n);return n}
+  cell('b',u.username||'Email login').append(document.createElement('br'),cell('span',u.email))
+  cell('span',u.org+' · '+u.role)
+  cell('span',u.status).className=u.status==='Active'?'active':'pending'
+  const menu=cell('select','')
+  menu.setAttribute('aria-label','Actions for '+u.email)
+  menu.add(new Option('Manage…',''))
+  for(const name of u.status==='Revoked'?['Reactivate']:['Reset','End sessions','Revoke'])menu.add(new Option(name==='Reset'?'Reset password':name,name))
+  menu.onchange=()=>{if(menu.value) openEditor(menu.value,u);menu.value=''}
+ }
+}
+el('find').oninput=el('tenant').onchange=showUsers
+async function refresh(){
+ el('refresh').disabled=true
+ try{
+  users=await api('members')
+  const select=el('tenant'),old=select.value
+  select.replaceChildren(new Option('All organizations',''))
+  for(const org of [...new Set(users.map(u=>u.org))].sort())select.add(new Option(org,org))
+  select.value=users.some(u=>u.org===old)?old:''
+  showUsers()
+ }catch(e){users=[];el('rows').replaceChildren();el('count').textContent='Directory unavailable. '+e.message}
+ finally{el('refresh').disabled=false}
+}
+el('refresh').onclick=refresh
+function openEditor(op='',u={}){
+ action=op
+ el('title').textContent=op||'Add user'
+ el('invite').reset()
+ for(const k of ['org','email','username']){
+  fields[k].value=u[k]||(k==='org'?el('tenant').value:'')
+  fields[k].readOnly=!!op
+ }
+ fields.username.required=!op
+ el('roleLabel').hidden=!!op
+ el('apply').textContent=op||'Create user'
+ el('hint').textContent=({'Reset':'Replaces the password and ends existing sessions.',Reactivate:'Restores access with a new temporary credential.',Revoke:'Disables access and signs the user out.','End sessions':'Signs the user out without disabling access.'})[op]||'The first user creates the organization. Share the single-use credential privately within 24 hours.'
+ editor.showModal()
+}
+el('add').onclick=()=>openEditor()
+const credential=el('credential')
+function clearCredential(){
+ clearTimeout(clearTimer)
+ credential.value=''
+ credential.type='password'
+ el('secretBox').hidden=true
+ el('toggleSecret').textContent='Show'
+ el('copyNote').textContent=''
+ el('issuedStatus').textContent=''
+ el('result').textContent=''
+}
+el('toggleSecret').onclick=()=>{
+ const reveal=credential.type==='password'
+ credential.type=reveal?'text':'password'
+ el('toggleSecret').textContent=reveal?'Hide':'Show'
+}
+el('copySecret').onclick=async()=>{
+ if(!credential.value)return
+ try{
+  await navigator.clipboard.writeText(credential.value)
+  el('copyNote').textContent='Copied. Clear your clipboard after sharing privately.'
+ }catch{
+  el('copyNote').textContent='Clipboard unavailable. Choose Show and copy manually.'
+ }
+}
+function normalize(input){
+ const start=input.selectionStart,end=input.selectionEnd
+ input.value=input.value.toLowerCase()
+ if(start!==null)input.setSelectionRange(start,end)
+}
+for(const input of [fields.org,fields.username,fields.email]){
+ input.oninput=()=>{
+  if(input!==fields.email)normalize(input)
+  input.removeAttribute('aria-invalid')
+  el('result').textContent=''
+ }
+ input.onblur=()=>{input.value=input.value.trim().toLowerCase()}
+}
+function invalidField(field,message){
+ for(const input of [fields.org,fields.username,fields.email])input.removeAttribute('aria-invalid')
+ field.setAttribute('aria-invalid','true')
+ field.closest('label').after(el('result'))
+ el('result').textContent=message
+ field.focus()
+ el('result').scrollIntoView({block:'nearest'})
+}
+el('closeEditor').onclick=el('hideCode').onclick=()=>editor.close()
+editor.oncancel=e=>{if(busy)e.preventDefault()}
+editor.onclose=()=>{
+ clearCredential()
+ for(const input of [fields.org,fields.username,fields.email])input.removeAttribute('aria-invalid')
+ el('invite').hidden=false;el('hideCode').hidden=true
+}
+window.addEventListener('pagehide',()=>{clearCredential();editor.close()})
+form('invite','result',async a=>{
+ if(busy)return
+ for(const k of ['org','email','username'])fields[k].value=a[k]=a[k].trim().toLowerCase()
+ if(action)a.role=action
+ else{
+  if(!/^[a-z0-9-]{3,60}$/.test(a.org)||a.org==='platform')return invalidField(fields.org,'Organization ID must be 3–60 letters, digits or hyphens. “platform” is reserved.')
+  if(!fields.email.validity.valid)return invalidField(fields.email,'Enter a work email such as name@example.com.')
+  if(!/^[a-z0-9][a-z0-9._-]{2,49}$/.test(a.username))return invalidField(fields.username,'Use 3–50 characters without spaces. Start with a letter or digit. Allowed characters are a–z, 0–9, dot (.), underscore (_) and hyphen (-).')
+  if(users.some(u=>u.email.toLowerCase()===a.email))return invalidField(fields.email,'Email already registered. Find the existing user in Users & roles.')
+  if(users.some(u=>u.username.toLowerCase()===a.username))return invalidField(fields.username,'Username already taken. Choose another username.')
+ }
+ if(!confirm(a.role+' · '+a.email+' · '+a.org+'?'))return
+ busy=el('apply').disabled=el('closeEditor').disabled=true
+ try{
+  let issued
+  try{issued=(await api('member',a)).code}
+  catch(err){
+   if(!action && err.message.startsWith('Email already'))return invalidField(fields.email,err.message)
+   if(!action && err.message.startsWith('Username already'))return invalidField(fields.username,err.message)
+   el('hint').before(el('result'))
+   el('result').textContent=err.message
+   el('result').scrollIntoView({block:'nearest'})
+   return
+  }
+  el('invite').hidden=true
+  const hasSecret=!['Revoke','End sessions'].includes(a.role)
+  el('issuedStatus').textContent=a.email+'\n'+(hasSecret?'Single use · 24 hours. Share privately. This window closes in 60 seconds.':issued)
+  if(hasSecret){
+   el('credentialLabel').textContent=tempLogin?'Temporary password':'Invitation code'
+   credential.value=issued
+   el('secretBox').hidden=false
+  }
+  el('hideCode').hidden=false
+  el('hideCode').focus()
+  clearTimer=setTimeout(()=>editor.close(),60000)
+  if(!action){el('tenant').value='';el('find').value=''}
+  refresh()
+ }finally{busy=el('apply').disabled=el('closeEditor').disabled=false}
+})
+el('history').onclick=async()=>{
+ try{el('events').textContent=(await api('audit')).map(x=>[new Date(x.at*1000).toLocaleString(),x.org,x.email,x.event,x.detail].join(' · ')).join('\n')||'No access events'}
+ catch(e){el('events').textContent=e.message}
+}
+el('logout').onclick=async()=>{try{await api('logout',{});location.replace('/')}catch(e){el('notice').textContent=e.message}}
+async function admin(){
+ const me=await api('me')
+ if(me.role!=='Admin')return location.replace('/workspace')
+ el('entry').hidden=true;el('manage').hidden=false
+ const tabs=Array.from(document.querySelectorAll('[data-view]'))
+ for(const tab of tabs)tab.onclick=()=>{
+  for(const t of tabs){el(t.dataset.view).hidden=t!==tab;t.setAttribute('aria-pressed',String(t===tab))}
+  if(tab.dataset.view==='activity')el('history').click()
+  if(tab.dataset.view==='settings'&&!el('policy').children.length)policy().catch(e=>el('statusText').textContent=e.message)
+ }
+ mfaSetup()
+ tabs[0].click()
+ await refresh()
+}
+function mfaSetup(){
+ const post=async(path,data)=>{const r=await fetch('/api/admin/mfa/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:r.status===409?'Enrolment expired. Generate a new QR code.':'Request refused.');return j}
+ const msg=t=>el('mfaMsg').textContent=t,secret=el('mfaSecret')
+ let timer,svg=''
+ const reset=()=>{clearTimeout(timer);svg='';secret.value='';secret.type='password';el('mfaShow').textContent='Show';for(const id of ['mfaKey','mfaVerify','mfaChoice','mfaPass','mfaDone'])el(id).hidden=true;el('mfaPass').reset();el('mfaQr').replaceChildren()}
+ const showKey=key=>{secret.value=key;secret.type='password';el('mfaShow').textContent='Show';el('mfaKey').hidden=false;clearTimeout(timer);timer=setTimeout(()=>el('mfaClear').click(),300000)}
+ el('mfaStart').onclick=async()=>{try{reset();const v=await post('start');svg=v.svg;el('mfaChoice').hidden=false;el('mfaVerify').hidden=false;msg('New enrolment for '+v.issuer+' · '+v.account+'. Valid for 15 minutes. Earlier enrolments no longer work.')}catch(e){msg(e.message)}}
+ el('mfaScan').onclick=()=>{el('mfaPass').hidden=true;el('mfaKey').hidden=true;secret.value='';el('mfaQr').innerHTML=svg;msg('Scan the QR code with Google Authenticator, then enter the six-digit code.')}
+ el('mfaManual').onclick=()=>{el('mfaQr').replaceChildren();el('mfaPass').hidden=false;el('mfaPass').password.focus();msg('Confirm your administrator password to reveal the setup key.')}
+ el('mfaPass').onsubmit=async e=>{e.preventDefault();try{const v=await post('key',{password:e.target.password.value});e.target.reset();el('mfaPass').hidden=true;showKey(v.secret);msg('Copy the setup key into Google Authenticator, then enter the six-digit code.')}catch(err){e.target.reset();msg(err.message)}}
+ el('mfaVerify').onsubmit=async e=>{e.preventDefault();try{const v=await post('verify',{code:e.target.code.value.trim()});e.target.reset();el('mfaQr').replaceChildren();el('mfaChoice').hidden=true;el('mfaPass').hidden=true;el('mfaVerify').hidden=true;showKey(v.secret);el('mfaKeyNote').textContent='Paste this key into the live TL67_TOTP_SECRET value in the Secrets panel. It clears in 5 minutes.';el('mfaDone').hidden=false;msg('Verified. Your authenticator code matches this enrolment.')}catch(err){msg(err.message)}}
+ el('mfaShow').onclick=()=>{secret.type=secret.type==='password'?'text':'password';el('mfaShow').textContent=secret.type==='password'?'Show':'Hide'}
+ el('mfaCopy').onclick=async()=>{try{await navigator.clipboard.writeText(secret.value);msg('Copied. Clear your clipboard after saving it in the Secrets panel.')}catch{msg('Copy blocked. Use Show and copy it manually.')}}
+ el('mfaClear').onclick=async()=>{reset();try{await post('clear')}catch{}msg('Enrolment cleared.')}
+}
+async function policy(){
+ const path='triallens/admin',v=await api(path),s=v.settings,f=el('policy')
+ el('entry').hidden=true;el('manage').hidden=false
+ el('statusText').textContent=(v.active?'Cloud active':v.configured?'Cloud disabled':'Provider unavailable')+' · '+v.attempts+' attempts today'
+ for(const [k,val] of Object.entries(s)){
+ if(k==='revision')continue
+ const options=k==='model'?v.profiles:k==='priority'?['balanced','integrity','safety']:null
+ const l=document.createElement('label'),c=document.createElement(options?'select':Array.isArray(val)?'textarea':'input')
+ l.textContent=k.replaceAll('_',' ')+(Array.isArray(val)?' · one per line':'')
+ if(options)options.forEach(x=>c.add(new Option(x,x)))
+ if(typeof val==='boolean'){c.type='checkbox';c.checked=val}
+ else {if(typeof val==='number')c.type='number';c.value=Array.isArray(val)?val.join('\n'):val}
+ c.name=k;l.append(c);f.append(l)
+ }
+ f.insertAdjacentHTML('beforeend','<button>Save policy</button>')
+ form('policy','message',async a=>{for(const [k,v] of Object.entries(s))if(k!=='revision')s[k]=typeof v==='boolean'?!!a[k]:typeof v==='number'?Number(a[k]):Array.isArray(v)?a[k].split('\n'):a[k];await api(path,s);location.reload()})
+}
+const route=location.pathname.replace(/\/$/,'')
+if(route===''||route==='/admin')api('access-mode').then(v=>{
+ if(v.temporaryLogin!==true)return
+ tempLogin=true
+ noAdminCode=v.passwordOnlyAdmin===true
+ el('eatBadge').hidden=v.eat!==true
+ if(mode==='login'){
+  el('switchMode').parentNode.hidden=true
+  el('adminMode').parentNode.hidden=noAdminCode
+  el('lead').textContent='Use your password or first-time temporary password.'
+ }
+}).catch(()=>{})
+if(route==='/trust'){el('entry').hidden=true;el('trust').hidden=false}
+if(route==='/admin')admin().catch(()=>{el('error').textContent='Could not load administration. Check your connection and sign in again.'})
+</script></html>

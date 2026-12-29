@@ -1,0 +1,27 @@
+const fs = require('fs')
+const path = require('path')
+
+const out = path.join(__dirname, 'build')
+const meta = csp => `<meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer">`
+const app = "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+const html = file => {
+  const text = fs.readFileSync(path.join(__dirname, file), 'utf8')
+  return text.includes('http-equiv="Content-Security-Policy"') ? text : text.replace(/<meta charset="?utf-8"?>/i, m => m + meta(app))
+}
+const write = (route, body) => {
+  const dir = path.join(out, route)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'index.html'), body)
+  if (route) fs.writeFileSync(path.join(out, route + '.html'), body)
+}
+
+fs.rmSync(out, { recursive: true, force: true })
+const login = html('index.html')
+write('', login)
+write('trust', login)
+write('admin', login)
+write('workspace', html('workspace.html'))
+write('welcome', html('welcome.html'))
+write('demo', '<!doctype html><meta charset=utf-8><meta http-equiv="refresh" content="0;url=/workspace"><title>TrialLens</title><a href="/workspace">Open the workspace</a>')
+fs.writeFileSync(path.join(out, '404.html'), login)
+console.log('Static TrialLens build written to build/')

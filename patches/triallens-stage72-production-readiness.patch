@@ -1,0 +1,173 @@
+diff --git a/triallens/backend/requirements.txt b/triallens/backend/requirements.txt
+index e0efb56..af3e67e 100644
+--- a/triallens/backend/requirements.txt
++++ b/triallens/backend/requirements.txt
+@@ -5,3 +5,4 @@ pymongo>=4.13,<5
+ pyotp>=2.9,<3
+ uvicorn>=0.34,<1
+ cryptography>=44,<52
++qrcode>=8,<9
+diff --git a/triallens/backend/server.py b/triallens/backend/server.py
+index cde4554..6a18404 100644
+--- a/triallens/backend/server.py
++++ b/triallens/backend/server.py
+@@ -8,6 +8,8 @@ import re
+ import secrets
+ import time
+ import pyotp
++import qrcode
++import qrcode.image.svg
+ from cryptography.fernet import Fernet, InvalidToken
+ from fastapi import HTTPException, Request
+ from security import Audit, current_identity, db, digest, env, need, same_origin
+@@ -231,3 +233,53 @@ async def audit(u=Depends(current_identity)):
+     need(u.role in ("Owner","Admin"))
+     scope = {"org": u.org} if u.role == "Owner" else {"event": {"$regex": "^(login|membership )"}}
+     return [r async for r in db.audit.find(scope,{"_id":0}).sort("at",-1).limit(200)]
++
++
++ENROL = {"key": "mfa_enrolment"}
++NO_STORE = {"Cache-Control": "no-store"}
++
++async def enrolment():
++    doc = await db.platform_settings.find_one(ENROL)
++    need(doc and doc["until"] > time.time() and doc["tries"] < 5, 409)
++    return doc, vault.decrypt(doc["body"]).decode()
++
++@app.post("/api/admin/mfa/start")
++async def mfa_start(u=Depends(current_identity)):
++    need(u.role == "Admin")
++    key = pyotp.random_base32(32)
++    await db.platform_settings.update_one(ENROL, {"$set": dict(body=vault.encrypt(key.encode()), until=time.time()+900, tries=0, verified=False)}, upsert=True)
++    uri = pyotp.TOTP(key).provisioning_uri(name=u.email, issuer_name="TrialLens production")
++    svg = qrcode.make(uri, image_factory=qrcode.image.svg.SvgPathImage, box_size=8).to_string(encoding="unicode")
++    await Audit.log("platform", u.email, "login MFA enrolment started", "Admin")
++    return JSONResponse({"svg": svg, "account": u.email, "issuer": "TrialLens production"}, headers=NO_STORE)
++
++@app.post("/api/admin/mfa/verify")
++async def mfa_verify(request: Request, u=Depends(current_identity)):
++    need(u.role == "Admin")
++    doc, key = await enrolment()
++    code = str((await request.json()).get("code", ""))
++    if not (re.fullmatch(r"\d{6}", code) and pyotp.TOTP(key).verify(code, valid_window=1)):
++        await db.platform_settings.update_one(ENROL, {"$inc": {"tries": 1}})
++        raise HTTPException(403, "Code not accepted. Wait for a new code and try again.")
++    await db.platform_settings.update_one(ENROL, {"$set": {"verified": True}})
++    await Audit.log("platform", u.email, "login MFA enrolment verified", "Admin")
++    return JSONResponse({"secret": key}, headers=NO_STORE)
++
++@app.post("/api/admin/mfa/key")
++async def mfa_key(request: Request, u=Depends(current_identity)):
++    need(u.role == "Admin")
++    doc, key = await enrolment()
++    pwd = str((await request.json()).get("password", ""))
++    if not secrets.compare_digest(pwd.encode(), env["TL67_ADMIN_PASSWORD"].encode()):
++        await db.platform_settings.update_one(ENROL, {"$inc": {"tries": 1}})
++        await Audit.log("platform", u.email, "login MFA manual key denied", "Admin")
++        raise HTTPException(403, "Password not accepted.")
++    await Audit.log("platform", u.email, "login MFA manual key revealed", "Admin")
++    return JSONResponse({"secret": key}, headers=NO_STORE)
++
++@app.post("/api/admin/mfa/clear")
++async def mfa_clear(u=Depends(current_identity)):
++    need(u.role == "Admin")
++    await db.platform_settings.delete_one(ENROL)
++    await Audit.log("platform", u.email, "login MFA enrolment cleared", "Admin")
++    return JSONResponse({}, headers=NO_STORE)
+diff --git a/triallens/frontend/build.js b/triallens/frontend/build.js
+new file mode 100644
+index 0000000..5993ed9
+--- /dev/null
++++ b/triallens/frontend/build.js
+@@ -0,0 +1,27 @@
++const fs = require('fs')
++const path = require('path')
++
++const out = path.join(__dirname, 'build')
++const meta = csp => `<meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer">`
++const app = "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
++const html = file => {
++  const text = fs.readFileSync(path.join(__dirname, file), 'utf8')
++  return text.includes('http-equiv="Content-Security-Policy"') ? text : text.replace(/<meta charset="?utf-8"?>/i, m => m + meta(app))
++}
++const write = (route, body) => {
++  const dir = path.join(out, route)
++  fs.mkdirSync(dir, { recursive: true })
++  fs.writeFileSync(path.join(dir, 'index.html'), body)
++  if (route) fs.writeFileSync(path.join(out, route + '.html'), body)
++}
++
++fs.rmSync(out, { recursive: true, force: true })
++const login = html('index.html')
++write('', login)
++write('trust', login)
++write('admin', login)
++write('workspace', html('workspace.html'))
++write('welcome', html('welcome.html'))
++write('demo', '<!doctype html><meta charset=utf-8><meta http-equiv="refresh" content="0;url=/workspace"><title>TrialLens</title><a href="/workspace">Open the workspace</a>')
++fs.writeFileSync(path.join(out, '404.html'), login)
++console.log('Static TrialLens build written to build/')
+diff --git a/triallens/frontend/index.html b/triallens/frontend/index.html
+index f995c24..b9ca2f0 100644
+--- a/triallens/frontend/index.html
++++ b/triallens/frontend/index.html
+@@ -122,7 +122,7 @@ dialog::backdrop{background:#18133766}dialog li{padding-left:5px;margin:15px 0}
+ <section><h2>Controls you can inspect</h2><b>Privacy and accountability</b><p>Submitting a synthetic draft shares the displayed content with authorized reviewers in your organization. Drafts are encrypted at rest and expire after the configured period. Audit records include account and decision metadata.</p><b>Transparency and oversight</b><p>Inspect field mappings and source references. A different reviewer must approve the exact draft before the app enables export. Approval records human review of a submitted draft. It cannot certify the source workbook.</p><b>OECD AI Principles and UAE AI Charter</b><p>These controls support transparency, privacy and human oversight. Formal conformity, fairness and clinical validity have not been assessed. Synthetic evaluation only.</p></section></main>
+ <main id=manage hidden>
+ <div class=bar><small>PLATFORM ADMINISTRATION</small><button id=logout>Sign out</button></div>
+-<nav class=bar aria-label="Administration"><button data-view=people>Users & roles</button><button data-view=activity>Access history</button><button data-view=settings>AI settings</button></nav>
++<nav class=bar aria-label="Administration"><button data-view=people>Users & roles</button><button data-view=activity>Access history</button><button data-view=settings>AI settings</button><button data-view=mfa>Production MFA</button></nav>
+ <p id=notice role=alert></p>
+ <section id=people>
+ <div class=bar><h2>Workspace users</h2><button class=primary id=add>+ Add user</button></div>
+@@ -132,6 +132,17 @@ dialog::backdrop{background:#18133766}dialog li{padding-left:5px;margin:15px 0}
+ </section>
+ <section id=activity hidden><div class=bar><h2>Access history</h2><button id=history>Refresh</button></div><pre id=events></pre></section>
+ <section id=settings hidden><h2>AI planning</h2><p id=statusText></p><p>Plan review uses a second model request. Each request counts toward the shared limits.</p><form id=policy></form><output id=message role=alert></output></section>
++<section id=mfa hidden><h2>Production MFA enrolment</h2><p>Creates a new random key for the production administrator. The preview sign-in is not changed.</p>
++<ol><li>Start a new enrolment. Any earlier enrolment stops working.</li><li>Choose <b>Scan QR code</b> or, on the same device, <b>Manual setup</b> (time-based, 6 digits).</li><li>Enter the six-digit code from Google Authenticator and select Verify.</li><li>Copy the key into the live <b>TL67_TOTP_SECRET</b> value in the Secrets panel, then clear it here.</li></ol>
++<button class=primary id=mfaStart>Start new enrolment</button>
++<div id=mfaChoice hidden style="margin:14px 0"><button id=mfaScan type=button>Scan QR code</button> <button id=mfaManual type=button>Manual setup</button></div>
++<div id=mfaQr style="max-width:260px;margin:16px 0"></div>
++<form id=mfaPass hidden autocomplete=off><label>Confirm administrator password<input name=password type=password autocomplete=current-password required></label><button>Reveal setup key</button></form>
++<form id=mfaVerify hidden autocomplete=off><label>Six-digit code<input name=code inputmode=numeric autocomplete=one-time-code pattern="[0-9]{6}" maxlength=6 required></label><button>Verify code</button></form>
++<div id=mfaKey hidden><label>Setup key<input id=mfaSecret type=password readonly autocomplete=off spellcheck=false></label><button id=mfaShow type=button>Show</button> <button id=mfaCopy type=button>Copy</button><p id=mfaKeyNote>In Google Authenticator choose Add code, then Enter a setup key. Account: traillens.admin@argov.ai, type: Time based.</p></div>
++<p id=mfaDone hidden style="color:#13795b;font-weight:700">&#10003; Production MFA enrolment verified.</p>
++<button id=mfaClear type=button>Clear enrolment</button>
++<p id=mfaMsg role=alert></p></section>
+ <dialog id=editor aria-labelledby=title><div class=bar><h2 id=title>Add user</h2><button id=closeEditor>Close</button></div>
+ <form id=invite novalidate autocomplete=off>
+ <label>Organization ID<input name=org autocapitalize=none autocorrect=off spellcheck=false aria-describedby=result placeholder="e.g. cpvia-eat" required></label>
+@@ -400,9 +411,25 @@ async function admin(){
+   if(tab.dataset.view==='activity')el('history').click()
+   if(tab.dataset.view==='settings'&&!el('policy').children.length)policy().catch(e=>el('statusText').textContent=e.message)
+  }
++ mfaSetup()
+  tabs[0].click()
+  await refresh()
+ }
++function mfaSetup(){
++ const post=async(path,data)=>{const r=await fetch('/api/admin/mfa/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:r.status===409?'Enrolment expired. Generate a new QR code.':'Request refused.');return j}
++ const msg=t=>el('mfaMsg').textContent=t,secret=el('mfaSecret')
++ let timer,svg=''
++ const reset=()=>{clearTimeout(timer);svg='';secret.value='';secret.type='password';el('mfaShow').textContent='Show';for(const id of ['mfaKey','mfaVerify','mfaChoice','mfaPass','mfaDone'])el(id).hidden=true;el('mfaPass').reset();el('mfaQr').replaceChildren()}
++ const showKey=key=>{secret.value=key;secret.type='password';el('mfaShow').textContent='Show';el('mfaKey').hidden=false;clearTimeout(timer);timer=setTimeout(()=>el('mfaClear').click(),300000)}
++ el('mfaStart').onclick=async()=>{try{reset();const v=await post('start');svg=v.svg;el('mfaChoice').hidden=false;el('mfaVerify').hidden=false;msg('New enrolment for '+v.issuer+' · '+v.account+'. Valid for 15 minutes. Earlier enrolments no longer work.')}catch(e){msg(e.message)}}
++ el('mfaScan').onclick=()=>{el('mfaPass').hidden=true;el('mfaKey').hidden=true;secret.value='';el('mfaQr').innerHTML=svg;msg('Scan the QR code with Google Authenticator, then enter the six-digit code.')}
++ el('mfaManual').onclick=()=>{el('mfaQr').replaceChildren();el('mfaPass').hidden=false;el('mfaPass').password.focus();msg('Confirm your administrator password to reveal the setup key.')}
++ el('mfaPass').onsubmit=async e=>{e.preventDefault();try{const v=await post('key',{password:e.target.password.value});e.target.reset();el('mfaPass').hidden=true;showKey(v.secret);msg('Copy the setup key into Google Authenticator, then enter the six-digit code.')}catch(err){e.target.reset();msg(err.message)}}
++ el('mfaVerify').onsubmit=async e=>{e.preventDefault();try{const v=await post('verify',{code:e.target.code.value.trim()});e.target.reset();el('mfaQr').replaceChildren();el('mfaChoice').hidden=true;el('mfaPass').hidden=true;el('mfaVerify').hidden=true;showKey(v.secret);el('mfaKeyNote').textContent='Paste this key into the live TL67_TOTP_SECRET value in the Secrets panel. It clears in 5 minutes.';el('mfaDone').hidden=false;msg('Verified. Your authenticator code matches this enrolment.')}catch(err){msg(err.message)}}
++ el('mfaShow').onclick=()=>{secret.type=secret.type==='password'?'text':'password';el('mfaShow').textContent=secret.type==='password'?'Show':'Hide'}
++ el('mfaCopy').onclick=async()=>{try{await navigator.clipboard.writeText(secret.value);msg('Copied. Clear your clipboard after saving it in the Secrets panel.')}catch{msg('Copy blocked. Use Show and copy it manually.')}}
++ el('mfaClear').onclick=async()=>{reset();try{await post('clear')}catch{}msg('Enrolment cleared.')}
++}
+ async function policy(){
+  const path='triallens/admin',v=await api(path),s=v.settings,f=el('policy')
+  el('entry').hidden=true;el('manage').hidden=false
+diff --git a/triallens/frontend/package.json b/triallens/frontend/package.json
+index 95de0f7..d15465c 100644
+--- a/triallens/frontend/package.json
++++ b/triallens/frontend/package.json
+@@ -1 +1 @@
+-{"name":"triallens","private":true,"scripts":{"start":"node server.js","build":"node --check server.js"}}
++{"name":"triallens","private":true,"scripts":{"start":"node server.js","build":"node --check server.js && node build.js"}}

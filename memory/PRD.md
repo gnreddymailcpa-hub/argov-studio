@@ -26,6 +26,11 @@ User choices: report source corrections before applying them; use the built-in T
 - New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
 - New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
 
+## Production readiness (2026-12-29)
+- Patch /app/patches/triallens-stage72-production-readiness.patch (applies to b4ce1e0; 5 files; contains no credentials) and triallens-stage72-files.tar.gz
+- Emergent's first deploy COPIES the preview DB into Atlas (no skip toggle found). Fresh-database options need support confirmation
+- HSTS, CSP and frame-ancestors on the static frontend: not confirmed by the platform. Cache-Control is platform-managed (HTML no-cache)
+
 ## Production MFA enrolment (2026-12-29), LOCAL CHANGE (not yet in GitHub)
 - server.py: POST /api/admin/mfa/start, /verify and /clear (admin only). The 32-character Base32 key is Fernet-encrypted in platform_settings key=mfa_enrolment, expires after 15 min, allows 5 tries, and is returned only after a correct code (no-store). The QR is an inline SVG. Audit events "login MFA enrolment …"
 - index.html: a "Production MFA" admin tab (QR → code → masked key with Show/Copy, auto-clear after 2 min)
