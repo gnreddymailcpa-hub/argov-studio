@@ -1,6 +1,31 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>TrialLens · Argov</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#211c3b;font:16px/1.55 system-ui;background:radial-gradient(ellipse at 15% 35%,#eae3ff,transparent 60%),#f8f8ff;min-height:100vh}header,main{padding:20px max(5vw,18px)}header{display:flex;align-items:center;gap:16px;background:white;border-bottom:3px solid #6032d2}strong{font-size:21px;letter-spacing:-.8px}i{font-style:normal;color:white;background:#6032d2;padding:4px 10px;border-radius:10px}a{color:#5428bf;text-decoration:none;font-weight:600}main{max-width:1340px;margin:6vh auto;display:grid;grid-template-columns:1.45fr 1fr;gap:6vw;align-items:center}h1{font-size:clamp(38px,5vw,76px);line-height:1.04;letter-spacing:-.055em;margin:20px 0}em{color:#6434d3;font-style:normal}p{color:#514b69;max-width:57ch}small{letter-spacing:2px;font-weight:700;color:#6032d2}section{padding:clamp(20px,3vw,40px);background:white;border:1px solid #e2def1;border-radius:22px;box-shadow:0 18px 60px #4b298c0c;min-width:0}h2{margin:0 0 15px}input,button,select,textarea{font:inherit;padding:11px;border:1px solid #c9c2de;border-radius:9px;width:100%;margin:5px 0 15px}button{color:white;background:#6032d2;cursor:pointer;font-weight:650}input[type=checkbox]{width:auto;margin-right:12px}output,pre{display:block;overflow-wrap:anywhere;white-space:pre-wrap;color:#5125b8}label{display:block;font-size:14px;font-weight:600}nav{margin-left:auto}#manage{align-items:start;margin-top:20px}[hidden]{display:none!important}@media(max-width:750px){main{grid-template-columns:1fr;margin:1vh auto}header{flex-wrap:wrap}strong{font-size:18px}}
+#manage{display:block;max-width:1170px;margin:0 auto;padding-top:12px}
+#manage .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#manage nav.bar{justify-content:flex-start;margin:10px 0 20px;border-bottom:1px solid #d9d4eb}
+#manage button{width:auto;margin:0;background:white;color:#5124b9;padding:10px 15px;font-size:14px}
+#manage nav button{border:none;border-radius:0;background:transparent;padding:10px 8px;color:#585970}
+#manage nav button[aria-pressed=true]{color:#5223c1;box-shadow:inset 0 -3px #6032d2}
+#manage button.primary,#policy button{background:#6032d2;color:white}
+#manage h2{margin:0;letter-spacing:-.04em}
+#manage p{max-width:78ch;font-size:14px}
+#manage section,dialog{padding:clamp(16px,3vw,32px);border:1px solid #ddd8ed;border-radius:18px;color:#201b39}
+dialog{width:min(96vw,470px);max-height:92dvh}
+dialog::backdrop{background:#17103877}
+#manage .filters,#policy,.account{display:grid;gap:14px;grid-template-columns:1fr 1fr auto;align-items:center}
+#policy{grid-template-columns:repeat(auto-fit,minmax(235px,1fr))}
+#manage input,#manage select,#manage textarea{background:white;color:#211c3b;min-height:44px;font-size:16px}
+#manage input[type=checkbox]{min-height:0}
+#manage .filters button{margin-top:10px}
+#count,.account b span{font-size:13px;color:#645c79;font-weight:400}
+.account{grid-template-columns:2fr 1.6fr 1fr 160px;font-size:14px;border-top:1px solid #eeeaf7;padding:14px 0;overflow-wrap:anywhere}
+#rows,#invite,#result,#events{margin:16px 0}
+#events{font:14px/2 system-ui}
+.account select{margin:0}
+.active,.pending{justify-self:start;border-radius:18px;padding:4px 10px;background:#eee9ff;color:#5124b9}
+.active{background:#dcf8ef;color:#08634c}
+@media(max-width:960px){.account{grid-template-columns:1fr 1fr}.account select{max-width:200px}}@media(max-width:640px){#manage .filters,.account{grid-template-columns:1fr;gap:6px}#manage .filters button{margin:0 0 12px}#manage nav.bar{gap:2px}#manage nav button{font-size:13px;padding:10px 5px}#manage small{letter-spacing:1px;font-size:11px}}
 </style>
 <style>
 :root{--ink:#191736;--purple:#5b32cd;--muted:#585970;--border:#dfdeed}
@@ -92,12 +117,33 @@ dialog::backdrop{background:#18133766}dialog li{padding-left:5px;margin:15px 0}
 <dialog id="guide" aria-labelledby="guideTitle"><h2 id="guideTitle">How TrialLens works</h2><ol><li>Sign in using the access details from your coordinator.</li><li>Choose a synthetic Excel workbook. TrialLens checks the participant and event sheets on your device.</li><li>Ask about safety or data quality. Inspect the source cells and any results held for review.</li><li>Submit the draft to a different reviewer before export. Only the displayed report is shared for review.</li></ol><button class="solid" id="dismiss">Got it</button></dialog>
 <main id=trust hidden><article><small>ARGOV TRUST CENTRE</small><h1>What leaves <em>your device?</em></h1><p>The workbook stays in the browser. Optional Qwen planning sends standardized topics through Argov to the configured Cloudflare or OpenRouter Qwen route. The provider receives neither the workbook nor the original question. Local fallback is labelled.</p><a href="/">Return to sign in →</a></article>
 <section><h2>Controls you can inspect</h2><b>Privacy and accountability</b><p>Submitting a synthetic draft shares the displayed content with authorized reviewers in your organization. Drafts are encrypted at rest and expire after the configured period. Audit records include account and decision metadata.</p><b>Transparency and oversight</b><p>Inspect field mappings and source references. A different reviewer must approve the exact draft before the app enables export. Approval records human review of a submitted draft. It cannot certify the source workbook.</p><b>OECD AI Principles and UAE AI Charter</b><p>These controls support transparency, privacy and human oversight. Formal conformity, fairness and clinical validity have not been assessed. Synthetic evaluation only.</p></section></main>
-<main id=manage hidden><section><small>PLATFORM ADMINISTRATION</small><h2>Planning policy</h2><p>Review plan requests a second model pass. Each pass counts toward the shared limits. Only the exact free model verified by the operator can run.</p><p id=statusText></p><form id=policy></form><output id=message role=alert></output></section>
-<section><h2>Workspace access</h2><p>Use a distinct organization ID for each tenant. The first invitation establishes its workspace.</p><form id=invite><label>Organization ID<input name=org pattern="[a-z0-9\-]{3,60}" required></label><label>Work email<input name=email type=email required></label><label>Username (optional for new users)<input name=username maxlength=50 placeholder="e.g. cpvia.t01"></label><label>Role or action<select name=role><option>Analyst<option>Reviewer<option>Owner<option>Reset<option>End sessions<option>Revoke<option>Reactivate</select></label><button>Apply access change</button></form><output style="overflow-wrap:anywhere" id=result></output><p>Provide credentials privately within 24 hours. Reset replaces the current password. Reactivate issues a new one. Revoke disables the account. End sessions keeps the account active.</p><button id=hideCode>Clear result</button><button id=history>Access history</button><pre id=events style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px"></pre><p></p><button id=logout>Sign out</button></section></main>
+<main id=manage hidden>
+<div class=bar><small>PLATFORM ADMINISTRATION</small><button id=logout>Sign out</button></div>
+<nav class=bar aria-label="Administration"><button data-view=people>Users & roles</button><button data-view=activity>Access history</button><button data-view=settings>AI settings</button></nav>
+<p id=notice role=alert></p>
+<section id=people>
+<div class=bar><h2>Workspace users</h2><button class=primary id=add>+ Add user</button></div>
+<p>To investigate a study yourself, create a separate Analyst account with a different email. Sign out and use that account to open the workspace.</p>
+<div class=filters><label>Organization<select id=tenant><option value="">All organizations</option></select></label><label>Find a user<input id=find type=search placeholder="Username, email or role"></label><button id=refresh>Refresh</button></div>
+<div id=count role=status></div><div id=rows></div>
+</section>
+<section id=activity hidden><div class=bar><h2>Access history</h2><button id=history>Refresh</button></div><pre id=events></pre></section>
+<section id=settings hidden><h2>AI planning</h2><p id=statusText></p><p>Plan review uses a second model request. Each request counts toward the shared limits.</p><form id=policy></form><output id=message role=alert></output></section>
+<dialog id=editor aria-labelledby=title><div class=bar><h2 id=title>Add user</h2><button id=closeEditor>Close</button></div>
+<form id=invite>
+<label>Organization ID<input name=org pattern="[a-z0-9\-]{3,60}" placeholder="e.g. cpvia-eat" required></label>
+<label>Work email<input name=email type=email required></label>
+<label>Username<input name=username placeholder="e.g. cpvia.dm01" pattern="[a-z0-9][a-z0-9._\-]{2,49}" required></label>
+<label id=roleLabel>Workspace role<select name=role><option>Analyst<option>Reviewer<option>Owner</select></label>
+<p id=hint></p><button class=primary id=apply>Create user</button></form>
+<output id=result role=status></output><button hidden id=hideCode>Clear & close</button></dialog>
+</main>
 <script>
 const el=id=>document.getElementById(id)
 async function api(path,data){
  const res=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ if(res.status===401&&location.pathname==='/admin'){location.replace('/');throw Error('Session expired.')}
+ if(path==='member'&&res.status===409)throw Error('Email or username already in use. Find the existing account in Users & roles.')
  if(!res.ok&&path==='triallens/admin'&&res.status===409){
   const problem=await res.json().catch(()=>({}))
   throw Error(typeof problem.detail==='string'?problem.detail:'Planning policy could not be saved. Refresh and try again.')
@@ -184,28 +230,98 @@ for(let i=0;i<44;i++){
  el('wave').append(path)
 }
 
-let clearTimer
-el('hideCode').onclick=()=>el('result').textContent=''
+const editor=el('editor'),fields=el('invite').elements
+let users=[],action='',clearTimer,busy=false
+function showUsers(){
+ const term=el('find').value.toLowerCase().trim(),org=el('tenant').value
+ const list=users.filter(u=>(!org||u.org===org)&&[u.email,u.username,u.role,u.org].join(' ').toLowerCase().includes(term))
+ el('count').textContent=list.length+' of '+users.length+' users · '+new Set(users.map(u=>u.org)).size+' organizations'
+ el('rows').replaceChildren()
+ if(!list.length)el('rows').textContent=users.length?'No matches. Check your filters.':'Add the first user to establish a workspace.'
+ for(const u of list){
+  const row=document.createElement('div')
+  row.className='account'
+  el('rows').append(row)
+  const cell=(tag,value)=>{const n=document.createElement(tag);n.textContent=value;row.append(n);return n}
+  cell('b',u.username||'Email login').append(document.createElement('br'),cell('span',u.email))
+  cell('span',u.org+' · '+u.role)
+  cell('span',u.status).className=u.status==='Active'?'active':'pending'
+  const menu=cell('select','')
+  menu.setAttribute('aria-label','Actions for '+u.email)
+  menu.add(new Option('Manage…',''))
+  for(const name of u.status==='Revoked'?['Reactivate']:['Reset','End sessions','Revoke'])menu.add(new Option(name==='Reset'?'Reset password':name,name))
+  menu.onchange=()=>{if(menu.value) openEditor(menu.value,u);menu.value=''}
+ }
+}
+el('find').oninput=el('tenant').onchange=showUsers
+async function refresh(){
+ el('refresh').disabled=true
+ try{
+  users=await api('members')
+  const select=el('tenant'),old=select.value
+  select.replaceChildren(new Option('All organizations',''))
+  for(const org of [...new Set(users.map(u=>u.org))].sort())select.add(new Option(org,org))
+  select.value=users.some(u=>u.org===old)?old:''
+  showUsers()
+ }catch(e){users=[];el('rows').replaceChildren();el('count').textContent='Directory unavailable. '+e.message}
+ finally{el('refresh').disabled=false}
+}
+el('refresh').onclick=refresh
+function openEditor(op='',u={}){
+ action=op
+ el('title').textContent=op||'Add user'
+ el('invite').reset()
+ for(const k of ['org','email','username']){
+  fields[k].value=u[k]||(k==='org'?el('tenant').value:'')
+  fields[k].readOnly=!!op
+ }
+ fields.username.required=!op
+ el('roleLabel').hidden=!!op
+ el('apply').textContent=op||'Create user'
+ el('hint').textContent=({'Reset':'Replaces the password and ends existing sessions.',Reactivate:'Restores access with a new temporary credential.',Revoke:'Disables access and signs the user out.','End sessions':'Signs the user out without disabling access.'})[op]||'The first user creates the organization. Share the single-use credential privately within 24 hours.'
+ editor.showModal()
+}
+el('add').onclick=()=>openEditor()
+el('closeEditor').onclick=el('hideCode').onclick=()=>editor.close()
+editor.oncancel=e=>{if(busy)e.preventDefault()}
+editor.onclose=()=>{
+ clearTimeout(clearTimer);el('result').textContent='';el('invite').hidden=false;el('hideCode').hidden=true
+}
+window.addEventListener('pagehide',()=>{el('result').textContent=''})
 form('invite','result',async a=>{
- el('result').textContent=''
+ if(busy)return
+ if(action)a.role=action
  if(!confirm(a.role+' · '+a.email+' · '+a.org+'?'))return
- const button=el('invite').querySelector('button')
- button.disabled=true
+ busy=el('apply').disabled=el('closeEditor').disabled=true
  try{
   const issued=(await api('member',a)).code
-  el('result').textContent=['Revoke','End sessions'].includes(a.role)?issued:(tempLogin?'Temporary password (24 h, single use) — ':'Invitation code (24 h, single use) — ')+issued
-  clearTimeout(clearTimer)
-  clearTimer=setTimeout(()=>el('hideCode').click(),60000)
- }finally{button.disabled=false}
+  el('invite').hidden=true
+  el('result').textContent=a.email+'\n'+(['Revoke','End sessions'].includes(a.role)?issued:(tempLogin?'Temporary password':'Invitation code')+' · single use · 24 hours\n'+issued+'\nSave privately now. This closes in 60 seconds.')
+  el('hideCode').hidden=false
+  clearTimer=setTimeout(()=>editor.close(),60000)
+  if(!action){el('tenant').value='';el('find').value=''}
+  refresh()
+ }finally{busy=el('apply').disabled=el('closeEditor').disabled=false}
 })
 el('history').onclick=async()=>{
- const target=el('events')
- if(target.textContent){target.textContent='';return}
- try{target.textContent=(await api('audit')).map(x=>[new Date(x.at*1000).toISOString(),x.org,x.email,x.event,x.detail].join(' · ')).join('\n')||'No access events'}
- catch{target.textContent='Sign in again to view access history.'}
+ try{el('events').textContent=(await api('audit')).map(x=>[new Date(x.at*1000).toLocaleString(),x.org,x.email,x.event,x.detail].join(' · ')).join('\n')||'No access events'}
+ catch(e){el('events').textContent=e.message}
 }
-el('logout').onclick=async()=>{await api('logout',{});location.replace('/')}
+el('logout').onclick=async()=>{try{await api('logout',{});location.replace('/')}catch(e){el('notice').textContent=e.message}}
 async function admin(){
+ const me=await api('me')
+ if(me.role!=='Admin')return location.replace('/workspace')
+ el('entry').hidden=true;el('manage').hidden=false
+ const tabs=Array.from(document.querySelectorAll('[data-view]'))
+ for(const tab of tabs)tab.onclick=()=>{
+  for(const t of tabs){el(t.dataset.view).hidden=t!==tab;t.setAttribute('aria-pressed',String(t===tab))}
+  if(tab.dataset.view==='activity')el('history').click()
+  if(tab.dataset.view==='settings'&&!el('policy').children.length)policy().catch(e=>el('statusText').textContent=e.message)
+ }
+ tabs[0].click()
+ await refresh()
+}
+async function policy(){
  const path='triallens/admin',v=await api(path),s=v.settings,f=el('policy')
  el('entry').hidden=true;el('manage').hidden=false
  el('statusText').textContent=(v.active?'Cloud active':v.configured?'Cloud disabled':'Provider unavailable')+' · '+v.attempts+' attempts today'
@@ -235,5 +351,5 @@ if(route===''||route==='/admin')api('access-mode').then(v=>{
  }
 }).catch(()=>{})
 if(route==='/trust'){el('entry').hidden=true;el('trust').hidden=false}
-if(route==='/admin')admin().catch(()=>location.replace('/'))
+if(route==='/admin')admin().catch(()=>{el('error').textContent='Could not load administration. Check your connection and sign in again.'})
 </script></html>
