@@ -166,9 +166,13 @@ async def member(request:Request,u=Depends(current_identity)):
         try:
             await db.members.insert_one(record)
         except ai.DuplicateKeyError:
-            raise HTTPException(409, "Account or username already exists")
+            if await db.members.find_one({"_id": email}, {"_id": 1}):
+                raise HTTPException(409, "Email already registered. Find the existing user in Users & roles.")
+            if username and await db.members.find_one({"username": username}, {"_id": 1}):
+                raise HTTPException(409, "Username already taken. Choose another username.")
+            raise HTTPException(409, "Account conflict. Refresh Users & roles.")
     await Audit.log(org,u.email,"membership "+role,email)
-    return {"code":code}
+    return JSONResponse({"code": code}, headers={"Cache-Control": "no-store"})
 vault=Fernet(env["TL67_EVIDENCE_KEY"])
 def live(u):
     need(u.role!="Admin")
