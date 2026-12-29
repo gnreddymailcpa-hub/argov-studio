@@ -105,7 +105,7 @@ dialog::backdrop{background:#18133766}dialog li{padding-left:5px;margin:15px 0}
 <section id="signin" aria-labelledby="heading">
 <h2 id="heading">Welcome back</h2><p id="lead">Sign in to your TrialLens workspace.</p>
 <p hidden id="eatBadge" style="color:#5136b9;font-weight:bold">Pre-production · Synthetic studies only</p><form id="login" method="post">
-<label>Username or email<span class="field"><svg class="icon"><use href="#mail"/></svg><input type="text" autocapitalize="none" spellcheck="false" name="email" autocomplete="username" required placeholder="Username or work email"></span></label>
+<label>Username or email<span class="field"><svg class="icon"><use href="#mail"/></svg><input type="text" autocapitalize="none" spellcheck="false" autocorrect="off" name="email" autocomplete="username" required placeholder="Username or work email"></span></label>
 <label for="password"><span id="passTitle">Password</span></label>
 <div class="field" style="margin:-10px 0 20px"><svg class="icon"><use href="#lock"/></svg><input id="password" name="password" type="password" autocomplete="current-password" maxlength="200" required placeholder="Enter your password"><button type="button" class="plain" id="peek" aria-label="Show password" aria-pressed="false"><svg class="icon"><use href="#eye"/><path id="slash" visibility="hidden" d="M3 3l18 18"/></svg></button></div>
 <label hidden id="codeBox"><span id="codeTitle">Invitation code</span><span class="field"><svg class="icon"><use href="#lock"/></svg><input name="code" disabled autocomplete="one-time-code" type="password"></span></label>
@@ -130,20 +130,27 @@ dialog::backdrop{background:#18133766}dialog li{padding-left:5px;margin:15px 0}
 <section id=activity hidden><div class=bar><h2>Access history</h2><button id=history>Refresh</button></div><pre id=events></pre></section>
 <section id=settings hidden><h2>AI planning</h2><p id=statusText></p><p>Plan review uses a second model request. Each request counts toward the shared limits.</p><form id=policy></form><output id=message role=alert></output></section>
 <dialog id=editor aria-labelledby=title><div class=bar><h2 id=title>Add user</h2><button id=closeEditor>Close</button></div>
-<form id=invite>
-<label>Organization ID<input name=org pattern="[a-z0-9\-]{3,60}" placeholder="e.g. cpvia-eat" required></label>
-<label>Work email<input name=email type=email required></label>
-<label>Username<input name=username placeholder="e.g. cpvia.dm01" pattern="[a-z0-9][a-z0-9._\-]{2,49}" required></label>
-<label id=roleLabel>Workspace role<select name=role><option>Analyst<option>Reviewer<option>Owner</select></label>
+<form id=invite novalidate autocomplete=off>
+<label>Organization ID<input name=org autocapitalize=none autocorrect=off spellcheck=false aria-describedby=result pattern="[a-z0-9\-]{3,60}" placeholder="e.g. cpvia-eat" required></label>
+<label>Work email<input name=email autocapitalize=none autocorrect=off spellcheck=false aria-describedby=result type=email required></label>
+<label>Username<input name=username autocapitalize=none autocorrect=off spellcheck=false aria-describedby=result placeholder="e.g. cpvia.dm01" pattern="[a-z0-9][a-z0-9._\-]{2,49}" required></label>
+<div style="font-size:13px;margin-bottom:12px">Usernames are saved in lowercase. Example: judge01.analyst</div><label id=roleLabel>Workspace role<select name=role><option>Analyst<option>Reviewer<option>Owner</select></label>
 <p id=hint></p><button class=primary id=apply>Create user</button></form>
-<output id=result role=status></output><button hidden id=hideCode>Clear & close</button></dialog>
+<output id=result role=status></output><div id=secretBox hidden>
+<label for=credential id=credentialLabel>Temporary password</label>
+<input type=password id=credential readonly autocomplete=off spellcheck=false>
+<div class=bar><button id=toggleSecret type=button>Show</button><button class=primary id=copySecret type=button>Copy</button></div>
+<p id=copyNote role=status></p></div><button hidden id=hideCode>Clear & close</button></dialog>
 </main>
 <script>
 const el=id=>document.getElementById(id)
 async function api(path,data){
  const res=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
  if(res.status===401&&location.pathname==='/admin'){location.replace('/');throw Error('Session expired.')}
- if(path==='member'&&res.status===409)throw Error('Email or username already in use. Find the existing account in Users & roles.')
+ if(path==='member'&&res.status===409){
+  const problem=await res.json().catch(()=>({}))
+  throw Error(typeof problem.detail==='string'?problem.detail:'Account conflict. Refresh Users & roles.')
+ }
  if(!res.ok&&path==='triallens/admin'&&res.status===409){
   const problem=await res.json().catch(()=>({}))
   throw Error(typeof problem.detail==='string'?problem.detail:'Planning policy could not be saved. Refresh and try again.')
@@ -282,22 +289,81 @@ function openEditor(op='',u={}){
  editor.showModal()
 }
 el('add').onclick=()=>openEditor()
+const credential=el('credential')
+function clearCredential(){
+ clearTimeout(clearTimer)
+ credential.value=''
+ credential.type='password'
+ el('secretBox').hidden=true
+ el('toggleSecret').textContent='Show'
+ el('copyNote').textContent=''
+ el('result').textContent=''
+}
+el('toggleSecret').onclick=()=>{
+ const reveal=credential.type==='password'
+ credential.type=reveal?'text':'password'
+ el('toggleSecret').textContent=reveal?'Hide':'Show'
+}
+el('copySecret').onclick=async()=>{
+ if(!credential.value)return
+ try{
+  await navigator.clipboard.writeText(credential.value)
+  el('copyNote').textContent='Copied. Clear your clipboard after sharing privately.'
+ }catch{
+  el('copyNote').textContent='Clipboard unavailable. Choose Show and copy manually.'
+ }
+}
+function normalize(input){
+ const start=input.selectionStart,end=input.selectionEnd
+ input.value=input.value.toLowerCase()
+ if(start!==null)input.setSelectionRange(start,end)
+}
+for(const input of [fields.org,fields.username,fields.email]){
+ input.oninput=()=>{
+  if(input!==fields.email)normalize(input)
+  input.removeAttribute('aria-invalid')
+  el('result').textContent=''
+ }
+ input.onblur=()=>{input.value=input.value.trim().toLowerCase()}
+}
+function invalidField(field,message){
+ field.setAttribute('aria-invalid','true')
+ field.focus()
+ el('result').textContent=message
+}
 el('closeEditor').onclick=el('hideCode').onclick=()=>editor.close()
 editor.oncancel=e=>{if(busy)e.preventDefault()}
 editor.onclose=()=>{
- clearTimeout(clearTimer);el('result').textContent='';el('invite').hidden=false;el('hideCode').hidden=true
+ clearCredential()
+ for(const input of [fields.org,fields.username,fields.email])input.removeAttribute('aria-invalid')
+ el('invite').hidden=false;el('hideCode').hidden=true
 }
-window.addEventListener('pagehide',()=>{el('result').textContent=''})
+window.addEventListener('pagehide',()=>{clearCredential();editor.close()})
 form('invite','result',async a=>{
  if(busy)return
+ for(const k of ['org','email','username'])fields[k].value=a[k]=a[k].trim().toLowerCase()
  if(action)a.role=action
+ else{
+  if(!/^[a-z0-9-]{3,60}$/.test(a.org)||a.org==='platform')return invalidField(fields.org,'Organization ID must be 3–60 letters, digits or hyphens. “platform” is reserved.')
+  if(!fields.email.validity.valid)return invalidField(fields.email,'Enter a work email such as name@example.com.')
+  if(!/^[a-z0-9][a-z0-9._-]{2,49}$/.test(a.username))return invalidField(fields.username,'Username must start with a letter or digit. Use 3–50 letters, digits, dots, underscores or hyphens without spaces.')
+  if(users.some(u=>u.email.toLowerCase()===a.email))return invalidField(fields.email,'Email already registered. Find the existing user in Users & roles.')
+  if(users.some(u=>u.username.toLowerCase()===a.username))return invalidField(fields.username,'Username already taken. Choose another username.')
+ }
  if(!confirm(a.role+' · '+a.email+' · '+a.org+'?'))return
  busy=el('apply').disabled=el('closeEditor').disabled=true
  try{
   const issued=(await api('member',a)).code
   el('invite').hidden=true
-  el('result').textContent=a.email+'\n'+(['Revoke','End sessions'].includes(a.role)?issued:(tempLogin?'Temporary password':'Invitation code')+' · single use · 24 hours\n'+issued+'\nSave privately now. This closes in 60 seconds.')
+  const hasSecret=!['Revoke','End sessions'].includes(a.role)
+  el('result').textContent=a.email+'\n'+(hasSecret?'Single use · 24 hours. Share privately. This window closes in 60 seconds.':issued)
+  if(hasSecret){
+   el('credentialLabel').textContent=tempLogin?'Temporary password':'Invitation code'
+   credential.value=issued
+   el('secretBox').hidden=false
+  }
   el('hideCode').hidden=false
+  el('hideCode').focus()
   clearTimer=setTimeout(()=>editor.close(),60000)
   if(!action){el('tenant').value='';el('find').value=''}
   refresh()
