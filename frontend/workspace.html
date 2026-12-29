@@ -232,10 +232,9 @@ async function orchestrate(question,cfg,r,d,token){
   lastTerm=''
   fail('No matching event term in the selected worksheet. Check the event name and mapping. No rate was calculated.')
  }
- const ranks=topics65(t)
  if(!requested.length&&!term){
   if(previous&&/^(why|explain|what about|and |tell me more|break|how so|show me|what else)/.test(t))requested=[/why|explain/.test(t)?({D:'E',C:'G',B:'I',E:'H',F:'B'}[lastTopic]||'E'):lastTopic]
-  else if(ranks[0].value>.25)requested=[ranks[0].key]
+  else fail('Question not recognised. Choose Explore fields for worksheet checks or use a suggested investigation.')
  }
  function add(key,origin){
   if(!key||results.some(x=>x.key===key))return
@@ -539,6 +538,7 @@ async function excel(file){
  if(!rows[0]?.some(Boolean)||rows.some(r=>r.some((x,j)=>x&&!rows[0][j])))fail('Use unique headers in row 1 for every populated column.')
  sheets.push(table(s.getAttribute('name'),rows))
  }
+ sheets.digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buf)),x=>x.toString(16).padStart(2,"0")).join("")
  return sheets
 }
 const labels=['Roster ID','Safety flag','Treatment arm','Event ID (participant)','Treatment-emergent flag']
@@ -593,12 +593,13 @@ function studyCheck(a,b,c){
 $('file').onchange=e=>read(e.target.files[0])
 async function read(f){
  if(!f)return
+ baseline=source==='revision'&&book?.digest?{tables:book,name:filename}:null
  stopModel();prior=source==='revision'&&review?{blocks:review.issues.length,queries:review.d?.tasks.map(t=>t.title)}:null;const token=++epoch;book=review=null;$('app').innerHTML='';show('Reading workbook locally…')
  try{let b=await excel(f);if(epoch===token){load(b,f.name);if((source==='auto'||source==='revision')&&!$('fields').open)run()}}catch(err){if(epoch===token){home();show('File held. '+err.message)}}
 }
 function load(ts,name){
  active('investigate');returnNode=null;window.scrollTo(0,0)
- if(ts.length<2)fail('Provide separate roster and event sheets.')
+ if(!ts.length)fail('Provide a worksheet with headers.')
  book=ts;filename=name;review=null;show('')
  $('app').innerHTML=`<section id=setup><div class=row><div><div class=tag>Study review · ${ts.length} worksheets</div><b>${esc(name)}</b></div><button id=clear>Clear study</button></div>
  <div id=discovery style="margin:14px 0;padding:14px;background:#f4f1ff;border-radius:12px;overflow-wrap:anywhere"></div><details id=fields><summary>View detected mappings</summary><div id=maps></div><small>Safety uses this pair. Compatible response and survival sheets are checked automatically. Use one study, text IDs, one roster row per participant, explicit Y/N, Yes/No, true/false or 1/0 flags. Hidden columns and filtered data may be included. Use synthetic data only.</small></details>
@@ -624,6 +625,7 @@ function load(ts,name){
  $('confirmed').checked=standard
  function invalidate(){epoch++;$('answer').replaceChildren();review=null;show('')}
  $('maps').onchange=e=>{invalidate();if(e.target.id!=='confirmed')$('confirmed').checked=false;panel.textContent=$('confirmed').checked?'Custom mapping confirmed':'Check your changes and confirm the custom mapping below.'}
+ setup73(ts,invalidate)
  $('goal').oninput=invalidate;$('run').onclick=run
 }
 function config(){
@@ -689,9 +691,155 @@ function classify(q){
  if(/\b(arm|group|treatment)\b/.test(q)&&!q.includes('exclusions')&&top.intent!=='query')return 'arms'
  return top.intent
 }
+// Local worksheet queries are independent of the clinical review and its approval workflow.
+const fold73=x=>String(x??'').trim().toLowerCase()
+function fields73(t){
+ return Array.from(t.head,(h,j)=>h?{t,h,j}:null).filter(Boolean)
+}
+function rule73(h){
+ const k=norm(h)
+ if(['cnsr','censorflag'].includes(k))return v=>['0','1'].includes(v)
+ if(['astdy','aendy','chg','pchg','aval','aetoxgrn'].includes(k))return v=>/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(v)&&Number.isFinite(+v)
+ return null
+}
+function parse73(input){
+ let q=fold73(input).replace(/[?.]+$/,'').trim()
+ if(/^(?:what (?:has )?changed|compare versions|show changes|compare files)(?: since (?:the )?(?:last|previous) upload)?$/.test(q))return {changes:true}
+ // Only accept a complete expression. Never drop a qualifier to make a query fit.
+ q=q.replace(/^(?:how many|count|show|find|list|number of|give me|what is the number of)\s+/,'')
+    .replace(/^(?:the )?(?:records?|rows?|cells?)\s+(?:where|with|in|for)\s+/,'')
+ let scope=book,qualified=false
+ for(const t of [...book].sort((a,b)=>b.name.length-a.name.length)){
+  const s=fold73(t.name)
+  if(q.startsWith(s+'.')||q.startsWith(s+' ')){scope=[t];qualified=true;q=q.slice(s.length+1).trim();break}
+  if(q.endsWith(' in '+s)||q.endsWith(' on '+s)){scope=[t];qualified=true;q=q.slice(0,-s.length-4).trim();break}
+ }
+ if(!qualified&&/\b(age|ages)\b.*\b(arm|arms|treatment|groups?)\b/.test(q)&&!/[=<>]/.test(q))return null
+ const prefix=/^(missing|blank|invalid or missing|invalid|distinct|unique|mean|average|sum|min|max|median|minimum|maximum)\s+(?:(?:values?|records?|rows?)\s+)?(?:(?:of|in|for)\s+)?/.exec(q)
+ if(prefix)q=q.slice(prefix[0].length)
+ const fields=scope.flatMap(fields73).filter(({h})=>q.startsWith(fold73(h))&&/^(?:$|[\s=<>])/.test(q.slice(h.length))).sort((a,b)=>b.h.length-a.h.length)
+ const first=fields[0]
+ const attempted=qualified||/\b(?:cnsr|records?|rows?|cells?|missing|blanks?|invalid|equals?|contains?|distinct)\b|[=<>]/.test(q)
+ if(!first){
+  if(qualified||attempted&&!/^(?:trace repeat events|explain exclusions)$/.test(q)&&!/\b(?:safety|adverse events?|qualifying events?|exclusions?)\b/.test(q))fail('No exact worksheet field found. Choose a worksheet and variable in Explore fields.')
+  return null
+ }
+ let tail=q.slice(first.h.length).trim().replace(/^(?:records?|rows?|values?|cells?)\b\s*/,'').replace(/^(?:are|is)\s+/,'').replace(/\s+(?:rows?|records?|cells?|values?)$/,'')
+ let op=prefix?.[1]||'profile',value=''
+ if(tail){
+  const m=/^(contains?\b|equals?(?: to)?\b|>=|<=|=|>|<)\s*(.+)$/.exec(tail)
+  if(!prefix&&m){
+   op=m[1].startsWith('contain')?'contains':m[1].startsWith('equal')?'=':m[1]
+   value=m[2].trim()
+   if(/^"[^"]+"$/.test(value))value=value.slice(1,-1)
+   else if(/\s/.test(value))fail('Quote multiword values or use Explore fields. Only one condition is supported.')
+  }else if(!prefix&&/^(missing|blank|empty|null|invalid|invalid or missing|not missing|nonblank|valid|profile|sum|mean|median|min|max|distinct)$/.test(tail))op=tail
+  else if(!prefix&&first.t.rows.some(r=>fold73(r.v[first.j])===tail)){op='=';value=tail}
+  else if(!qualified&&!attempted&&/^(age|arm|safety|response|treatment)$/.test(fold73(first.h))&&!prefix)return null
+  else fail('Unsupported field condition. Try Sheet.Field = "value" or use Explore fields.')
+ }
+ const matches=fields.filter(x=>fold73(x.h)===fold73(first.h))
+ if(matches.length!==1)fail('Specify a worksheet. Choose '+matches.map(x=>x.t.name+'.'+x.h).join(' or ')+'.')
+ return {...first,op,value}
+}
+function calculate73({t,j,h,op,value}){
+ const rule=rule73(h),stats=/^(mean|average|sum|minimum|maximum|min|max|median)$/.test(op)
+ if(/invalid|^valid$/.test(op)&&!rule)fail('No validation rule for this field. Try missing or an exact value.')
+ if(['=','contains'].includes(op)&&!fold73(value))fail('Enter a value or select missing.')
+ const number=x=>/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(x)&&Number.isFinite(+x)
+ if(/[<>]/.test(op)&&!number(value))fail('Enter a numeric threshold.')
+ let missing=0,invalid=0,refs=[],nums=[],distinct=new Set()
+ for(const r of t.rows){
+  const v=String(r.v[j]??'').trim(),bad=!!(v&&rule&&!rule(v))
+  if(!v)missing++
+  else distinct.add(fold73(v))
+  if(bad)invalid++
+  if(v&&(stats||/[<>]/.test(op))&&!number(v))fail('Non-numeric values found. Correct them before numeric analysis.')
+  const hit=({'=':fold73(v)===fold73(value),contains:fold73(v).includes(fold73(value)),missing:!v,blank:!v,empty:!v,null:!v,invalid:bad,'invalid or missing':bad||!v,valid:v&&!bad,nonblank:v,'not missing':v,'>':v&&+v>+value,'<':v&&+v<+value,'>=':v&&+v>=+value,'<=':v&&+v<=+value,profile:true,unique:v,distinct:v})[op]
+  if(stats&&v)nums.push(+v)
+  if(hit||stats&&v)refs.push(t.name+'!'+col(j)+r.n)
+ }
+ let result=refs.length+' of '+t.rows.length+' rows'+(t.rows.length?' ('+(100*refs.length/t.rows.length).toFixed(2)+'%)':'')
+ if(op==='distinct'||op==='unique')result=distinct.size+' distinct nonblank values'
+ if(stats){
+  if(!nums.length)fail('No numeric observations.')
+  nums.sort((a,b)=>a-b)
+  const n=nums.length,sum=nums.reduce((a,b)=>a+b,0)
+  const x=op==='sum'?sum:op.startsWith('min')?nums[0]:op.startsWith('max')?nums[n-1]:op==='median'?(nums[(n-1)>>1]+nums[n>>1])/2:sum/n
+  if(!Number.isFinite(x))fail('Outside numeric range.')
+  result=String(+x.toPrecision(12))+' across '+n+' numeric rows'
+ }
+ return {result,refs,summary:missing+' missing'+(rule?' · '+invalid+' invalid nonblank · '+(missing+invalid)+' total requiring review':'')+' · '+distinct.size+' distinct nonblank values'}
+}
+function compare73(){
+ if(!baseline)return 'Choose Compare revised file to load another version of this study.'
+ let changed=0,examples=[]
+ const old=baseline.tables
+ for(const name of new Set([...old,...book].map(t=>t.name))){
+  const a=old.find(t=>t.name===name),b=book.find(t=>t.name===name)
+  const rows=t=>new Map(t?[[1,t.head],...t.rows.map(r=>[r.n,r.v])]:[])
+  const left=rows(a),right=rows(b)
+  for(const n of new Set([...left.keys(),...right.keys()])){
+   const x=left.get(n)||[],y=right.get(n)||[]
+   for(let j=0;j<Math.max(x.length,y.length);j++){
+    if((x[j]??'')===(y[j]??''))continue
+    changed++
+    if(examples.length<100)examples.push(name+'!'+col(j)+n+(!y[j]?' now blank':!x[j]?' newly populated':' changed'))
+   }
+  }
+ }
+ return changed+' changed cells by worksheet and address. Row or column reordering counts as changes. '+(changed>100?'First 100 shown. ':'')+examples.join(', ')
+}
+function answer73(spec){
+ stopModel();show('');review=null
+ let body=''
+ if(spec.changes)body='<h2>Workbook comparison</h2><p>'+esc(compare73())+'</p>'
+ else{
+  const {t,h,op,value}=spec,now=calculate73(spec)
+  body='<div class=tag>'+esc(t.name+' · '+h+' · '+op+' '+value)+'</div><h2>'+esc(now.result)+'</h2><p>'+esc(now.summary)+'</p>'
+  if(baseline){
+   const old=baseline.tables.find(x=>x.name===t.name),j=old?.head.indexOf(h)
+   let prev='Field unavailable'
+   if(j>=0)try{const before=calculate73({...spec,t:old,j});prev=before.result+' · '+before.summary}catch{prev='Not comparable'}
+   body+='<p><b>Previous · '+esc(baseline.name)+'</b><br>'+esc(prev)+'</p><details><summary>Changed source cells</summary>'+esc(compare73())+'</details>'
+  }
+  body+='<details><summary>Source cells ('+now.refs.length+')</summary><p>'+esc(now.refs.join(', ')||'No matching cells')+'</p></details>'
+ }
+ $('answer').innerHTML='<section style="overflow-wrap:anywhere" aria-live="polite"><small>Local worksheet check · '+esc(filename)+'</small>'+body+'<p><small>All populated rows of the selected sheet, including excluded participants. Text comparisons ignore case and surrounding spaces. Raw worksheet units. No clinical approval or inference.</small></p></section>'
+ $('answer').scrollIntoView()
+}
+function setup73(ts,invalidate){
+ $('discovery').insertAdjacentHTML('afterend','<div style="overflow-wrap:anywhere"><small id=version73></small><nav><button id=revision73>Compare revised file</button><button id=diff73>What changed?</button></nav><details><summary>Explore fields · all worksheets</summary><p>Try “How many CNSR records contain COMPLETED?” or “ADTTE.CNSR missing”. Use the picker for any named column.</p><label>Worksheet<select id=sheet73></select></label><label>Variable<select id=field73></select></label><label>Operation<select id=op73></select></label><label id=label73>Value<input autocomplete=off id=value73></label><button class=go id=check73>Check field</button></details></div>')
+ $('version73').textContent=(ts.digest?'File SHA-256 · '+ts.digest.slice(0,16):'Sample')+(baseline?' · Previous '+baseline.name+' · '+baseline.tables.digest.slice(0,16):'')
+ $('revision73').hidden=!ts.digest
+ $('revision73').onclick=()=>{source='revision';pending=$('goal').value;choose()}
+ $('diff73').hidden=!baseline
+ $('diff73').onclick=()=>{$('goal').value='What changed?';run()}
+ const sheet=$('sheet73'),field=$('field73'),op=$('op73'),value=$('value73')
+ ts.forEach((t,i)=>sheet.add(new Option(t.name,i)))
+ for(const k of ['profile','=','contains','missing','nonblank','invalid','invalid or missing','valid','distinct','>','>=','<','<=','sum','mean','median','min','max'])op.add(new Option(k,k))
+ function update(){
+  invalidate()
+  $('label73').hidden=!['=','contains','>','>=','<','<='].includes(op.value)
+ }
+ sheet.onchange=()=>{field.replaceChildren();for(const {h,j} of fields73(ts[sheet.value]))field.add(new Option(h,j));update()}
+ op.onchange=field.onchange=value.oninput=update
+ sheet.onchange()
+ $('check73').onclick=()=>{
+  invalidate()
+  const t=ts[sheet.value],j=+field.value
+  const needsValue=!$('label73').hidden
+  const literal=needsValue?value.value.trim():''
+  $('goal').value=t.name+'.'+t.head[j]+' '+op+(literal?' "'+literal+'"':'')
+  try{answer73({t,j,h:t.head[j],op:op.value,value:literal})}catch(e){show(e.message);window.scrollTo(0,0)}
+ }
+}
+
 async function run(){
  let token=++epoch;review=null;window.scrollTo(0,0);$('answer').replaceChildren()
  try{
+ const direct=parse73($('goal').value)
+ if(direct)return answer73(direct)
  let cfg=config(),[a,b,c]=cfg,q=$('goal').value.trim().toLowerCase()
  const question=$('goal').value.trim()
  readGoal(question)
@@ -743,6 +891,10 @@ function investigate([a,b,c],r,steps){
    if(!errors.length)continue
    let cells=errors.map(x=>at(t,j,x.n));invalid.push(...cells)
    ask(t.name+' · '+t.head[j]+' · '+cells.length+' invalid','Check these values against the source and provide a corrected workbook. '+(k==='chg'?'Change estimates withheld.':k==='astdy'?'Event timing withheld.':'Do not infer missing values.'),cells.join(', '))
+   if(['cnsr','censorflag'].includes(k)){
+    const blanks=errors.filter(x=>!x.v[j]).length
+    tasks[tasks.length-1].body+=' '+blanks+' missing · '+(errors.length-blanks)+' invalid nonblank.'
+   }
    for(let x of errors){let key=col(j)+x.n;if(!bad.has(key))bad.set(key,new Set);bad.get(key).add(t.name)}
   }
  }
