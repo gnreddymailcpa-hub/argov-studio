@@ -28,7 +28,7 @@ User choices: report source corrections before applying them; use the built-in T
 
 ## Stage 71D (2026-12-29): commit c17f4588fdea7d107811fc754e43980ef5b80aec
 - Imported server.py, index.html and verify.py (all match GitHub). Lowercase, autocapitalize=none, duplicate messages, masked credential with Show/Hide/Copy, 60 s clearing, first login, password-only admin, welcome screen and 3 widths PASS. One disposable account was revoked. Offline verify PASS
-- Minor: a bad username shows the browser's generic "Please match the requested format."; validation messages use the same purple as normal text
+- Minor: a bad username shows the browser's generic "Please match the requested format."; validation messages use the same purple as normal text. FIXED in b4ce1e00dff4c31e2550e4187f189e282dc38dee (specific message, red with ⚠, field highlighted, cleared on correction). Stage 71D CLOSED
 
 ## Stage 71C (2026-12-29): commit 5099c64f1e72c57c1d48c9acd4e484d274b1dc1f
 - Imported index.html, welcome.html, server.js and welcome.py (all match GitHub; 16 files). The welcome wording is the exact clinical-study message with no Excel-only claim. Welcome, login, admin, trust, embedding protection and 3 widths PASS with a simulated app.emergent.sh parent. The real Emergent panel origin is unverified

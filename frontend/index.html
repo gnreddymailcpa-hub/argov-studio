@@ -26,6 +26,9 @@ dialog::backdrop{background:#17103877}
 .active,.pending{justify-self:start;border-radius:18px;padding:4px 10px;background:#eee9ff;color:#5124b9}
 .active{background:#dcf8ef;color:#08634c}
 @media(max-width:960px){.account{grid-template-columns:1fr 1fr}.account select{max-width:200px}}@media(max-width:640px){#manage .filters,.account{grid-template-columns:1fr;gap:6px}#manage .filters button{margin:0 0 12px}#manage nav.bar{gap:2px}#manage nav button{font-size:13px;padding:10px 5px}#manage small{letter-spacing:1px;font-size:11px}}
+#invite [aria-invalid=true]{border:2px solid #b42318;outline-color:#b42318}
+#invite #result:not(:empty),#message:not(:empty),#notice:not(:empty){background:#fff1ef;color:#981b12;border-left:4px solid #b42318;border-radius:6px;padding:10px 12px;font-size:14px;font-weight:600;margin:0 0 14px}
+#invite #result:not(:empty)::before{content:"⚠  "}
 </style>
 <style>
 :root{--ink:#191736;--purple:#5b32cd;--muted:#585970;--border:#dfdeed}
@@ -131,12 +134,12 @@ dialog::backdrop{background:#18133766}dialog li{padding-left:5px;margin:15px 0}
 <section id=settings hidden><h2>AI planning</h2><p id=statusText></p><p>Plan review uses a second model request. Each request counts toward the shared limits.</p><form id=policy></form><output id=message role=alert></output></section>
 <dialog id=editor aria-labelledby=title><div class=bar><h2 id=title>Add user</h2><button id=closeEditor>Close</button></div>
 <form id=invite novalidate autocomplete=off>
-<label>Organization ID<input name=org autocapitalize=none autocorrect=off spellcheck=false aria-describedby=result pattern="[a-z0-9\-]{3,60}" placeholder="e.g. cpvia-eat" required></label>
+<label>Organization ID<input name=org autocapitalize=none autocorrect=off spellcheck=false aria-describedby=result placeholder="e.g. cpvia-eat" required></label>
 <label>Work email<input name=email autocapitalize=none autocorrect=off spellcheck=false aria-describedby=result type=email required></label>
-<label>Username<input name=username autocapitalize=none autocorrect=off spellcheck=false aria-describedby=result placeholder="e.g. cpvia.dm01" pattern="[a-z0-9][a-z0-9._\-]{2,49}" required></label>
+<label>Username<input name=username autocapitalize=none autocorrect=off spellcheck=false aria-describedby=result placeholder="e.g. cpvia.dm01" required></label>
 <div style="font-size:13px;margin-bottom:12px">Usernames are saved in lowercase. Example: judge01.analyst</div><label id=roleLabel>Workspace role<select name=role><option>Analyst<option>Reviewer<option>Owner</select></label>
-<p id=hint></p><button class=primary id=apply>Create user</button></form>
-<output id=result role=status></output><div id=secretBox hidden>
+<output id=result role=alert></output><p id=hint></p><button class=primary id=apply>Create user</button></form>
+<output id=issuedStatus role=status></output><div id=secretBox hidden>
 <label for=credential id=credentialLabel>Temporary password</label>
 <input type=password id=credential readonly autocomplete=off spellcheck=false>
 <div class=bar><button id=toggleSecret type=button>Show</button><button class=primary id=copySecret type=button>Copy</button></div>
@@ -297,6 +300,7 @@ function clearCredential(){
  el('secretBox').hidden=true
  el('toggleSecret').textContent='Show'
  el('copyNote').textContent=''
+ el('issuedStatus').textContent=''
  el('result').textContent=''
 }
 el('toggleSecret').onclick=()=>{
@@ -327,9 +331,12 @@ for(const input of [fields.org,fields.username,fields.email]){
  input.onblur=()=>{input.value=input.value.trim().toLowerCase()}
 }
 function invalidField(field,message){
+ for(const input of [fields.org,fields.username,fields.email])input.removeAttribute('aria-invalid')
  field.setAttribute('aria-invalid','true')
- field.focus()
+ field.closest('label').after(el('result'))
  el('result').textContent=message
+ field.focus()
+ el('result').scrollIntoView({block:'nearest'})
 }
 el('closeEditor').onclick=el('hideCode').onclick=()=>editor.close()
 editor.oncancel=e=>{if(busy)e.preventDefault()}
@@ -346,17 +353,26 @@ form('invite','result',async a=>{
  else{
   if(!/^[a-z0-9-]{3,60}$/.test(a.org)||a.org==='platform')return invalidField(fields.org,'Organization ID must be 3–60 letters, digits or hyphens. “platform” is reserved.')
   if(!fields.email.validity.valid)return invalidField(fields.email,'Enter a work email such as name@example.com.')
-  if(!/^[a-z0-9][a-z0-9._-]{2,49}$/.test(a.username))return invalidField(fields.username,'Username must start with a letter or digit. Use 3–50 letters, digits, dots, underscores or hyphens without spaces.')
+  if(!/^[a-z0-9][a-z0-9._-]{2,49}$/.test(a.username))return invalidField(fields.username,'Use 3–50 characters without spaces. Start with a letter or digit. Allowed characters are a–z, 0–9, dot (.), underscore (_) and hyphen (-).')
   if(users.some(u=>u.email.toLowerCase()===a.email))return invalidField(fields.email,'Email already registered. Find the existing user in Users & roles.')
   if(users.some(u=>u.username.toLowerCase()===a.username))return invalidField(fields.username,'Username already taken. Choose another username.')
  }
  if(!confirm(a.role+' · '+a.email+' · '+a.org+'?'))return
  busy=el('apply').disabled=el('closeEditor').disabled=true
  try{
-  const issued=(await api('member',a)).code
+  let issued
+  try{issued=(await api('member',a)).code}
+  catch(err){
+   if(!action && err.message.startsWith('Email already'))return invalidField(fields.email,err.message)
+   if(!action && err.message.startsWith('Username already'))return invalidField(fields.username,err.message)
+   el('hint').before(el('result'))
+   el('result').textContent=err.message
+   el('result').scrollIntoView({block:'nearest'})
+   return
+  }
   el('invite').hidden=true
   const hasSecret=!['Revoke','End sessions'].includes(a.role)
-  el('result').textContent=a.email+'\n'+(hasSecret?'Single use · 24 hours. Share privately. This window closes in 60 seconds.':issued)
+  el('issuedStatus').textContent=a.email+'\n'+(hasSecret?'Single use · 24 hours. Share privately. This window closes in 60 seconds.':issued)
   if(hasSecret){
    el('credentialLabel').textContent=tempLogin?'Temporary password':'Invitation code'
    credential.value=issued

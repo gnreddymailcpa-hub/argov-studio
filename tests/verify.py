@@ -203,7 +203,18 @@ async def main():
             await panel.fill('#invite [name='+k+']',vv)
         await panel.click('#apply')
         assert 'without spaces' in await panel.inner_text('#result')
+        for width, bad in [(390,'judge@name'),(768,'.judge'),(1440,'ab'),(390,'x'*51)]:
+            await panel.set_viewport_size(dict(width=width,height=844))
+            await username.fill(bad)
+            await panel.click('#apply')
+            assert await username.get_attribute('aria-invalid')=='true'
+            assert await username.evaluate("e=>e===document.activeElement && !e.validity.patternMismatch")
+            error=panel.locator('#result')
+            assert '3–50' in await error.inner_text() and 'underscore (_)' in await error.inner_text()
+            assert await error.evaluate("e=>getComputedStyle(e).color==='rgb(152, 27, 18)' && e.previousElementSibling.contains(document.activeElement)")
         await username.fill('Judge01.analyst')
+        assert not await username.get_attribute('aria-invalid') and not await panel.inner_text('#result')
+        print('PASS D71D-1 and D71D-2 inline username errors at 390/768/1440')
         assert await username.input_value()=='judge01.analyst'
         await panel.fill('#invite [name=email]', '0@TEST.ORG')
         await panel.click('#apply')
