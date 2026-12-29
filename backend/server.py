@@ -12,6 +12,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from fastapi import HTTPException, Request
 from security import Audit, current_identity, db, digest, env, need, same_origin
 import triallens66 as ai
+from security import eat_mode, password_only, session_policy
 
 def password(p,salt):
     return hashlib.scrypt(p.encode(),salt=salt.encode(),n=16384,r=8,p=1).hex()
@@ -19,7 +20,11 @@ def expiry(t):
     return datetime.datetime.fromtimestamp(t,datetime.timezone.utc)
 @asynccontextmanager
 async def lifespan(app):
-    need(env["TL67_PUBLIC_ORIGIN"].startswith("https://") and len(env["TL67_ADMIN_PASSWORD"])>=16 and len(env["TL67_TOTP_SECRET"])>=32)
+    need(env["TL67_PUBLIC_ORIGIN"].startswith("https://") and len(env["TL67_ADMIN_PASSWORD"])>=16
+         and (password_only() or len(env.get("TL67_TOTP_SECRET", ""))>=32))
+    if env.get("TL_ENVIRONMENT") == "preproduction":
+        need(eat_mode() and env.get("TL_TESTER_MFA_REQUIRED", "false") == "false")
+    await db.members.create_index("username", unique=True, sparse=True)
     await db.platform_settings.create_index("key",unique=True)
     await db.sessions.create_index("email")
     await db.audit.create_index([("org",1),("at",-1)])
@@ -41,6 +46,13 @@ async def secure(r,nxt):
 async def health():
     await db.command("ping")
     return {"version":"68"}
+def temporary_login():
+    return eat_mode() or env.get("TL71_TEMP_PASSWORD_LOGIN") == "on"
+
+@app.get("/api/access-mode")
+async def access_mode():
+    return {"eat": eat_mode(), "passwordOnlyAdmin": password_only(), "temporaryLogin": temporary_login()}
+
 @app.post("/api/login")
 async def login(request:Request):
     a=await ai.read(request,2048)
@@ -48,25 +60,46 @@ async def login(request:Request):
     pwd=str(a.get("password",""))
     now=time.time()
     need(12<=len(pwd)<=200 and len(email)<=200,400)
+    if "@" not in email:
+        alias = await db.members.find_one({"username": email}, {"_id": 1})
+        if alias:
+            email = alias["_id"]
     n=await db.limits.find_one_and_update({"_id":digest(email)+str(int(now//300))},{"$inc":{"n":1},"$set":{"expires":expiry(now+600)}},upsert=True,return_document=True)
     need(n["n"]<=10,429)
     u=await db.members.find_one({"_id":email,"active":True})
-    need(u)
-    if u["role"]=="Admin":
-        need(email==env["TL67_ADMIN_EMAIL"].lower() and secrets.compare_digest(pwd.encode(),env["TL67_ADMIN_PASSWORD"].encode()) and pyotp.TOTP(env["TL67_TOTP_SECRET"]).verify(str(a.get("code"))))
-        tick=int(now//30)
-        need((await db.members.update_one({"_id":email,"tick":{"$ne":tick}},{"$set":{"tick":tick}})).modified_count)
-    elif "invite" in u:
-        code=digest(str(a.get("code")))
-        need(code==u["invite"] and u["until"]>now)
-        salt=secrets.token_hex()
-        value=await asyncio.to_thread(password,pwd,salt)
-        need((await db.members.update_one({"_id":email,"invite":code,"active":True},{"$set":dict(salt=salt,value=value),"$unset":{"invite":1}})).modified_count)
-    else:
-        need(secrets.compare_digest(u["value"],await asyncio.to_thread(password,pwd,u["salt"])))
+    mfa = False
+    try:
+        need(u)
+        if u["role"] == "Admin":
+            need(email == env["TL67_ADMIN_EMAIL"].lower() and
+                 secrets.compare_digest(pwd.encode(), env["TL67_ADMIN_PASSWORD"].encode()))
+            if not password_only():
+                need(pyotp.TOTP(env["TL67_TOTP_SECRET"]).verify(str(a.get("code"))))
+                tick = int(now // 30)
+                need((await db.members.update_one({"_id": email, "tick": {"$ne": tick}},
+                                                  {"$set": {"tick": tick}})).modified_count)
+                mfa = True
+        elif "invite" in u:
+            if temporary_login() and not a.get("code"):
+                need(secrets.compare_digest(digest(pwd), u["invite"]) and u["until"] > now)
+                return {"changeRequired": True}
+            code = digest(str(a.get("code")))
+            need(code == u["invite"] and u["until"] > now and digest(pwd) != code)
+            salt = secrets.token_hex()
+            value = await asyncio.to_thread(password, pwd, salt)
+            need((await db.members.update_one(
+                {"_id": email, "invite": code, "active": True, "until": {"$gt": time.time()}},
+                {"$set": dict(salt=salt, value=value), "$unset": {"invite": 1, "until": 1}}
+            )).modified_count)
+        else:
+            need(secrets.compare_digest(u["value"], await asyncio.to_thread(password, pwd, u["salt"])))
+    except HTTPException:
+        if u:
+            await Audit.log(u["org"], email, "login denied", u["role"])
+        raise
     token=secrets.token_urlsafe(32)
     ttl=int(env.get("TL67_SESSION_SECONDS",3600))
-    await db.sessions.insert_one(dict(_id=digest(token),email=email,until=now+ttl,expires=expiry(now+ttl)))
+    await db.sessions.insert_one(dict(_id=digest(token),email=email,mfa=mfa,policy=session_policy(),generation=u.get("generation"),until=now+ttl,expires=expiry(now+ttl)))
     await Audit.log(u["org"],email,"login",u["role"])
     res=JSONResponse({"path":"/admin" if u["role"]=="Admin" else "/workspace"})
     res.set_cookie("__Host-tl",token,secure=True,httponly=True,samesite="strict",max_age=ttl)
@@ -88,15 +121,33 @@ async def member(request:Request,u=Depends(current_identity)):
     org=str(a.get("org")).strip().lower()
     role=a.get("role")
     need(re.fullmatch(r"[a-z0-9-]{3,60}",org) and org!="platform" and re.fullmatch(r"[^@\s]+@[^@\s]+",email),400)
-    if role=="Revoke":
-        need((await db.members.update_one({"_id":email,"org":org},{"$set":{"active":False}})).modified_count)
-        await db.sessions.delete_many({"email":email})
-        code="Revoked"
+    code = secrets.token_urlsafe(32)
+    if role in ("Revoke", "Reset", "Reactivate", "End sessions"):
+        query = {"_id": email, "org": org, "role": {"$ne": "Admin"}}
+        values = {"generation": secrets.token_hex()}
+        update = {"$set": values}
+        if role == "Revoke":
+            values["active"] = False
+            code = "Access disabled"
+        elif role == "End sessions":
+            code = "Sessions ended"
+        else:
+            query["active"] = role == "Reset"
+            values.update(active=True, invite=digest(code), until=time.time()+86400)
+            update["$unset"] = {"salt": 1, "value": 1}
+        need((await db.members.update_one(query, update)).modified_count)
+        await db.sessions.delete_many({"email": email})
     else:
         need(role in ("Analyst","Reviewer","Owner"))
-        code=secrets.token_urlsafe(32)
-        try:await db.members.insert_one(dict(_id=email,org=org,role=role,active=True,invite=digest(code),until=time.time()+86400))
-        except ai.DuplicateKeyError:raise HTTPException(409,"Account already exists")
+        record = dict(_id=email, org=org, role=role, active=True, invite=digest(code), until=time.time()+86400)
+        username = str(a.get("username", "")).lower().strip()
+        if username:
+            need(re.fullmatch(r"[a-z0-9][a-z0-9._-]{2,49}", username), 400)
+            record["username"] = username
+        try:
+            await db.members.insert_one(record)
+        except ai.DuplicateKeyError:
+            raise HTTPException(409, "Account or username already exists")
     await Audit.log(org,u.email,"membership "+role,email)
     return {"code":code}
 vault=Fernet(env["TL67_EVIDENCE_KEY"])
@@ -155,4 +206,5 @@ async def decide(key:str,request:Request,u=Depends(current_identity)):
 @app.get("/api/audit")
 async def audit(u=Depends(current_identity)):
     need(u.role in ("Owner","Admin"))
-    return [r async for r in db.audit.find({"org":u.org},{"_id":0}).sort("at",-1).limit(200)]
+    scope = {"org": u.org} if u.role == "Owner" else {"event": {"$regex": "^(login|membership )"}}
+    return [r async for r in db.audit.find(scope,{"_id":0}).sort("at",-1).limit(200)]

@@ -26,6 +26,14 @@ User choices: report source corrections before applying them; use the built-in T
 - New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
 - New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
 
+## Stage 71B (2026-12-29): commit 12c38c113cbc97a224fd44cdea6cb3e2e9c6e0b8 + LOCAL CHANGE (not yet in GitHub)
+- The 502 was resolved: startup failed because the saved TOTP secret was invalid (29 characters)
+- The owner approved removing admin MFA for EAT. Local change in security.py (shared_eat_password_only) and server.py (TOTP length checked only when MFA is on)
+- Env: TL_ENVIRONMENT=shared, TL_ADMIN_MFA_REQUIRED=false, TL71_SHARED_ADMIN_PASSWORD_ONLY=on, TL71_TEMP_PASSWORD_LOGIN=on, TL67_KILL_SWITCH=on, TL67_ADMIN_EMAIL=traillens.admin@argov.ai
+- Production, unset environment, MFA true, flag off or kill switch off all mean MFA is required (checked offline)
+- tests/hosted_71b.py 54/55 (the 1 fail is the platform proxy rewriting the cookie to SameSite=None). UI admin creation and tester first login at 390 px PASS. Offline access71, landing and verify PASS
+- All tmp.* accounts revoked. Audit kept
+
 ## Stage 70 workspace (2026-12-28): commit da63f503bf565f404e57d158b1c913386139467d (health still 68)
 - Imported triallens/. All 13 GitHub blobs match. Offline landing.py and verify.py PASS (including the Stage 70 checks)
 - Hosted: NewStudy shows 3/12 (North 2/6, South 1/6). The unseen Stage70_Unseen.xlsx shows 12/22 with arms and colours correct. Drill-down, Rate/People toggle, trace, activity ("Local analysis · no cloud inference"), queries, duplicate-ID hold, the revised workbook, approval, exact export and isolation all PASS. No overflow at 390/768/1440
