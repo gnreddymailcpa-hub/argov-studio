@@ -105,7 +105,7 @@ header{border-bottom:1px solid #dcd8ec}
 #board70 .focus70 button{color:#714407;border-color:#efcf93;padding:8px 12px;margin-top:12px}
 #status.running{white-space:pre-line;background:#efebff;color:#432494;border-radius:15px;border-left:4px solid var(--purple);line-height:1.9}
 @media(max-width:950px){#board70 .surface70{grid-template-columns:1fr}#timeline70 ol{display:grid;grid-template-columns:1fr 1fr;gap:10px}#timeline70 li:after{display:none}#orgName{max-width:110px}}
-@media(max-width:650px){#board70 .hero70{padding:18px 15px;gap:13px}.dial70{width:75px;height:75px}.dial70 b{width:59px;height:59px;font-size:16px}#board70 h2{font-size:21px}#board70 section{padding:16px}#bars70 button{grid-template-columns:1fr auto;gap:8px;padding:9px}.rail70{grid-column:1/-1;grid-row:2}.over70 nav{width:100%;gap:6px}.over70 button{font-size:12px;padding:11px 8px;flex:1}#timeline70 ol{display:block}#orgName{max-width:76px}.tabs #evidenceInbox{font-size:12px;padding:6px}#board70 .tag{letter-spacing:1px}.hero70 small{font-size:12px}}
+@media(max-width:650px){#board70 .hero70{padding:18px 15px;gap:13px}.dial70{width:75px;height:75px}.dial70 b{width:59px;height:59px;font-size:16px}#board70 h2{font-size:21px}#board70 section{padding:16px}#bars70 button{grid-template-columns:1fr auto;gap:8px;padding:9px}.rail70{grid-column:1/-1;grid-row:2}.over70 nav{width:100%;gap:6px}.over70 button{font-size:12px;padding:11px 8px;flex:1}#timeline70 ol{display:block}#orgName{max-width:calc(100% - 72px);white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;min-width:0}.tabs #evidenceInbox{font-size:12px;padding:6px}#board70 .tag{letter-spacing:1px}.hero70 small{font-size:12px}}
 </style>
 <header>
 <div class="wrap row top"><div class=flex><strong><svg width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#5b36d1"/><path d="M6 30L18 7H23L35 30H28L20.5 15L13 30Z" fill="white"/><path d="M17 30L21 22L25 30Z" fill="#b9aaff"/></svg> Argov</strong><span class=brand>TrialLens</span></div><div class=flex><span class=local><span></span> Local processing</span><button id=help aria-label="Help and workbook requirements">?</button><button id=profile aria-label="Workspace and review queue">TL</button></div></div>
@@ -120,7 +120,7 @@ header{border-bottom:1px solid #dcd8ec}
 #rail75 button{color:#4728ac;border:1px solid #ded8f6;font-size:14px}
 #tools75,.result75{padding:18px;border:1px solid #dce3eb;background:white;border-radius:16px;margin:12px 0;overflow-wrap:anywhere}
 #tools75 select,#tools75 input:not([type=checkbox]),#filter75{width:100%;min-width:0;max-width:100%;padding:10px;margin:4px 0 10px}
-#notice75{color:#a12232}#rules75 article{border-top:1px solid #ccc;padding:12px 0}
+#reference75[hidden]{display:none}#notice75{color:#a12232}#rules75 article{border-top:1px solid #ccc;padding:12px 0}
 #rules75 button{margin:6px}#trace75{display:block;margin:10px 0}
 .result75 pre{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere}
 #panel74{min-width:0}#gov74{padding:12px}#gov74[data-status=BLOCK]{background:#fff0f1;color:#922236}#gov74[data-status=ALLOW]{background:#e1f9f2;color:#115949}#gov74[data-status=HOLD]{background:#fff2d7;color:#754509}
@@ -1271,11 +1271,18 @@ function setup75(ts){
  <label>Check field<select id=target75></select></label>
  <label>Rule<select id=kind75><option>Required</option><option>Unique</option><option>Allowed list</option><option>Numeric range</option><option>Date range</option><option>Equals field</option><option>Linked to</option></select></label>
  <label>Values or limits<input id=limits75 maxlength=500></label>
- <label>Reference field<select id=other75></select></label>
+ <label id=reference75 hidden>Reference field<select id=other75 disabled></select></label>
  <button id=add75>Add rule</button><div id=rules75></div></details>
  <p id=notice75 role=status></p></div>`)
  const get=id=>fields[+$(id+'75').value]
  for(const el of $('tools75').querySelectorAll('select:not(#op75):not(#kind75)'))fields.forEach(({h,t},i)=>el.add(new Option(t.name+'.'+h,i)))
+ function syncReference75(){
+  const needsReference=['Equals field','Linked to'].includes($('kind75').value)
+  $('reference75').hidden=!needsReference
+  $('other75').disabled=!needsReference
+ }
+ $('kind75').addEventListener('change',syncReference75)
+ syncReference75()
  function reset(){
   state.abort?.abort();epoch++;review=null;show('');if(!$('gov74').dataset.status)govern74('HOLD','Inputs changed. Run again.');$('answer').replaceChildren();$('notice75').textContent='';$('cancel75').hidden=true
  }
@@ -1313,6 +1320,7 @@ function setup75(ts){
     button.onclick=action(()=>{
      if(label==='Edit'){
       for(const [key,value] of Object.entries(rule.form))$(key).value=value
+      syncReference75()
       $('add75').dataset.edit=id;$('add75').textContent='Save Q'+id;return
      }
      if(label==='Remove'){

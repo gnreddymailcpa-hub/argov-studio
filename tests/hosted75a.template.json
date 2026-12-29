@@ -1,0 +1,140 @@
+{
+  "environment": "preview",
+  "failures": [
+    {
+      "suite": "cpvia",
+      "id": "",
+      "expected": "",
+      "observed": "",
+      "cause": "",
+      "evidence": "",
+      "rerun": ""
+    },
+    {
+      "suite": "cpvia",
+      "id": "",
+      "expected": "",
+      "observed": "",
+      "cause": "",
+      "evidence": "",
+      "rerun": ""
+    },
+    {
+      "suite": "synthetic",
+      "id": "",
+      "expected": "",
+      "observed": "",
+      "cause": "",
+      "evidence": "",
+      "rerun": ""
+    },
+    {
+      "suite": "synthetic",
+      "id": "",
+      "expected": "",
+      "observed": "",
+      "cause": "",
+      "evidence": "",
+      "rerun": ""
+    },
+    {
+      "suite": "synthetic",
+      "id": "",
+      "expected": "",
+      "observed": "",
+      "cause": "",
+      "evidence": "",
+      "rerun": ""
+    },
+    {
+      "suite": "synthetic",
+      "id": "",
+      "expected": "",
+      "observed": "",
+      "cause": "",
+      "evidence": "",
+      "rerun": ""
+    },
+    {
+      "suite": "synthetic",
+      "id": "",
+      "expected": "",
+      "observed": "",
+      "cause": "",
+      "evidence": "",
+      "rerun": ""
+    },
+    {
+      "suite": "synthetic",
+      "id": "",
+      "expected": "",
+      "observed": "",
+      "cause": "",
+      "evidence": "",
+      "rerun": ""
+    },
+    {
+      "suite": "synthetic",
+      "id": "",
+      "expected": "",
+      "observed": "",
+      "cause": "",
+      "evidence": "",
+      "rerun": ""
+    },
+    {
+      "suite": "numeric",
+      "id": "",
+      "expected": "",
+      "observed": "",
+      "cause": "",
+      "evidence": "",
+      "rerun": ""
+    },
+    {
+      "suite": "numeric",
+      "id": "",
+      "expected": "",
+      "observed": "",
+      "cause": "",
+      "evidence": "",
+      "rerun": ""
+    }
+  ],
+  "independent": {
+    "original_pass": null,
+    "original_fail": null,
+    "corrected_pass": null,
+    "corrected_fail": null,
+    "reviewed_diff": "",
+    "extra_case": ""
+  },
+  "seconds": {
+    "load": null,
+    "profile": null,
+    "distribution": null,
+    "group": null,
+    "link": null,
+    "compare": null,
+    "governance": null,
+    "review": null,
+    "large": null
+  },
+  "network_evidence": "",
+  "study_transfers": null,
+  "model_requests": null,
+  "before": {
+    "utc": "",
+    "attempts": null,
+    "kill_switch": "",
+    "active": null,
+    "cloud": null
+  },
+  "after": {
+    "utc": "",
+    "attempts": null,
+    "kill_switch": "",
+    "active": null,
+    "cloud": null
+  }
+}

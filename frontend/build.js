@@ -18,6 +18,7 @@ const write = (route, body) => {
 fs.rmSync(out, { recursive: true, force: true })
 const login = html('index.html')
 write('', login)
+write('login', login)
 write('trust', login)
 write('admin', login)
 write('workspace', html('workspace.html'))
