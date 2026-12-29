@@ -47,6 +47,9 @@ with sync_playwright() as pw:
         if i:
             assert '8 of 120' in out
             delta=ask('What changed?', '3 changed cells')
+            assert delta.count('COMPLETED → blank')==3,delta
+            rows=[r.locator('th,td').all_text_contents() for r in p.locator('#delta73 tbody tr').all()]
+            assert rows==[['Matching rows','8','5','-3'],['Missing','0','3','+3'],['Invalid nonblank','8','5','-3'],['Needs review','8','8','0']],rows
             assert all('ADTTE!R'+str(j) in delta for j in (38,48,57))
         for query,count in [('CNSR COMPLETED ROWS?',n),('How many CNSR records are missing?',8-n),('CNSR invalid',n),('CNSR invalid or missing',8),('How many CNSR records equal 1?',86),('CNSR = 0',26)]:
             ask(query,f'{count} of 120')
@@ -68,10 +71,21 @@ with sync_playwright() as pw:
         p.fill('#value73','COMPLETED')
         p.click('#check73')
         assert f'{n} of 120' in p.inner_text('#answer')
+        assert '[object' not in p.input_value('#goal')
+        p.click('#run')
+        assert f'{n} of 120' in p.inner_text('#answer')
         ask(q,f'{n} of 120')
     for w in [390,768,1440]:
         p.set_viewport_size(dict(width=w,height=820))
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),w
+    p.click('#clear')
+    p.click('#finish')
+    p.set_input_files('#file',root/'tests/NewStudy.xlsx')
+    p.fill('#goal','ADSL.AGE mean')
+    p.click('#run')
+    assert 'Worksheet not found' in p.inner_text('#status') and not p.inner_text('#answer')
+    p.click('#clear')
+    p.click('#finish')
     # One unfamiliar worksheet, no safety mapping, no dependency on a filename.
     custom=Workbook()
     custom.active.title='Visits'
@@ -81,10 +95,28 @@ with sync_playwright() as pw:
     custom.active.append(['Day Three',None,'AA'])
     stream=io.BytesIO()
     custom.save(stream)
-    p.set_input_files('#file',dict(name=Path(revised).name, mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer=stream.getvalue()))
-    p.locator('#sheet73 option',has_text='Visits').wait_for(state='attached')
+    def upload(button):
+        with p.expect_file_chooser() as fc:
+            p.click(button)
+        fc.value.set_files(dict(name='single.xlsx',mimeType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer=stream.getvalue()))
+    p.fill('#composer textarea','Score = 4')
+    upload('#pick')
+    p.locator('#answer').filter(has_text='1 of 3 rows').wait_for()
+    custom.active['B2']=2
+    stream=io.BytesIO()
+    custom.save(stream)
+    upload('#revision73')
+    p.locator('#answer').filter(has_text='0 of 3 rows').wait_for()
+    p.click('summary:text("Explore fields")')
+    p.select_option('#field73',label='Score')
+    p.select_option('#op73','=')
+    p.fill('#value73','2')
+    p.click('#check73')
+    assert p.input_value('#goal')=='Visits.Score = "2"'
+    p.click('#run')
+    assert '1 of 3 rows' in p.inner_text('#answer')
     ask('Visits.Visit label = "Day One"','1 of 3 rows')
-    ask('mean Score','6 across 2 numeric rows')
+    ask('mean Score','5 across 2 numeric rows')
     ask('Score > 5','1 of 3 rows')
     ask('Code = A','1 of 3 rows')
     ask('Code contains A','3 of 3 rows')

@@ -595,7 +595,9 @@ async function read(f){
  if(!f)return
  baseline=source==='revision'&&book?.digest?{tables:book,name:filename}:null
  stopModel();prior=source==='revision'&&review?{blocks:review.issues.length,queries:review.d?.tasks.map(t=>t.title)}:null;const token=++epoch;book=review=null;$('app').innerHTML='';show('Reading workbook locally…')
- try{let b=await excel(f);if(epoch===token){load(b,f.name);if((source==='auto'||source==='revision')&&!$('fields').open)run()}}catch(err){if(epoch===token){home();show('File held. '+err.message)}}
+ try{let b=await excel(f);if(epoch===token){load(b,f.name)
+  const asked=$('goal').value.trim()
+  if((asked&&asked!==goal)||((source==='auto'||source==='revision')&&!$('fields').open))run()}}catch(err){if(epoch===token){home();show('File held. '+err.message)}}
 }
 function load(ts,name){
  active('investigate');returnNode=null;window.scrollTo(0,0)
@@ -715,6 +717,10 @@ function parse73(input){
   if(q.endsWith(' in '+s)||q.endsWith(' on '+s)){scope=[t];qualified=true;q=q.slice(0,-s.length-4).trim();break}
  }
  if(!qualified&&/\b(age|ages)\b.*\b(arm|arms|treatment|groups?)\b/.test(q)&&!/[=<>]/.test(q))return null
+ // Reject unknown qualifiers before clinical topic routing, including multiword sheet names.
+ const qualifier=q.replace(/^(?:mean|average|median|sum|min|max|count|missing|invalid)\s+(?:of\s+)?/,'')
+ if(!qualified&&!/\b(?:contains?|equals?)\b/.test(qualifier.split('.')[0])&&/^[^=<>"?]*[^\s.]\.[^\s.]/.test(qualifier)&&
+    !book.some(t=>t.head.some(h=>h&&h.includes('.')&&q.startsWith(fold73(h)))))fail('Worksheet not found. Choose an available worksheet in Explore fields.')
  const prefix=/^(missing|blank|invalid or missing|invalid|distinct|unique|mean|average|sum|min|max|median|minimum|maximum)\s+(?:(?:values?|records?|rows?)\s+)?(?:(?:of|in|for)\s+)?/.exec(q)
  if(prefix)q=q.slice(prefix[0].length)
  const fields=scope.flatMap(fields73).filter(({h})=>q.startsWith(fold73(h))&&/^(?:$|[\s=<>])/.test(q.slice(h.length))).sort((a,b)=>b.h.length-a.h.length)
@@ -769,7 +775,26 @@ function calculate73({t,j,h,op,value}){
   if(!Number.isFinite(x))fail('Outside numeric range.')
   result=String(+x.toPrecision(12))+' across '+n+' numeric rows'
  }
- return {result,refs,summary:missing+' missing'+(rule?' · '+invalid+' invalid nonblank · '+(missing+invalid)+' total requiring review':'')+' · '+distinct.size+' distinct nonblank values'}
+ return {result,refs,missing,invalid,summary:missing+' missing'+(rule?' · '+invalid+' invalid nonblank · '+(missing+invalid)+' total requiring review':'')+' · '+distinct.size+' distinct nonblank values'}
+}
+// Keep the last field selection only for the lifetime of this parsed workbook.
+const selected73=new WeakMap()
+function delta73(spec){
+ if(!baseline||!spec)return ''
+ const {t,h,op,value}=spec
+ const old=baseline.tables.find(x=>x.name===t.name),j=old?.head.indexOf(h)
+ if(!(j>=0))return '<p>Previous field unavailable.</p>'
+ let before,now
+ try{
+  before=calculate73({...spec,t:old,j})
+  now=calculate73(spec)
+ }catch{return '<p>Previous and current results cannot be compared.</p>'}
+ const rows=[['Matching rows',before.refs.length,now.refs.length],['Missing',before.missing,now.missing]]
+ if(rule73(h))rows.push(['Invalid nonblank',before.invalid,now.invalid],['Needs review',before.invalid+before.missing,now.invalid+now.missing])
+ return '<p><b>Previous · '+esc(baseline.name)+'</b><br>'+esc(before.result+' · '+before.summary)+'</p>'+
+  '<div style="overflow:auto"><table id=delta73><caption>'+esc(t.name+'.'+h+' · '+op+' '+value)+'</caption>'+
+  '<thead><tr><th>Measure</th><th>Previous</th><th>Current</th><th>Change</th></tr></thead><tbody>'+
+  rows.map(([label,a,b])=>'<tr><th scope=row>'+label+'</th><td>'+a+'</td><td>'+b+'</td><td>'+(b>a?'+':'')+(b-a)+'</td></tr>').join('')+'</tbody></table></div>'
 }
 function compare73(){
  if(!baseline)return 'Choose Compare revised file to load another version of this study.'
@@ -784,7 +809,7 @@ function compare73(){
    for(let j=0;j<Math.max(x.length,y.length);j++){
     if((x[j]??'')===(y[j]??''))continue
     changed++
-    if(examples.length<100)examples.push(name+'!'+col(j)+n+(!y[j]?' now blank':!x[j]?' newly populated':' changed'))
+    if(examples.length<100)examples.push(name+'!'+col(j)+n+' · '+(x[j]||'blank')+' → '+(y[j]||'blank'))
    }
   }
  }
@@ -793,16 +818,12 @@ function compare73(){
 function answer73(spec){
  stopModel();show('');review=null
  let body=''
- if(spec.changes)body='<h2>Workbook comparison</h2><p>'+esc(compare73())+'</p>'
+ if(spec.changes)body='<h2>Workbook comparison</h2><p>'+esc(compare73())+'</p>'+delta73(selected73.get(book))
  else{
   const {t,h,op,value}=spec,now=calculate73(spec)
   body='<div class=tag>'+esc(t.name+' · '+h+' · '+op+' '+value)+'</div><h2>'+esc(now.result)+'</h2><p>'+esc(now.summary)+'</p>'
-  if(baseline){
-   const old=baseline.tables.find(x=>x.name===t.name),j=old?.head.indexOf(h)
-   let prev='Field unavailable'
-   if(j>=0)try{const before=calculate73({...spec,t:old,j});prev=before.result+' · '+before.summary}catch{prev='Not comparable'}
-   body+='<p><b>Previous · '+esc(baseline.name)+'</b><br>'+esc(prev)+'</p><details><summary>Changed source cells</summary>'+esc(compare73())+'</details>'
-  }
+  selected73.set(book,spec)
+  if(baseline)body+=delta73(spec)+'<details><summary>Changed source cells</summary>'+esc(compare73())+'</details>'
   body+='<details><summary>Source cells ('+now.refs.length+')</summary><p>'+esc(now.refs.join(', ')||'No matching cells')+'</p></details>'
  }
  $('answer').innerHTML='<section style="overflow-wrap:anywhere" aria-live="polite"><small>Local worksheet check · '+esc(filename)+'</small>'+body+'<p><small>All populated rows of the selected sheet, including excluded participants. Text comparisons ignore case and surrounding spaces. Raw worksheet units. No clinical approval or inference.</small></p></section>'
@@ -830,7 +851,7 @@ function setup73(ts,invalidate){
   const t=ts[sheet.value],j=+field.value
   const needsValue=!$('label73').hidden
   const literal=needsValue?value.value.trim():''
-  $('goal').value=t.name+'.'+t.head[j]+' '+op+(literal?' "'+literal+'"':'')
+  $('goal').value=t.name+'.'+t.head[j]+' '+op.value+(literal?' "'+literal+'"':'')
   try{answer73({t,j,h:t.head[j],op:op.value,value:literal})}catch(e){show(e.message);window.scrollTo(0,0)}
  }
 }
