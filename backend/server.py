@@ -20,8 +20,11 @@ def expiry(t):
     return datetime.datetime.fromtimestamp(t,datetime.timezone.utc)
 @asynccontextmanager
 async def lifespan(app):
-    need(env["TL67_PUBLIC_ORIGIN"].startswith("https://") and len(env["TL67_ADMIN_PASSWORD"])>=16
-         and (password_only() or len(env.get("TL67_TOTP_SECRET", ""))>=32))
+    need(env["TL67_PUBLIC_ORIGIN"].startswith("https://") and len(env["TL67_ADMIN_PASSWORD"])>=16)
+    if not password_only():
+        key = env.get("TL67_TOTP_SECRET", "")
+        need(len(key) >= 32 and re.fullmatch(r"[A-Za-z2-7]+={0,6}", key))
+        pyotp.TOTP(key).now()  # Validate decoding before accepting requests.
     if env.get("TL_ENVIRONMENT") == "preproduction":
         need(eat_mode() and env.get("TL_TESTER_MFA_REQUIRED", "false") == "false")
     await db.members.create_index("username", unique=True, sparse=True)

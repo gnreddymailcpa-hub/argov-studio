@@ -26,6 +26,11 @@ User choices: report source corrections before applying them; use the built-in T
 - New: D9 "What is the average age by arm?" returns the overall age without saying the by-arm split is unsupported
 - New: D10 security.py has an unused `secrets` import (F401). Style-only ruff warnings remain (B008, C408, I001, UP)
 
+## Stage 71B final sync (2026-12-29): commit c7364e7131cd9b555d44513746388c282b9c52a6
+- All 14 files match GitHub. The local change is superseded by the official TL71_SHARED_CPVIA_EAT setting, and the local flag TL71_SHARED_ADMIN_PASSWORD_ONLY is removed from .env
+- Env: TL_ENVIRONMENT=shared, TL71_SHARED_CPVIA_EAT=on, TL71_TEMP_PASSWORD_LOGIN=on, TL_ADMIN_MFA_REQUIRED=false, TL71_SYNTHETIC_ONLY=yes, TL71_EAT_ORIGIN=the preview origin, TL67_KILL_SWITCH=on
+- Offline access71 PASS (3 suites, including production MFA). hosted_71b 54/55 (the fail is the platform proxy rewriting the cookie to SameSite=None)
+
 ## Stage 71B (2026-12-29): commit 12c38c113cbc97a224fd44cdea6cb3e2e9c6e0b8 + LOCAL CHANGE (not yet in GitHub)
 - The 502 was resolved: startup failed because the saved TOTP secret was invalid (29 characters)
 - The owner approved removing admin MFA for EAT. Local change in security.py (shared_eat_password_only) and server.py (TOTP length checked only when MFA is on)

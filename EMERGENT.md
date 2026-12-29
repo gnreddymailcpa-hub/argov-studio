@@ -1,13 +1,25 @@
-Stage 71B • Existing shared TrialLens preview only
-Use gnreddymailcpa-hub/argov-studio branch triallens-stage71b at the supplied pinned commit. These instructions supersede the isolated 71A setup for this shared preview.
+# Stage 71A authentication sync • shared CPVIA testing
+This section supersedes all older authentication and environment instructions below.
+Use triallens/ from the verified commit on triallens-stage71b. Preserve existing accounts, database, encryption and passwords. Do not commit secrets.
 
-1. Restore availability first. Keep the valid admin password. Request only TL67_TOTP_SECRET via the preview's secure input card. Confirm which field updates this preview before saving. Leave live production settings alone. Never put secrets or enrolment links in source, code view, screenshots, chat or logs. The owner will enrol a fresh 32-character Base32 time-based key privately and enter the same key via the secure card. Validate format without printing it. Restart and check /api/health and the sign-in page. If 502 persists, report the sanitised startup error. Do not disable MFA.
-2. Preserve the existing preview, MongoDB, accounts, encryption key, session settings and tenant histories. Confirm admin email traillens.admin@argov.ai and plan for re-login. Use TL_ENVIRONMENT=shared, TL_ADMIN_MFA_REQUIRED=true, TL71_TEMP_PASSWORD_LOGIN=on, TL67_KILL_SWITCH=on. Do not configure the isolated override. No provider credentials, external inference, paid calls, AI test agent, deployment, purchases or additional project. Keep within the approved 10-credit ceiling including recovery. Stop before any overrun.
-3. Import triallens/ only. Compare all 14 tracked files against the pin, preserve local configuration. Run tests/access71.py, tests/landing.py and tests/verify.py in a disposable offline process with synthetic fixtures, mocked providers and no hosted secrets. Never run offline settings against the shared database.
-4. Verify /api/access-mode returns eat false, passwordOnlyAdmin false, temporaryLogin true. Health version remains 68. Confirm administrator MFA required and replay rejected. Owner enters their own code privately. Check secure cookies, origin controls and security headers.
-5. With disposable users only, create cpvia-eat Owner, Analyst and Reviewer plus a control tenant Reviewer. Verify username or email plus temporary password, no separate invitation field, forced new password before access, subsequent ordinary sign-in, invalid passwords, 24-hour expiry, reset, revocation, reactivation, audit, rate limits and mobile layouts. Verify NewStudy.xlsx headache 3/12 from four events, duplicate hold, independent approvals, rejection, exact export and cross-tenant isolation. Revoke only temporary accounts. No real invitations.
-6. Return verified SHA, health, operator access, redacted results, blockers, usage before and after, and credits if visible. No secret values. If required, turn off TL71_TEMP_PASSWORD_LOGIN to restore the legacy invitation screen. Preserve MFA.
-# TRIALLENS 71A | EMERGENT HOSTED ACCEPTANCE
+Only for synthetic testing in the existing shared preview, configure these backend settings before restarting:
+```
+TL_ENVIRONMENT=shared
+TL71_SHARED_CPVIA_EAT=on
+TL71_TEMP_PASSWORD_LOGIN=on
+TL_ADMIN_MFA_REQUIRED=false
+TL71_SYNTHETIC_ONLY=yes
+TL67_KILL_SWITCH=on
+TL71_EAT_ORIGIN=https://triallens-stage67--2i6r4p9q.preview.emergentagent.com
+```
+TL67_PUBLIC_ORIGIN must match that exact HTTPS origin. This affects the platform admin across all tenants. Use synthetic data only. The synthetic flag is an operator declaration. No deployment, provider credentials or model calls.
+
+Verify /api/access-mode reports eat=false, passwordOnlyAdmin=true, temporaryLogin=true. Test the administrator password and tester first-login password change, including wrong-password rejection. Repeat tenant isolation and review checks below.
+
+Before leaving testing, provision a valid private Base32 TL67_TOTP_SECRET (at least 32 characters) and enrol the administrator. Set TL71_SHARED_CPVIA_EAT=off and TL_ADMIN_MFA_REQUIRED=true, restart and verify password alone fails and a fresh code works once. Production must use TL_ENVIRONMENT=production and its own production origin. Missing or invalid MFA secrets block startup outside password-only mode. Never copy preview secrets into production.
+
+## Historical setup notes
+
 Repository gnreddymailcpa-hub/argov-studio, branch triallens-stage71a.
 Use only triallens/ at the pinned SHA supplied with this brief. Check all 14 tracked files by Git blob hash. Follow this section instead of any older in-place upgrade or model activation guidance.
 

@@ -20,23 +20,27 @@ env.update(TL_ENVIRONMENT="preproduction", TL71_EAT_ORIGIN=url,
            TL67_EVIDENCE_KEY=Fernet.generate_key().decode(),
            DB_NAME="cpvia_eat_test", MONGO_URL="mongodb://localhost")
 
-async def main(shared=False):
+async def main(shared=False, preview=False):
     import server as s
     import security
     if shared:
         env.update(TL_ENVIRONMENT='shared', DB_NAME='existing', TL71_TEMP_PASSWORD_LOGIN='on')
+    if preview:
+        env.update(TL71_SHARED_CPVIA_EAT="on", TL67_TOTP_SECRET="invalid")
     db = s.db = security.db = s.ai.db = AsyncMongoMockClient().test
     def client():
         return httpx.AsyncClient(transport=httpx.ASGITransport(app=s.app),
                                  base_url=url+'/api/', headers={'origin':url})
     async with s.lifespan(s.app), client() as admin, client() as tester, client() as prod:
         account = dict(email=admin_email, password=env['TL67_ADMIN_PASSWORD'])
-        if shared:
+        if preview:
+            assert (await admin.get('access-mode')).json()==dict(eat=False,passwordOnlyAdmin=True,temporaryLogin=True)
+        elif shared:
             assert (await admin.get('access-mode')).json()==dict(eat=False,passwordOnlyAdmin=False,temporaryLogin=True)
             assert (await admin.post('login',json=account)).status_code==403
             account['code']=pyotp.TOTP(env['TL67_TOTP_SECRET']).now()
         assert (await admin.post('login',json=account)).json()['path']=='/admin'
-        if shared:
+        if shared and not preview:
             assert (await prod.post('login',json=account)).status_code==403
         async def action(role):
             res = await admin.post('member',json=dict(email='t01@example.test',org='cpvia-eat',
@@ -69,8 +73,8 @@ async def main(shared=False):
             await page.goto(url+'/')
             await page.wait_for_selector('#switchMode',state='hidden')
             assert await page.is_visible('#eatBadge') == (not shared)
-            assert await page.is_visible('#adminMode') == shared
-            if shared:
+            assert await page.is_visible('#adminMode') == (shared and not preview)
+            if shared and not preview:
                 await page.click('#adminMode')
                 assert await page.is_visible('#codeBox')
                 await page.click('#switchMode')
@@ -103,6 +107,30 @@ async def main(shared=False):
         assert (await login(pwd)).status_code==403
         assert (await login(secrets.token_urlsafe(),await action('Reactivate'))).status_code==200
         assert (await admin.get('audit')).status_code==200
+        if preview:
+            for name,bad in [('TL71_SHARED_CPVIA_EAT','off'),('TL_ENVIRONMENT','production'),
+                             ('TL_ENVIRONMENT',''),('TL71_TEMP_PASSWORD_LOGIN','off'),
+                             ('TL_ADMIN_MFA_REQUIRED','true'),('TL71_SYNTHETIC_ONLY','no'),
+                             ('TL67_KILL_SWITCH','off'),('TL71_EAT_ORIGIN','https://other.test')]:
+                old=env[name]
+                env[name]=bad
+                assert not security.password_only()
+                env[name]=old
+            env['TL_ENVIRONMENT']='production'
+            assert (await admin.get('me')).status_code==401
+            from fastapi import HTTPException
+            try:
+                async with s.lifespan(s.app):
+                    raise AssertionError('Invalid production secret accepted')
+            except HTTPException:
+                pass
+            env['TL67_TOTP_SECRET']=pyotp.random_base32()
+            async with s.lifespan(s.app):
+                assert (await prod.post('login',json=account)).status_code==403
+                account['code']=pyotp.TOTP(env['TL67_TOTP_SECRET']).now()
+                assert (await prod.post('login',json=account)).status_code==200
+            print('PASS shared CPVIA password login, session invalidation and production MFA')
+            return
         if shared:
             env.pop('TL71_TEMP_PASSWORD_LOGIN')
             assert not (await tester.get('access-mode')).json()['temporaryLogin']
@@ -124,3 +152,4 @@ async def main(shared=False):
         print('PASS isolated admin, mobile activation, username and email, rate limits, reset, revoke, reactivation, policy changes, mandatory production admin MFA and replay denial')
 asyncio.run(main())
 asyncio.run(main(shared=True))
+asyncio.run(main(shared=True, preview=True))
