@@ -11,19 +11,24 @@ def need(ok,status=403):
     if not ok: raise HTTPException(status,"Access denied or request expired")
 def same_origin(r):
     return r.headers.get("origin")==env["TL67_PUBLIC_ORIGIN"]
-def eat_mode():
+def preview_controls():
     origin = env.get("TL67_PUBLIC_ORIGIN", "")
     return bool(
-        env.get("TL_ENVIRONMENT") == "preproduction"
-        and env.get("TL71_SYNTHETIC_ONLY") == "yes"
+        env.get("TL71_SYNTHETIC_ONLY") == "yes"
         and env.get("TL71_EAT_ORIGIN") == origin
         and re.fullmatch(r"https://[a-z0-9-]+[.]preview[.]emergentagent[.]com", origin)
-        and re.fullmatch(r"cpvia_eat_[a-z0-9_]+", env.get("DB_NAME", ""))
         and env.get("TL67_KILL_SWITCH") == "on"
     )
 
+def eat_mode():
+    return bool(preview_controls() and env.get("TL_ENVIRONMENT") == "preproduction"
+                and re.fullmatch(r"cpvia_eat_[a-z0-9_]+", env.get("DB_NAME", "")))
+
 def password_only():
-    return eat_mode() and env.get("TL_ADMIN_MFA_REQUIRED") == "false"
+    shared_eat = (env.get("TL_ENVIRONMENT") == "shared" and preview_controls()
+                  and env.get("TL71_TEMP_PASSWORD_LOGIN") == "on"
+                  and env.get("TL71_SHARED_CPVIA_EAT") == "on")
+    return (eat_mode() or shared_eat) and env.get("TL_ADMIN_MFA_REQUIRED") == "false"
 
 def session_policy():
     return digest(str((env["TL67_PUBLIC_ORIGIN"], eat_mode(), password_only(), env["TL67_ADMIN_EMAIL"])))
