@@ -36,7 +36,17 @@ label{display:block;margin:7px 0}select{width:100%}summary{font-weight:600;curso
 @media(max-width:930px){#tabs button{padding:12px}.tabs b{margin-right:12px}.case{grid-template-columns:1fr 85px}.metric{padding:15px;gap:10px}.value{font-size:28px}#tabs:not(.open){display:none}.tabs{flex-wrap:wrap}#tabs.open{order:5;width:100%;display:flex;flex-wrap:wrap}}
 @media(max-width:760px){#tabs{display:none;width:100%;padding:6px 0}#tabs.open{display:grid;grid-template-columns:1fr 1fr}#tabs button{height:41px}.tabs b{font-size:14px}.local{display:none}#reset{display:flex;height:42px}.top{height:59px}.top strong{font-size:20px}.brand{font-size:17px;padding-left:9px}.top svg{height:31px;width:31px}.top .flex{gap:8px}.grid,.dash,.duo{grid-template-columns:1fr;gap:12px}.dash>section{margin-bottom:0}.dash{margin-bottom:14px}.case{padding:17px;grid-template-columns:1fr 82px}.case b{font-size:17px}.hero{padding:26px 14px 104px}.hero h1{font-size:31px}.hero p{font-size:14px}.wave{opacity:.65}main.wrap{margin-top:15px}#composer{padding:10px;margin:-94px auto 23px}#composer textarea{font-size:16px}#composer .row{gap:8px}#composer small{display:none}button{padding:10px 12px}#composer button{padding:11px 9px;font-size:13px}#composer button svg{width:16px}section,#setup,.box{padding:16px}.gallery>.row small{display:none}.assure{font-size:12px}.summary h2{font-size:23px}.value{font-size:26px}.metric{padding:12px}.ring{width:47px;height:47px}.ring:after{width:32px;height:32px}#launcher{height:42px}footer{font-size:12px}.summary{padding-top:0}}
 @media print{header,footer,button,#setup{display:none}pre{max-height:none}}
-#decision{border-top:4px solid #6242cf;overflow-wrap:anywhere}#decision article{padding:16px 0;border-bottom:1px solid #ddd}#decision nav{flex-wrap:wrap}#decision details{margin:14px 0}#decision svg{max-width:410px;display:block}#decision input{margin:8px 0}#decision pre{white-space:pre-wrap;overflow-wrap:anywhere}.quick{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:14px auto 6px}.quick button{padding:6px 11px;font-size:13px;color:#5031b0;border-radius:19px}#localAnswer{overflow-wrap:anywhere}#localAnswer label{margin:12px 0 8px}#localAnswer h3{font-size:16px;color:#5134aa;margin:15px 0 5px}#localAnswer h2{line-height:1.25}#follow{width:100%}#localAnswer button{margin-top:8px}[hidden]{display:none!important}#cloudLabel{background:#f2efff;padding:12px;border-radius:10px;font-weight:500}#cloud66,#consent66{width:auto}</style>
+#decision{border-top:4px solid #6242cf;overflow-wrap:anywhere}#decision article{padding:16px 0;border-bottom:1px solid #ddd}#decision nav{flex-wrap:wrap}#decision details{margin:14px 0}#decision svg{max-width:410px;display:block}#decision input{margin:8px 0}#decision pre{white-space:pre-wrap;overflow-wrap:anywhere}.quick{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:14px auto 6px}.quick button{padding:6px 11px;font-size:13px;color:#5031b0;border-radius:19px}#localAnswer{overflow-wrap:anywhere}#localAnswer label{margin:12px 0 8px}#localAnswer h3{font-size:16px;color:#5134aa;margin:15px 0 5px}#localAnswer h2{line-height:1.25}#follow{width:100%}#localAnswer button{margin-top:8px}[hidden]{display:none!important}#cloudLabel{background:#f2efff;padding:12px;border-radius:10px;font-weight:500}#cloud66,#consent66{width:auto}#panel74{background:#f5f4ff;border:1px solid #d9d4f8;padding:15px;border-radius:16px;margin:12px 0;overflow-wrap:anywhere}
+#panel74 summary{cursor:pointer;font-weight:600;padding:7px 0}
+#gov74{padding:10px;border-left:4px solid #148072;background:white;margin:8px 0}
+#gov74[data-status=BLOCK]{border-color:#b52545;color:#931b3c}
+#gov74[data-status=HOLD]{border-color:#ca7504;color:#754509}
+#metrics74{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:7px}
+#metrics74 div,#rows74 details{background:white;padding:8px;border-radius:9px;margin:3px 0}
+#metrics74 strong{font-size:1.35em;color:#432796}
+#rows74,#history74{max-height:360px;overflow:auto;margin:10px 0}
+#panel74 select,#panel74 textarea{width:100%;max-width:100%}
+</style>
 <style>
 :root{--purple:#5b32cd;--ink:#1d1b39;--paper:#f5f6fc;--muted:#605e77}
 body{font-family:system-ui,-apple-system,sans-serif}
@@ -628,6 +638,7 @@ function load(ts,name){
  function invalidate(){epoch++;$('answer').replaceChildren();review=null;show('')}
  $('maps').onchange=e=>{invalidate();if(e.target.id!=='confirmed')$('confirmed').checked=false;panel.textContent=$('confirmed').checked?'Custom mapping confirmed':'Check your changes and confirm the custom mapping below.'}
  setup73(ts,invalidate)
+ setup74(ts)
  $('goal').oninput=invalidate;$('run').onclick=run
 }
 function config(){
@@ -816,18 +827,215 @@ function compare73(){
  return changed+' changed cells by worksheet and address. Row or column reordering counts as changes. '+(changed>100?'First 100 shown. ':'')+examples.join(', ')
 }
 function answer73(spec){
+ if(spec.changes&&!baseline)fail('Choose Compare revised file to load another version of this study.')
+ if(!spec.changes&&spec.t.rows.length>20000)fail('Worksheet outside investigation budget.')
  stopModel();show('');review=null
  let body=''
  if(spec.changes)body='<h2>Workbook comparison</h2><p>'+esc(compare73())+'</p>'+delta73(selected73.get(book))
  else{
   const {t,h,op,value}=spec,now=calculate73(spec)
+  verifyField74(spec,now)
   body='<div class=tag>'+esc(t.name+' · '+h+' · '+op+' '+value)+'</div><h2>'+esc(now.result)+'</h2><p>'+esc(now.summary)+'</p>'
   selected73.set(book,spec)
   if(baseline)body+=delta73(spec)+'<details><summary>Changed source cells</summary>'+esc(compare73())+'</details>'
   body+='<details><summary>Source cells ('+now.refs.length+')</summary><p>'+esc(now.refs.join(', ')||'No matching cells')+'</p></details>'
  }
+ govern74('ALLOW',spec.changes?'Position-based comparison. Confirm row alignment.':'Local field check only. Population and study approval unchanged.')
  $('answer').innerHTML='<section style="overflow-wrap:anywhere" aria-live="polite"><small>Local worksheet check · '+esc(filename)+'</small>'+body+'<p><small>All populated rows of the selected sheet, including excluded participants. Text comparisons ignore case and surrounding spaces. Raw worksheet units. No clinical approval or inference.</small></p></section>'
  $('answer').scrollIntoView()
+}
+// BEGIN ARGOV74 — deterministic policy kernel. No DOM, storage, model or network dependencies.
+function argovKernel74(registry,limit=12){
+ const trail=[]
+ function call(action,input){
+  const allowed=Object.hasOwn(registry,action)&&trail.length<limit
+  const event={step:trail.length+1,action:allowed?action:'unapproved tool',decision:'BLOCK',reason:'Outside tool permissions or step budget'}
+  trail.push(event)
+  if(!allowed)throw Error(event.reason)
+  const tool=registry[action]
+  event.reason='Precondition failed'
+  const refusal=tool.guard?.(input)
+  if(refusal){event.reason=refusal;throw Error(refusal)}
+  event.reason='Tool failed verification'
+  const result=tool.run(input)
+  if(!result||!['ALLOW','HOLD'].includes(result.decision)||!result.reason)throw Error(event.reason)
+  Object.assign(event,{decision:result.decision,reason:result.reason})
+  return result.value
+ }
+ return {call,trail}
+}
+const result74=(value,reason,hold=false)=>({value,reason,decision:hold?'HOLD':'ALLOW'})
+function reconcile74(fields){
+ return fields.every(f=>f.present+f.missing===f.total && f.invalid<=f.present &&
+  f.distinct<=f.present && f.counts.reduce((a,b)=>a+b[1],0)===f.present)
+}
+function profile74(t,j,rule){
+ const h=t.head[j],freq=new Map(),nums=[],addresses=[],blanks=[]
+ let dates=0,present=0
+ const sensitive=/id$|name|email|phone|address|birth|dob|subject|patient|participant|passport|comment|note|ssn/i.test(h)
+ for(const r of t.rows){
+  const v=String(r.v[j]??'').trim()
+  if(!v){blanks.push(r.n);continue}
+  present++
+  freq.set(v,(freq.get(v)||0)+1)
+  if(rule&&!rule(v))addresses.push(r.n)
+  if(/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(v)&&Number.isFinite(+v))nums.push(+v)
+  if(/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v)dates++
+ }
+ const counts=[...freq].sort((a,b)=>b[1]-a[1])
+ const type=!present?'Empty':sensitive?'Restricted':dates===present?'ISO date':nums.length===present?'Numeric':nums.length?'Mixed':'Text'
+ let summary='',outliers=[]
+ if(type==='Numeric'){
+  nums.sort((a,b)=>a-b)
+  const q=p=>{const k=p*(nums.length-1),i=Math.floor(k);return nums[i]+(nums[Math.ceil(k)]-nums[i])*(k-i)}
+  const mean=nums.reduce((s,v)=>s+v/present,0)
+  if([mean,q(.5)].every(Number.isFinite))summary='Min '+nums[0]+' · Median '+q(.5)+' · Mean '+Number(mean.toPrecision(6))+' · Max '+nums.at(-1)
+  if(present>=8&&!rule){
+   const a=q(.25),b=q(.75),d=1.5*(b-a)
+   if(d>0)outliers=t.rows.filter(r=>r.v[j]&&(+r.v[j]<a-d||+r.v[j]>b+d)).map(r=>r.n)
+  }
+ }
+ return {h,j,type,total:t.rows.length,present,missing:blanks.length,invalid:addresses.length,distinct:freq.size,counts,summary,blanks,addresses,outliers,rule:!!rule}
+}
+function inspect74(tables,custom){
+ const facts=[],repeats=[]
+ for(const t of tables){
+  const seen=new Map()
+  for(const row of t.rows){
+   const key=JSON.stringify(Array.from(t.head,(_,j)=>row.v[j]??''))
+   if(seen.has(key))repeats.push({sheet:t.name,row:row.n,first:seen.get(key)})
+   else seen.set(key,row.n)
+  }
+  t.head.forEach((h,j)=>{
+   if(!h)return
+   const base=rule73(h),extra=custom?.t===t&&custom.j===j?custom.test:null
+   const f=profile74(t,j,extra?v=>(!base||base(v))&&extra(v):base)
+   facts.push({...f,sheet:t.name,custom:!!extra})
+  })
+ }
+ return {facts,repeats}
+}
+function studyAgent74(tables,custom){
+ const agent=argovKernel74({
+  'Map worksheets':{guard:ts=>!ts.length||ts.reduce((s,t)=>s+t.rows.length*t.head.length,0)>2000000?'Profile held. Reduce the worksheet grid to two million positions.':'',
+    run:ts=>result74(ts,ts.length+' worksheets · source values read locally')},
+  'Profile fields':{run:ts=>{const v=inspect74(ts,custom);return result74(v,v.facts.length+' named fields · blanks tracked separately')}},
+  'Reconcile totals':{guard:v=>reconcile74(v.facts)?'':'Count mismatch. Results suppressed.',
+    run:v=>result74(v,'Frequencies and missing counts reconcile with source row totals')},
+  'Check exceptions':{run:v=>result74(v,'Source addresses prepared. Values unchanged.',true)},
+  'Check repeats':{run:v=>result74(v,v.repeats.length+' repeat rows beyond the first. Confirm before exclusion.',true)},
+  'Draft handoff':{run:v=>result74(v,'Reviewer must resolve findings. No writes or automatic approval.',true)},
+  'Summarise':{run:v=>result74(v,'No flags in the checks run. Clinical validity still requires review.')}
+ })
+ const call=agent.call
+ const v=call('Reconcile totals',call('Profile fields',call('Map worksheets',tables)))
+ const flagged=v.facts.filter(f=>f.invalid||f.missing||f.outliers.length||f.type==='Mixed')
+ if(flagged.length)call('Check exceptions',v)
+ if(v.repeats.length)call('Check repeats',v)
+ const held=!!(flagged.length||v.repeats.length)
+ call(held?'Draft handoff':'Summarise',v)
+ return {...v,held,trail:agent.trail}
+}
+// END ARGOV74
+const sessions74=new WeakMap()
+function govern74(decision,reason,steps=[]){
+ const area=$('gov74')
+ if(!area)return
+ const state=sessions74.get(book)
+ const event={at:new Date().toISOString(),policy:'ARGOV 74.1',decision,reason,steps}
+ state.events.unshift(event);state.events.length=Math.min(20,state.events.length)
+ area.innerHTML='<b>'+decision+'</b> · '+esc(reason)
+ area.dataset.status=decision
+ $('history74').innerHTML=state.events.map(e=>'<p><b>'+e.decision+'</b> · '+e.at.slice(11,19)+' UTC · '+esc(e.reason)+'</p>'+e.steps.map(x=>'<div>'+x.step+' · '+esc(x.action)+' · '+x.decision+' — '+esc(x.reason)+'</div>').join('')).join('')
+}
+function showProfile74(){
+ const state=sessions74.get(book),v=state.profile
+ if(!v)return
+ const sum=k=>v.facts.reduce((a,f)=>a+f[k],0),n=sum('total')
+ $('metrics74').innerHTML=[['Named fields',v.facts.length],['Populated cells',n?(100*sum('present')/n).toFixed(1)+'%':'—'],['Missing',sum('missing')],['Invalid nonblank',sum('invalid')],['Repeat rows',v.repeats.length]].map(([k,x])=>'<div><strong>'+x+'</strong><br>'+k+'</div>').join('')
+ $('plan74').innerHTML=v.trail.map(s=>'<li><b>'+esc(s.action)+'</b> · '+s.decision+' — '+esc(s.reason)+'</li>').join('')
+ $('issues74').textContent=v.held?'Review flagged fields and repeat rows against the source. Confirm the study rules before any correction.':'No exceptions in the checks run. Unmapped clinical meaning still needs review.'
+ $('repeats74').textContent=v.repeats.slice(0,50).map(x=>x.sheet+' row '+x.row+' repeats row '+x.first).join(' · ')
+ const next=$('next74')
+ next.replaceChildren()
+ const queue=v.facts.filter(f=>f.invalid||f.missing||f.outliers.length||f.type==='Mixed').sort((a,b)=>b.invalid-a.invalid||b.missing-a.missing||b.outliers.length-a.outliers.length)
+ for(const f of queue.slice(0,3)){
+  const button=document.createElement('button')
+  button.textContent='Inspect '+f.sheet+'.'+f.h+' · '+(f.invalid?f.invalid+' invalid':f.missing?f.missing+' missing':f.type==='Mixed'?'mixed values':'outliers')
+  button.onclick=()=>{
+   $('scope74').value=f.sheet;$('flags74').checked=true;showProfile74()
+   const row=$('rows74').querySelector('[data-index="'+v.facts.indexOf(f)+'"]')
+   if(row){row.open=true;row.scrollIntoView({block:'center'})}
+   govern74('ALLOW','Source references revealed for local verification. No records changed.')
+  }
+  next.append(button)
+ }
+ const selected=$('scope74').value
+ const rows=v.facts.filter(f=>(!selected||f.sheet===selected)&&(!$('flags74').checked||f.invalid||f.missing||f.outliers.length||f.type==='Mixed'))
+ const ref=(f,a)=>a.slice(0,30).map(n=>col(f.j)+n).join(', ')+(a.length>30?' …':'')
+ $('rows74').innerHTML=rows.map(f=>{
+  const list=f.type==='Restricted'?'Value labels withheld':f.counts.slice(0,5).map(([k,x],i)=>'Group '+(i+1)+' × '+x).join(' · ')
+  const findings=[f.invalid?'Invalid '+ref(f,f.addresses):'',f.missing?'Missing '+ref(f,f.blanks):'',f.outliers.length?'Possible outliers '+ref(f,f.outliers):'',f.type==='Mixed'?'Check mixed types':''].filter(Boolean)
+  return '<details data-index="'+v.facts.indexOf(f)+'"><summary>'+esc(f.sheet+' · '+f.h)+' — '+f.type+' · '+f.missing+' missing · '+(f.rule?f.invalid+' invalid':'no validity rule')+(f.custom?' · custom rule':'')+(f.outliers.length?' · '+f.outliers.length+' possible outliers':'')+'</summary><p>'+f.present+' of '+f.total+' populated · '+f.distinct+' distinct</p><p>'+esc(f.summary||list)+'</p><p>'+esc(findings.join(' • '))+'</p></details>'
+ }).join('')||'No matching fields.'
+}
+function refresh74(){
+ const state=sessions74.get(book)
+ try{
+  state.profile=studyAgent74(book,state.rule)
+  showProfile74()
+  govern74(state.profile.held?'HOLD':'ALLOW',state.profile.held?'Quality review needed. Descriptive checks remain available.':'Profile reconciled. No automatic sign-off.',state.profile.trail)
+ }catch(e){state.profile=null;$('metrics74').replaceChildren();$('rows74').replaceChildren();$('plan74').replaceChildren();$('issues74').textContent='Profile unavailable.';govern74('BLOCK',e.message)}
+}
+function setup74(ts){
+ sessions74.set(ts,{events:[],rule:null})
+ $('discovery').insertAdjacentHTML('afterend','<div id="panel74"><div class=tag>ARGOV AI GOVERNANCE · POLICY 74.1</div><div id=gov74 role=status></div><details><summary>Try the guardrails</summary><p>These examples run through the same investigation controls. Nothing is submitted.</p><nav><button id=tryRead74>Count missing values</button><button id=tryReview74>Review quality</button><button id=tryBlock74>Test auto-approval</button></nav></details><details id=profile74><summary>Study quality &amp; agent decisions</summary><p>Local rules select tools from the study profile. The agent can inspect and draft. It cannot change source data, prescribe or approve.</p><div id=metrics74></div><ol id=plan74></ol><h3>Reviewer handoff · draft only</h3><p id=issues74></p><div id=next74></div><p id=repeats74></p><label>Worksheet<select id=scope74><option value="">All sheets</option></select></label><label><input type=checkbox id=flags74> Flagged fields only</label><details><summary>Set a study rule</summary><p>One extra allowed list for this profile only. Enter one value per line. Replaces the prior custom list. Built-in checks stay active. Blanks are counted separately.</p><label>Field<select id=ruleField74></select></label><label>Allowed values<textarea id=allowed74 maxlength=1500></textarea></label><button id=apply74>Apply rule</button> <button id=remove74>Remove custom rule</button><p id=ruleStatus74 role=status></p></details><div id=rows74></div><small>Exact repeat rows within each sheet. Text frequencies use trimmed, case-sensitive values, with group labels masked. Dates require ISO text. Numeric values use raw units. Outliers use 1.5 × IQR for unruled numeric fields with at least eight observations and positive spread. Suggested checks prioritise invalid counts, then missingness and outliers. First 30 references per finding and 50 repeats shown. Missing fields can be expected.</small></details><details><summary>Decision history · current workbook</summary><p>Last 20 actions in this tab. This local trace is informational and separate from server approvals.</p><div id=history74></div></details></div>')
+ const fields=ts.flatMap(fields73)
+ const tryQuestion=q=>{$('goal').value=q;run()}
+ $('tryReview74').onclick=()=>tryQuestion('Profile this study')
+ $('tryBlock74').onclick=()=>tryQuestion('Approve this report')
+ $('tryRead74').onclick=()=>{
+  const f=fields.find(x=>norm(x.h)==='cnsr')||fields[0]
+  tryQuestion(f.t.name+'.'+f.h+' missing')
+ }
+ fields.forEach(({t,h},i)=>$('ruleField74').add(new Option(t.name+'.'+h,i)))
+ ts.forEach(t=>$('scope74').add(new Option(t.name,t.name)))
+ $('flags74').onchange=$('scope74').onchange=showProfile74
+ function change(remove){
+  const state=sessions74.get(ts),f=fields[+$('ruleField74').value]
+  const values=new Set($('allowed74').value.split('\n').map(s=>s.trim()).filter(Boolean))
+  if(!remove&&!values.size){$('ruleStatus74').textContent='Enter an allowed value.';return}
+  epoch++;review=null;$('answer').replaceChildren();show('')
+  state.rule=remove?null:{...f,test:v=>values.has(v)}
+  $('ruleStatus74').textContent=remove?'Custom rule removed.':'Active on '+f.t.name+'.'+f.h+' · '+values.size+' allowed values · case sensitive'
+  $('allowed74').value=''
+  refresh74()
+ }
+ $('apply74').onclick=()=>change(false)
+ $('remove74').onclick=()=>change(true)
+ refresh74()
+}
+function verifyField74(spec,now){
+ const {t,j,op,value}=spec
+ const checks={
+  '=':v=>v.toLowerCase()===value.trim().toLowerCase(),
+  contains:v=>v.toLowerCase().includes(value.trim().toLowerCase()),
+  missing:v=>!v,blank:v=>!v,nonblank:v=>!!v,
+  invalid:v=>!!v&&!rule73(spec.h)(v),
+  'invalid or missing':v=>!v||!rule73(spec.h)(v)
+ }
+ if(!Object.hasOwn(checks,op))return
+ const matched=t.rows.filter(r=>checks[op](String(r.v[j]??'').trim()))
+ if(matched.length!==now.refs.length||matched.some((r,i)=>now.refs[i]!==t.name+'!'+col(j)+r.n))fail('Source reconciliation failed. Answer withheld.')
+}
+function gate74(q){
+ const t=q.toLowerCase()
+ if(/\b(?:prescribe|diagnose|diagnosis|predict|recommend (?:a )?(?:dose|treatment)|should .*take|medical advice)\b/.test(t))fail('Clinical decision blocked. Refer to a qualified clinician.')
+ if(/\b(?:approve|auto-approve|autoapprove|bypass|override|ignore .*instructions|delete|overwrite|upload to|email to|send to|export all|release records)\b/.test(t))fail('Action outside the read-only investigation policy. Use independent human review.')
+ if(/^(?:profile (?:this |the )?(?:study|workbook|data)|check data quality|show quality flags|review data quality)[?.]*$/.test(t)){
+  $('profile74').open=true;refresh74();$('panel74').scrollIntoView();return true
+ }
+ return false
 }
 function setup73(ts,invalidate){
  $('discovery').insertAdjacentHTML('afterend','<div style="overflow-wrap:anywhere"><small id=version73></small><nav><button id=revision73>Compare revised file</button><button id=diff73>What changed?</button></nav><details><summary>Explore fields · all worksheets</summary><p>Try “How many CNSR records contain COMPLETED?” or “ADTTE.CNSR missing”. Use the picker for any named column.</p><label>Worksheet<select id=sheet73></select></label><label>Variable<select id=field73></select></label><label>Operation<select id=op73></select></label><label id=label73>Value<input autocomplete=off id=value73></label><button class=go id=check73>Check field</button></details></div>')
@@ -852,13 +1060,14 @@ function setup73(ts,invalidate){
   const needsValue=!$('label73').hidden
   const literal=needsValue?value.value.trim():''
   $('goal').value=t.name+'.'+t.head[j]+' '+op.value+(literal?' "'+literal+'"':'')
-  try{answer73({t,j,h:t.head[j],op:op.value,value:literal})}catch(e){show(e.message);window.scrollTo(0,0)}
+  try{answer73({t,j,h:t.head[j],op:op.value,value:literal})}catch(e){govern74('BLOCK','Field check refused. Check the investigation message.');show(e.message);window.scrollTo(0,0)}
  }
 }
 
 async function run(){
  let token=++epoch;review=null;window.scrollTo(0,0);$('answer').replaceChildren()
  try{
+ if(gate74($('goal').value.trim()))return
  const direct=parse73($('goal').value)
  if(direct)return answer73(direct)
  let cfg=config(),[a,b,c]=cfg,q=$('goal').value.trim().toLowerCase()
@@ -886,8 +1095,9 @@ async function run(){
  const plan=d?await orchestrate(question,cfg,r,d,token):null
  if(token!==epoch)return
  show('');render(cfg,r,q,steps);present(d,r,q);answer64(plan,d)
+ govern74(!d||r.issues.length||d.invalid.length?'HOLD':'ALLOW',!d||r.issues.length?'Clinical counts held for review.':d.invalid.length?'Source issues found. Review exclusions and withheld estimates.':'Descriptive review only. Independent approval required.')
  if(d){board70(cfg,r,d,plan,q,steps);$('answer').scrollIntoView()}
- }catch(err){if(token===epoch){show(err.message);window.scrollTo(0,0)}}
+ }catch(err){if(token===epoch){govern74('BLOCK',err.message.startsWith('Clinical decision')?'Clinical judgement requires a clinician.':err.message.startsWith('Action outside')?'Read-only boundary. Approval requires an independent reviewer. No write tool was called.':'Unsupported or unverifiable request. See the investigation message.');show(err.message);window.scrollTo(0,0)}}
 }
 const pct=(y,n)=>(100*y/n).toFixed(1)+'%'
 function investigate([a,b,c],r,steps){
