@@ -10,6 +10,7 @@ import triallens66 as ai
 from stage80_broker import Runtime,Unavailable
 from stage80_analysis import MAX_BYTES,load_study,safety,quality,population
 from stage80_revision import compare_studies
+from stage80_extended import serious_events,discontinuation,efficacy,survival,evidence
 
 router=APIRouter(prefix='/api/triallens/stage80')
 MODEL='gpt-5-mini'
@@ -58,7 +59,7 @@ def execute(org,question,term,raw,revised_raw=None,alignment='keyed',mapping=Non
         analysis_study=revised if revised is not None else study
         out['datasets']=[{'table':name,'rows':len(t['rows']),'columns':len(t['columns'])} for name,t in study['tables'].items()]
         out['model']=runtime.invoke('triallens.plan',lambda _:live_plan(tasks),{'tasks':tasks})
-        dispatch={'quality':lambda _:quality(analysis_study),'safety':lambda _:safety(analysis_study),'population':lambda _:population(analysis_study),'event_count':lambda _:safety(analysis_study,term),'compare':lambda _:compare_studies(study,revised,alignment)}
+        dispatch={'quality':lambda _:quality(analysis_study),'safety':lambda _:safety(analysis_study),'population':lambda _:population(analysis_study),'event_count':lambda _:safety(analysis_study,term),'compare':lambda _:compare_studies(study,revised,alignment),'serious_events':lambda _:serious_events(analysis_study),'discontinuation':lambda _:discontinuation(analysis_study),'efficacy':lambda _:efficacy(analysis_study),'survival':lambda _:survival(analysis_study),'evidence':lambda _:evidence(analysis_study)}
         holds=[]
         for t in out['model']['plan']:
             if t not in TASKS:raise Unavailable('OUT_OF_SCOPE_MODEL_PLAN')
