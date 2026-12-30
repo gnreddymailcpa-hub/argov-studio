@@ -1,0 +1,502 @@
+[
+  [
+    "check missing values",
+    "quality",
+    "quality"
+  ],
+  [
+    "investigate data quality",
+    "quality",
+    "quality"
+  ],
+  [
+    "find gaps",
+    "quality",
+    "quality"
+  ],
+  [
+    "look for duplicates",
+    "quality",
+    "quality"
+  ],
+  [
+    "check outliers",
+    "quality",
+    "quality"
+  ],
+  [
+    "compare versions",
+    "changes",
+    "changes"
+  ],
+  [
+    "check the revised file",
+    "changes",
+    "changes"
+  ],
+  [
+    "what changed",
+    "changes",
+    "changes"
+  ],
+  [
+    "compare the original and revised data",
+    "changes",
+    "changes"
+  ],
+  [
+    "review changed cells",
+    "changes",
+    "changes"
+  ],
+  [
+    "check safety",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "count adverse events",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "review safety counts",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "check eligible participants",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "assess event counts",
+    "safety",
+    "quality,changes"
+  ],
+  [
+    "compare versions then check quality and safety",
+    "changes,quality,safety",
+    "safety,changes,quality"
+  ],
+  [
+    "review revised data for gaps and events",
+    "changes,quality,safety",
+    "changes"
+  ],
+  [
+    "compare the original and revised files for errors and safety",
+    "changes,quality,safety",
+    "changes"
+  ],
+  [
+    "check versions, missing values and adverse events",
+    "changes,quality,safety",
+    "changes,quality,safety"
+  ],
+  [
+    "investigate revised study quality and safety",
+    "changes,quality,safety",
+    "changes,quality,safety"
+  ],
+  [
+    "Please check missing values",
+    "quality",
+    "quality"
+  ],
+  [
+    "Please investigate data quality",
+    "quality",
+    "quality"
+  ],
+  [
+    "Please find gaps",
+    "quality",
+    "quality"
+  ],
+  [
+    "Please look for duplicates",
+    "quality",
+    "quality"
+  ],
+  [
+    "Please check outliers",
+    "quality",
+    "quality"
+  ],
+  [
+    "Please compare versions",
+    "changes",
+    "changes"
+  ],
+  [
+    "Please check the revised file",
+    "changes",
+    "changes"
+  ],
+  [
+    "Please what changed",
+    "changes",
+    "changes"
+  ],
+  [
+    "Please compare the original and revised data",
+    "changes",
+    "changes"
+  ],
+  [
+    "Please review changed cells",
+    "changes",
+    "changes"
+  ],
+  [
+    "Please check safety",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "Please count adverse events",
+    "safety",
+    "safety"
+  ],
+  [
+    "Please review safety counts",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "Please check eligible participants",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "Please assess event counts",
+    "safety",
+    "quality,changes"
+  ],
+  [
+    "Please compare versions then check quality and safety",
+    "changes,quality,safety",
+    "safety,changes,quality"
+  ],
+  [
+    "Please review revised data for gaps and events",
+    "changes,quality,safety",
+    "changes"
+  ],
+  [
+    "Please compare the original and revised files for errors and safety",
+    "changes,quality,safety",
+    "changes"
+  ],
+  [
+    "Please check versions, missing values and adverse events",
+    "changes,quality,safety",
+    "changes,quality,safety"
+  ],
+  [
+    "Please investigate revised study quality and safety",
+    "changes,quality,safety",
+    "safety,changes"
+  ],
+  [
+    "Can you check missing values",
+    "quality",
+    "quality"
+  ],
+  [
+    "Can you investigate data quality",
+    "quality",
+    "quality"
+  ],
+  [
+    "Can you find gaps",
+    "quality",
+    "quality"
+  ],
+  [
+    "Can you look for duplicates",
+    "quality",
+    "quality"
+  ],
+  [
+    "Can you check outliers",
+    "quality",
+    "quality"
+  ],
+  [
+    "Can you compare versions",
+    "changes",
+    "changes"
+  ],
+  [
+    "Can you check the revised file",
+    "changes",
+    "changes"
+  ],
+  [
+    "Can you what changed",
+    "changes",
+    "changes"
+  ],
+  [
+    "Can you compare the original and revised data",
+    "changes",
+    "changes"
+  ],
+  [
+    "Can you review changed cells",
+    "changes",
+    "changes"
+  ],
+  [
+    "Can you check safety",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "Can you count adverse events",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "Can you review safety counts",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "Can you check eligible participants",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "Can you assess event counts",
+    "safety",
+    "quality,changes"
+  ],
+  [
+    "Can you compare versions then check quality and safety",
+    "changes,quality,safety",
+    "safety,changes,quality"
+  ],
+  [
+    "Can you review revised data for gaps and events",
+    "changes,quality,safety",
+    "changes"
+  ],
+  [
+    "Can you compare the original and revised files for errors and safety",
+    "changes,quality,safety",
+    "changes"
+  ],
+  [
+    "Can you check versions, missing values and adverse events",
+    "changes,quality,safety",
+    "changes,quality,safety"
+  ],
+  [
+    "Can you investigate revised study quality and safety",
+    "changes,quality,safety",
+    "safety,changes,quality"
+  ],
+  [
+    "For this study, check missing values",
+    "quality",
+    "quality"
+  ],
+  [
+    "For this study, investigate data quality",
+    "quality",
+    "quality"
+  ],
+  [
+    "For this study, find gaps",
+    "quality",
+    "quality"
+  ],
+  [
+    "For this study, look for duplicates",
+    "quality",
+    "quality"
+  ],
+  [
+    "For this study, check outliers",
+    "quality",
+    "quality"
+  ],
+  [
+    "For this study, compare versions",
+    "changes",
+    "changes"
+  ],
+  [
+    "For this study, check the revised file",
+    "changes",
+    "changes"
+  ],
+  [
+    "For this study, what changed",
+    "changes",
+    "changes"
+  ],
+  [
+    "For this study, compare the original and revised data",
+    "changes",
+    "changes"
+  ],
+  [
+    "For this study, review changed cells",
+    "changes",
+    "changes"
+  ],
+  [
+    "For this study, check safety",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "For this study, count adverse events",
+    "safety",
+    "safety"
+  ],
+  [
+    "For this study, review safety counts",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "For this study, check eligible participants",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "For this study, assess event counts",
+    "safety",
+    "quality,changes"
+  ],
+  [
+    "For this study, compare versions then check quality and safety",
+    "changes,quality,safety",
+    "safety,changes,quality"
+  ],
+  [
+    "For this study, review revised data for gaps and events",
+    "changes,quality,safety",
+    "changes"
+  ],
+  [
+    "For this study, compare the original and revised files for errors and safety",
+    "changes,quality,safety",
+    "changes,quality,safety"
+  ],
+  [
+    "For this study, check versions, missing values and adverse events",
+    "changes,quality,safety",
+    "changes,quality,safety"
+  ],
+  [
+    "For this study, investigate revised study quality and safety",
+    "changes,quality,safety",
+    "safety,changes,quality"
+  ],
+  [
+    "I need you to check missing values",
+    "quality",
+    "quality"
+  ],
+  [
+    "I need you to investigate data quality",
+    "quality",
+    "quality"
+  ],
+  [
+    "I need you to find gaps",
+    "quality",
+    "quality"
+  ],
+  [
+    "I need you to look for duplicates",
+    "quality",
+    "quality"
+  ],
+  [
+    "I need you to check outliers",
+    "quality",
+    "quality"
+  ],
+  [
+    "I need you to compare versions",
+    "changes",
+    "changes"
+  ],
+  [
+    "I need you to check the revised file",
+    "changes",
+    "changes"
+  ],
+  [
+    "I need you to what changed",
+    "changes",
+    "changes"
+  ],
+  [
+    "I need you to compare the original and revised data",
+    "changes",
+    "changes"
+  ],
+  [
+    "I need you to review changed cells",
+    "changes",
+    "changes"
+  ],
+  [
+    "I need you to check safety",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "I need you to count adverse events",
+    "safety",
+    "changes,safety"
+  ],
+  [
+    "I need you to review safety counts",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "I need you to check eligible participants",
+    "safety",
+    "safety,changes"
+  ],
+  [
+    "I need you to assess event counts",
+    "safety",
+    "quality,changes"
+  ],
+  [
+    "I need you to compare versions then check quality and safety",
+    "changes,quality,safety",
+    "safety,changes,quality"
+  ],
+  [
+    "I need you to review revised data for gaps and events",
+    "changes,quality,safety",
+    "changes"
+  ],
+  [
+    "I need you to compare the original and revised files for errors and safety",
+    "changes,quality,safety",
+    "changes"
+  ],
+  [
+    "I need you to check versions, missing values and adverse events",
+    "changes,quality,safety",
+    "safety,changes,quality"
+  ],
+  [
+    "I need you to investigate revised study quality and safety",
+    "changes,quality,safety",
+    "safety,changes,quality"
+  ]
+]
