@@ -29,7 +29,7 @@ for seed in range(30):
     assert quality(d)['issue_count']==0
     raw,*_=file(seed,12+seed,True);d=load_study(raw)
     assert safety(d)['hold']=='REVIEW_REQUIRED'
-    assert quality(d)['issue_count']==1
+    assert quality(d)['by_rule']=={'INVALID_OR_MISSING_CENSOR':1,'MISSING_PARTICIPANT_LINK':1}
 print('PASS: 30 independently generated workbooks + 30 missing-link/censor variants, actual calculations and expected-result assertions.')
 if len(sys.argv)>1:
     d=load_study(Path(sys.argv[1]).read_bytes());s=safety(d);q=quality(d)

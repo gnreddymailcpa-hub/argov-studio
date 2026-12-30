@@ -20,7 +20,7 @@ def numeric(v): return isinstance(v,(int,float)) and not isinstance(v,bool)
 def jsonval(v):
     return v.isoformat() if isinstance(v,(date,datetime)) else v
 
-def load_study(raw):
+def load_study(raw, mapping=None):
     if not 0<len(raw)<=MAX_BYTES: raise ValueError('FILE_SIZE')
     try:
         with ZipFile(BytesIO(raw)) as z:
@@ -51,7 +51,17 @@ def load_study(raw):
             sheets[sheet.title]={'columns':cols,'rows':values}
     finally:w.close()
     if not sheets:raise ValueError('NO_TABLES')
-    return {'digest':sha256(raw).hexdigest(),'tables':sheets,'formulas':formula_cells}
+    study={'digest':sha256(raw).hexdigest(),'tables':sheets,'formulas':formula_cells}
+    if mapping:
+        # Explicit analyst-selected domains, validated against actual worksheet headers.
+        for role,name in mapping.items():
+            if role not in ('roster','events') or name not in sheets:raise ValueError('INVALID_DOMAIN_MAPPING')
+            cols=sheets[name]['columns']
+            if not alias(cols,ID) or (role=='roster' and (not alias(cols,ARM) or alias(cols,TERM))) or (role=='events' and not alias(cols,TERM)):
+                raise ValueError('INVALID_DOMAIN_MAPPING')
+        if mapping.get('roster') and mapping.get('roster')==mapping.get('events'):raise ValueError('INVALID_DOMAIN_MAPPING')
+        study['mapping']=mapping.copy()
+    return study
 
 def schema(study):
     tables=study['tables']
@@ -64,7 +74,7 @@ def schema(study):
     def choose(names,canonical):
         exact=[n for n in names if norm(n)==canonical]
         return exact[0] if len(exact)==1 else names[0] if len(names)==1 else None
-    return {'roster':choose(roster,'ADSL'),'events':choose(events,'ADAE')}
+    return {'roster':choose(roster,'ADSL'),'events':choose(events,'ADAE'),**study.get('mapping',{})}
 
 def quality(study):
     issues=[]
@@ -81,7 +91,25 @@ def quality(study):
             if 'CNSR' in cols and (not numeric(r['CNSR']) or r['CNSR'] not in (0,1)):add(name,i,'CNSR','INVALID_OR_MISSING_CENSOR')
             for key in ('AVAL','BASE','CHG','PCHG'):
                 if key in cols and not empty(r[key]) and not numeric(r[key]):add(name,i,key,'INVALID_NUMERIC')
-    return {'issue_count':len(issues),'by_rule':dict(Counter(i['issue'] for i in issues)),'references':issues[:100],'references_truncated':len(issues)>100}
+    m=schema(study)
+    if m['roster']:
+        roster=study['tables'][m['roster']];ri=alias(roster['columns'],ID);arm=alias(roster['columns'],ARM)
+        keys=set()
+        for x in roster['rows']:
+            r=x['v'];k=(norm(r.get('STUDYID')),norm(r.get(ri)))
+            if k[1] and k in keys:add(m['roster'],x['row'],ri,'DUPLICATE_PARTICIPANT')
+            if k[1]:keys.add(k)
+            if ('SAFFL' not in r or yes(r.get('SAFFL'))) and empty(r.get(arm)):
+                add(m['roster'],x['row'],arm,'MISSING_ELIGIBLE_GROUP')
+        if m['events']:
+            events=study['tables'][m['events']];ei=alias(events['columns'],ID);term=alias(events['columns'],TERM)
+            aligned=('STUDYID' in roster['columns'])==('STUDYID' in events['columns'])
+            if not aligned:add(m['events'],None,'STUDYID','STUDY_KEY_ALIGNMENT_REQUIRED')
+            for x in events['rows']:
+                r=x['v'];k=(norm(r.get('STUDYID')),norm(r.get(ei)))
+                if aligned and k[1] and k not in keys:add(m['events'],x['row'],ei,'MISSING_PARTICIPANT_LINK')
+                if empty(r.get(term)):add(m['events'],x['row'],term,'MISSING_EVENT_TERM')
+    return {'mapping':m,'issue_count':len(issues),'by_rule':dict(Counter(i['issue'] for i in issues)),'references':issues[:100],'references_truncated':len(issues)>100}
 
 def safety(study, event_term=None):
     m=schema(study)
@@ -111,6 +139,7 @@ def safety(study, event_term=None):
         if teae and norm(r.get('TRTEMFL')) not in ('Y','N'):
             issues.append({'sheet':m['events'],'row':x['row'],'issue':'INVALID_TREATMENT_EMERGENT_FLAG'});continue
         if (teae and not yes(r.get('TRTEMFL'))) or (not teae and t!=norm(event_term)):continue
+        if not t:issues.append({'sheet':m['events'],'row':x['row'],'issue':'MISSING_EVENT_TERM'});continue
         if k not in ids:issues.append({'sheet':m['events'],'row':x['row'],'issue':'MISSING_PARTICIPANT_LINK'});continue
         if k in eligible:selected.append((k,x['row']))
     if issues:return {'hold':'REVIEW_REQUIRED','issue_count':len(issues),'references':issues[:100]}
