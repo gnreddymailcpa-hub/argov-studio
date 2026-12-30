@@ -104,7 +104,7 @@ def period():
 @router.get("/config")
 async def config(user=Depends(current_identity)):
     s = await load()
-    return out(dict(cloud=active(s), default_on=s.cloud_default, revision=s.revision, examples=s.examples,
+    return out(dict(paid79=paid_ready79(user), cloud=active(s), default_on=s.cloud_default, revision=s.revision, examples=s.examples,
                     samples=s.samples, followups=s.followups, browser=s.local_browser_ai,
                     review_plan=s.review_plan, timeout=s.timeout, model=s.model if active(s) else None))
 
@@ -245,3 +245,59 @@ async def plan(request: Request, user=Depends(current_identity)):
             draft = keys
     await Audit.log(user.org,user.email,"planning complete",f"r{s.revision} steps {need_rounds}")
     return out({"tools":keys,"draft":draft,"rounds":need_rounds,"revision":s.revision})
+
+# Stage 79: opt-in synthetic preview only. No provider-controlled execution.
+MODEL79 = "gpt-5-mini"
+SCOPE79 = {"quality", "changes", "safety"}
+
+
+def paid_ready79(user):
+    return bool(os.getenv("TL79_PAID") == "preview"
+                and os.getenv("TL67_KILL_SWITCH") == "off"
+                and os.getenv("TL79_OPENAI_KEY")
+                and user.role == "Analyst"
+                and user.org and user.org == os.getenv("TL79_ORG")
+                and re.fullmatch(r"https://[a-z0-9-]+\.preview\.emergentagent\.com",
+                                 os.getenv("TL67_PUBLIC_ORIGIN", "")))
+
+
+@router.post("/plan79")
+async def paid79(request: Request, user=Depends(current_identity)):
+    data = await read(request, 180)
+    tasks = data.get("tasks")
+    if (set(data) != {"tasks","ordered","consent"} or data["consent"] is not True
+            or type(data["ordered"]) is not bool or type(tasks) is not list
+            or not 1 <= len(tasks) <= 3 or any(type(t) is not str or t not in SCOPE79 for t in tasks)
+            or len(set(tasks)) != len(tasks)):
+        raise HTTPException(400, "Invalid planning scope")
+    if not paid_ready79(user) or active(await load()):
+        return out({"fallback":True},409)
+    # Fixed lifetime limit across replicas. Reserve failures too. Never auto-reset.
+    if not await reserve("stage79.preview", 1, 10):
+        return out({"fallback":True},429)
+    await Audit.log(user.org,user.email,"paid79 attempt",MODEL79)
+    body = dict(model=MODEL79, store=False, reasoning_effort="minimal",
+                max_completion_tokens=256, response_format={"type":"json_object"},
+                messages=[dict(role="system",content='Order all supplied review tasks exactly once. If ordered preserve sequence. Otherwise prioritize data integrity and revision checks before safety. Return only JSON {"plan":["quality"]} with the appropriate task list.'),
+                          dict(role="user",content=json.dumps(dict(tasks=tasks,ordered=data["ordered"])))])
+    try:
+        async with transport_client(timeout=9,trust_env=False) as client:
+            if not paid_ready79(user):
+                return out({"fallback":True},409)
+            res = await asyncio.wait_for(client.post("https://api.openai.com/v1/chat/completions",
+                headers={"Authorization":"Bearer "+os.environ["TL79_OPENAI_KEY"]},json=body),10)
+            res.raise_for_status()
+            reply = res.json()
+            tokens = reply["usage"]["total_tokens"]
+            choice = reply["choices"][0]
+            answer = json.loads(choice["message"]["content"])
+            plan = answer["plan"]
+            if (type(tokens) is not int or tokens <= 0 or choice["finish_reason"]!="stop"
+                    or set(answer)!={"plan"} or type(plan) is not list or len(plan)!=len(tasks)
+                    or set(plan)!=set(tasks) or (data["ordered"] and plan!=tasks)):
+                raise ValueError()
+    except (httpx.HTTPError, asyncio.TimeoutError, ValueError, TypeError, KeyError, IndexError):
+        await Audit.log(user.org,user.email,"paid79 fallback",MODEL79)
+        return out({"fallback":True})
+    await Audit.log(user.org,user.email,"paid79 accepted",f"{MODEL79} tokens={tokens}")
+    return out(dict(plan=plan,tokens=tokens))

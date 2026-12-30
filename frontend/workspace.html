@@ -1393,7 +1393,7 @@ function workflow77(ts){
  }
  function draw(){
   const ms=Math.round(performance.now()-run.start)
-  run.metrics='Run '+run.id+'  ·  '+run.count+'/12 tool calls  ·  '+ms+' ms elapsed  ·  '+run.models+' local model attempts'
+  run.metrics='Run '+run.id+'  ·  '+run.count+'/12 tool calls  ·  '+ms+' ms elapsed  ·  '+run.models+' planning attempts'
   run.live=!run.finished
   paint(run)
   if(!paused)run.frames.push({nodes:run.nodes.map(({result,...n})=>({...n})),metrics:run.metrics,title:run.title,replay:true})
@@ -1491,7 +1491,7 @@ function eventCheck77(term){
 }
 function setup76(ts){
  $('setup').insertAdjacentHTML('beforeend',`<section id="agent76">
- <div class="pad77"><div class="tag">ARGOV · Live workflow · 78</div>
+ <div class="pad77"><div class="tag">ARGOV · Live workflow · 79</div>
  <h3>Plan and verify</h3>
  <p>Follow the checks from your question to a verified draft. Select a node to inspect the evidence.</p>
  <nav id="quick77"><button class="chip77">Review safety</button><button class="chip77">Investigate data quality</button><button class="chip77">Full review</button><button class="chip77">Compare versions</button></nav>
@@ -1499,9 +1499,10 @@ function setup76(ts){
  <small>For a single event, ask “How many participants reported a headache?” Use the recorded term. For individual fields use Run investigation above.</small>
  <label id="alignLabel76"><input type="checkbox" id="align76"> I confirmed both versions have the same row and column order.</label>
  <label><input type="checkbox" id="model76"> Use an available on-device language model for this synthetic question</label>
+ <label><input type="checkbox" id="paid79"> Paid GPT-5 mini · send only task names and order preference to OpenAI for one run</label>
  <small id="mode76"></small>
  <details id="trace78"><summary>Planning and permissions</summary>
- <p>Only your synthetic objective goes to the optional local planner. Calculations and follow-up checks use local tools. Approval stays with an independent reviewer.</p>
+ <p>Paid planning uses task labels only. Only your synthetic objective goes to the optional local planner. Calculations and follow-up checks use local tools. Approval stays with an independent reviewer.</p>
  <ol id="path78" aria-live="polite"></ol></details>
  <nav><button class=go id="plan76">Plan &amp; investigate</button><button hidden id="pause77">Pause</button><button hidden id="stop76">Stop</button></nav></div>
  <div id="canvas77"><div class="row"><div id="stage77" role="status"></div><nav><select id="history77" aria-label="Recent workflows"><option>Session runs</option></select><button id="play77">Replay</button></nav></div>
@@ -1513,9 +1514,12 @@ function setup76(ts){
  const output=$('report76'),progress=$('progress76'),timeline=$('timeline76')
  ask.value=prev?'Compare versions, investigate data quality and check safety':'Investigate data quality'
  $('alignLabel76').hidden=!prev
+ const paid=$('paid79')
+ paid.disabled=policy?.paid79!==true||!!policy.cloud
+ paid.onchange=()=>{model.checked=false;model.disabled=paid.checked||!policy?.browser;reset()}
  model.disabled=!policy?.browser
  const trace78=text=>{const li=document.createElement('li');li.textContent=text;$('path78').append(li)}
- const resetMode=()=>mode.textContent=model.disabled?'Rules only · local model disabled by policy':model.checked?'Local model requested · no workbook values supplied':'Rules only · model optional'
+ const resetMode=()=>mode.textContent=paid.checked?'Paid planning selected · synthetic only':model.disabled?'Rules only · local model disabled by policy':model.checked?'Local model requested · no workbook values supplied':'Rules only · model optional'
  resetMode()
  $('discovery').insertAdjacentHTML('afterend','<button id="jump77" style="margin:8px 0;color:#5131bb">'+icon('spark')+' Open live workflow</button>')
  $('jump77').onclick=()=>{$('agent76').scrollIntoView({block:'start'});ask.focus({preventScroll:true})}
@@ -1532,6 +1536,7 @@ function setup76(ts){
  start.onclick=async()=>{
   reset()
   const id=runId,token=++epoch,q=ask.value.trim(),steps=[],begin=performance.now()
+  const usePaid=paid.checked&&!paid.disabled;paid.checked=false;model.disabled=!policy?.browser;resetMode()
   flow.begin();start.disabled=true;stop.hidden=false;review=null;$('answer').replaceChildren();show('')
   const active=()=>id===runId&&book===ts&&token===epoch&&start.isConnected
   function finish(decision,message,verified=[]){
@@ -1567,7 +1572,24 @@ function setup76(ts){
    if(required.some(key=>permit78(key)!=='ALLOW'))return finish('BLOCK','Unregistered tool.')
    const repeat=/^(repeat|repeat that|run again|same checks)\??$/i.test(clean)
    if(repeat)mode.textContent='Reusing the last verified scope · no inference'
-   if(!term&&!repeat&&model.checked&&policy?.browser===true){
+   if(usePaid){
+    paid.checked=false;model.disabled=!policy?.browser
+    if(!term&&!repeat){
+     const ordered=/\b(then|first|next|finally|afterwards)\b/i.test(clean)
+     flow.planning()
+     progress.textContent='Requesting paid plan…'
+     let result
+     try{result=await service('triallens/plan79',{tasks:required,ordered,consent:true})}catch{}
+     if(!active())return
+     const proposed=result?.plan
+     if(Array.isArray(proposed)&&proposed.length===required.length&&required.every(k=>proposed.includes(k))&&
+        (!ordered||proposed.join()===required.join())&&Number.isInteger(result.tokens)&&result.tokens>0){
+      plan=proposed
+      mode.textContent='Paid GPT-5 mini · scope verified · '+result.tokens+' tokens'
+      trace78('Paid proposal · '+plan.join(' → '))
+     }else mode.textContent='Paid proposal refused or unavailable · deterministic fallback'
+    }
+   }else if(!term&&!repeat&&model.checked&&policy?.browser===true){
     flow.planning()
     progress.textContent='Planning on device…'
     const choice=await propose78(clean,token,required.length)

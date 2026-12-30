@@ -1,0 +1,9 @@
+# Stage 79 · OpenAI planning pilot
+
+Preview only. The paid model proposes ordering for previously scoped task names. It receives no question text, spreadsheet cells, filenames, identity or results. Single-task plans have no ordering choice. Clinical arithmetic, evidence checks and restrictions stay local. Model failure falls back to rules. A successful planning call does not authorise approval.
+
+Back up frontend/workspace.html and backend/triallens66.py before replacing those files only. Verify SHA-256 against STAGE79.sha256. Use a dedicated preview-only OpenAI key via TL79_OPENAI_KEY, TL79_ORG equal to the authorised synthetic analyst organisation and TL79_PAID=preview. The existing origin must be HTTPS under preview.emergentagent.com. Require the old cloud planner disabled, and no shared production environment. Paid calls require TL67_KILL_SWITCH=off. Restore it to on after verification and disable TL79_PAID. Do not change authentication or deploy.
+
+One request per explicit selection, ten shared lifetime reservations including failures, no retries, 256 completion tokens maximum. Reservation key stage79.preview uses the existing unique platform_settings key. Confirm uniqueness before activation. Check current GPT-5 mini pricing and available project budget before enabling. This limits calls, not invoice dollars. Audit records attempts and accepted token totals or fallback. Reconcile billing directly with provider.
+
+Offline in a temporary checkout with existing test dependencies and backend on PYTHONPATH, run python3 tests/stage79.py (mocked ASGI and provider). Build with node frontend/build.js. Run tests/paid_ui79.py, tests/stage73.py, tests/stage77.py and tests/stage78.py separately with original and revised synthetic workbook paths as positional arguments and TL67_KILL_SWITCH=on. The gateway test overrides only its own process. Never point tests at live accounts.
