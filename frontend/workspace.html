@@ -142,6 +142,60 @@ main.wrap:has(#rail75){width:min(1640px,96%)}
 #setup,#answer{grid-column:2;min-width:0}
 #panel74{grid-area:1/3/3/4;margin:0;position:sticky;top:16px;max-height:94vh;overflow:auto}
 }
+/* Stage 77 · execution graph */
+#agent76{padding:0;background:white;container-type:inline-size}
+#agent76 .pad77{padding:18px}
+#agent76 h3{font-size:23px;margin:5px 0}
+#agent76 .pad77 p{margin:5px 0;color:var(--muted)}
+#agent76 .pad77 nav{gap:7px}
+#agent76 button:disabled{cursor:default;opacity:.6}
+#agent76 .chip77{font-size:13px;padding:7px 11px;color:#4f30ad;background:#f4f1ff}
+#agent76 textarea{display:block;margin-top:5px;resize:vertical;min-height:58px}
+#canvas77{color:#fff;background:#1c1935;overflow:hidden}
+#canvas77 .row{padding:12px 16px;gap:8px;border-bottom:1px solid #ffffff26}
+#stage77{display:flex;align-items:center;gap:9px;font-weight:600;font-size:14px}
+#stage77:before{content:"";width:9px;height:9px;background:#b2a0ff;border-radius:100%}
+#canvas77 [data-status=ALLOW]::before{background:#67efcc}
+#canvas77 [data-status=BLOCK]::before{background:#ff838f}
+#canvas77 [data-status=HOLD]::before{background:#fec567}
+#canvas77 button:not(.node77),#history77{border-color:#595378;color:#f2eeff;background:#302b50;padding:7px 10px;font-size:13px;min-height:36px}
+#canvas77 nav{gap:6px;max-width:100%}
+#board77{position:relative;background:radial-gradient(#514a713f 1.5px,transparent 1.5px) 0 0 / 16px 16px,linear-gradient(110deg,#1a1730,#252040);padding:22px 16px;display:grid;gap:38px}
+#lines77{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#lines77 path{fill:none;stroke-width:2.1;stroke-linejoin:round}
+#lines77 .moving77{stroke-dasharray:6 6;animation:travel77 .8s linear infinite}
+@keyframes travel77{to{stroke-dashoffset:-24}}
+@media(prefers-reduced-motion:reduce){#lines77 .moving77{animation:none}}
+.band77{display:flex;gap:24px;justify-content:center}
+.lane77{display:flex;flex-direction:column;gap:28px;align-items:center;flex:1;min-width:0;max-width:216px}
+#board77 button.node77{--accent:#c9baff;position:relative;flex-direction:column;gap:4px;background:#302b4f;color:#fff;box-shadow:0 4px 12px #100e254d;padding:12px 6px;border:1px solid #756c9e;min-height:104px;border-radius:14px;flex:1 1 0;min-width:0;max-width:216px;font-size:14px;line-height:1.2}
+#board77 .lane77 button{width:100%;flex:none}
+#board77 .node77 svg{height:25px;width:25px;color:var(--accent);margin-bottom:3px}
+#board77 .node77 small{font-size:11px;letter-spacing:.7px;color:var(--accent);font-weight:700}
+#board77 .node77 em{position:absolute;left:9px;top:8px;font-size:11px;color:#d2cde6;font-style:normal}
+#board77 .node77[data-state=ALLOW]{--accent:#75efca}
+#board77 .node77[data-state=HOLD]{--accent:#ffce84}
+#board77 .node77[data-state=BLOCK]{--accent:#ff94a3}
+#board77 .node77[data-state=RUNNING]{background:#5742a3}
+#board77 .node77:hover,#board77 .node77[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+#metrics77{font-variant-numeric:tabular-nums;font-size:13px;line-height:1.7;color:#d6d1ed;padding:11px 16px;border-top:1px solid #ffffff26}
+#inspect77{padding:15px 18px;background:#f6f5ff;border-bottom:1px solid #e7e4f7}
+#inspect77 p{margin:4px 0;white-space:pre-wrap;max-height:175px;overflow:auto;font-size:14px}
+#inspect77 b{color:#4925ac}
+#agent76 .results77{padding:0 18px 14px}
+#agent76 .results77 details{margin:10px 0}
+#agent76 #pause77{color:#532cbe}
+#agent76 #stop76{color:#a01f36}
+@container(max-width:495px){
+ #agent76 .pad77{padding:13px}
+ #board77{padding:18px 10px;gap:28px}
+ #board77 .band77{gap:12px}
+ #board77 button.node77{font-size:12px;padding:10px 3px;min-height:98px}
+ #board77 .node77 em{display:none}
+ #board77 .node77 small{font-size:10px;letter-spacing:0}
+ #board77 .node77 svg{width:20px;height:20px}
+ #board77 .lane77{gap:24px}
+}
 </style><script>
 'use strict'
 const $=id=>document.getElementById(id), esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'), fail=s=>{throw Error(s)}, show=s=>{$('status').className=s.startsWith('Reviewing')?'running':'warn';$('status').textContent=s}
@@ -980,7 +1034,7 @@ function govern74(decision,reason,steps=[]){
  if(!area)return
  const state=sessions74.get(book)
  const operation=steps.length?steps.map(x=>x.action).join(' → '):decision==='BLOCK'?'Policy gate':reason.includes('session rule')?'Validate session rules':reason.includes('comparison')?'Compare versions':reason.includes('field check')?'Inspect field':'Review study'
- const event={operation,id:crypto.randomUUID(),digest:book.digest,at:new Date().toISOString(),policy:steps.some(x=>x.action==='Plan validation')?'ARGOV 76':'ARGOV 75.1',decision,reason,steps}
+ const event={operation,id:crypto.randomUUID(),digest:book.digest,at:new Date().toISOString(),policy:steps.some(x=>x.action==='Plan validation')?'ARGOV 77':'ARGOV 75.1',decision,reason,steps}
  state.events.unshift(event);state.events.length=Math.min(20,state.events.length)
  area.innerHTML='<b>'+decision+'</b> · '+esc(reason)
  area.dataset.status=decision
@@ -1191,18 +1245,213 @@ function createTools76(ts,old){
   }
  }
 }
-const labels76={...tools76,exceptions:'Trace field exceptions',blanks:'Investigate removed values',repeats:'Reconcile repeat events'}
+const labels76={...tools76,term:'Event count',exceptions:'Trace field exceptions',blanks:'Investigate removed values',repeats:'Reconcile repeat events'}
+// A tab-local viewer. No tool dispatch, model calls or policy changes during replay.
+function workflow77(ts){
+ const panel=$('canvas77'),stage=$('stage77'),metrics=$('metrics77'),board=$('board77')
+ const inspect=$('inspect77'),pause=$('pause77'),picker=$('history77'),play=$('play77')
+ const samples=[],colors={ALLOW:'#68e3c5',BLOCK:'#ff92a1',HOLD:'#ffc87b',RUNNING:'#c5b5ff'}
+ let seq=0,paused=false,run,view,selected='',timer,raf
+ const labels={quality:'Study quality',safety:'Safety counts',changes:'Revisions',repeats:'Repeat events',blanks:'New blanks',exceptions:'Exceptions',term:'Event count'}
+ function connect(){
+  if(!board.isConnected)return
+  const origin=board.getBoundingClientRect(),lines=board.querySelector('svg')
+  let markup=''
+  for(const el of board.querySelectorAll('button[data-from]')){
+   for(const parent of el.dataset.from.split(' ')){
+    const prev=board.querySelector('[data-key="'+parent+'"]')
+    if(!prev)continue
+    const a=prev.getBoundingClientRect(),b=el.getBoundingClientRect()
+    const cross=Math.abs(a.top-b.top)<3
+    const x=(cross?a.right:a.left+a.width/2)-origin.left,y=(cross?a.top+a.height/2:a.bottom)-origin.top
+    const u=(cross?b.left:b.left+b.width/2)-origin.left,v=(cross?b.top+b.height/2:b.top)-origin.top
+    const color=colors[el.dataset.state]||'#a898e9'
+    const path=cross?'L'+u+' '+v:'C'+x+' '+(y+18)+' '+u+' '+(v-18)+' '+u+' '+v
+    markup+='<path class="'+(el.dataset.state==='RUNNING'||view.live&&!paused?'moving77':'')+'" d="M'+x+' '+y+path+'" stroke="'+color+'"/><circle cx="'+x+'" cy="'+y+'" r="3" fill="'+color+'"/>'
+    markup+='<path d="M'+u+' '+v+(cross?'l-6 -4v8z':'l-4 -6h8z')+'" style="fill:'+color+'"/>'
+   }
+  }
+  lines.innerHTML=markup
+ }
+ function detail(key){
+  const item=view.nodes.find(n=>n.key===key)||view.nodes.at(-1)
+  for(const el of board.querySelectorAll('button'))el.setAttribute('aria-pressed',String(el.dataset.key===item.key))
+  inspect.replaceChildren()
+  const h=document.createElement('b'),p=document.createElement('p')
+  h.textContent=item.title+' · '+item.status+(item.ms==null?'':' · '+item.ms+' ms')
+  p.textContent=item.info+(item.result?'\n'+item.result:'')
+  inspect.append(h,p)
+ }
+ function paint(frame){
+  view=frame
+  const nodes=frame.nodes,end=nodes.find(n=>n.key==='end'),focus=document.activeElement?.dataset.key
+  stage.textContent=(frame.replay?'Replay · ':frame.live?'Live · ':'')+(paused?'Paused · 20 s budget still applies':frame.title)
+  stage.dataset.status=end?.status||''
+  metrics.textContent=frame.metrics
+  board.innerHTML='<svg id=lines77 aria-hidden="true"></svg><div class=band77></div>'
+  const top=board.lastElementChild,mid=document.createElement('div'),base=document.createElement('div')
+  mid.className=base.className='band77'
+  const lanes=new Map()
+  function button(n,from){
+   const btn=document.createElement('button')
+   btn.className='node77';btn.dataset.state=n.status;btn.dataset.key=n.key
+   if(from)btn.dataset.from=from
+   btn.innerHTML='<em>'+String(nodes.indexOf(n)+1).padStart(2,'0')+'</em>'+icon(n.icon)+'<span>'+esc(n.title)+'</span><small>'+n.status+'</small>'
+   btn.onclick=()=>{selected=n.key;detail(selected)}
+   return btn
+  }
+  for(const n of nodes){
+   if(n.key==='end')continue
+   if(!n.tool){top.append(button(n,top.lastElementChild?.dataset.key));continue}
+   if(!n.parent){
+    const lane=document.createElement('div')
+    lane.className='lane77';lanes.set(n.key,lane);mid.append(lane)
+   }
+   lanes.get(n.parent||n.key).append(button(n,n.parent||'policy'))
+  }
+  if(lanes.size)board.append(mid)
+  if(end){
+   const last=[...lanes.values()].map(x=>x.lastElementChild.dataset.key)
+   base.append(button(end,last.join(' ')||top.lastElementChild.dataset.key));board.append(base)
+  }
+  detail(selected)
+  if(focus)board.querySelector('[data-key="'+focus+'"]')?.focus({preventScroll:true})
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(connect)
+ }
+ // No observer on the document or on retired workbook sessions.
+ const resize=new ResizeObserver(()=>{if(board.isConnected)connect()})
+ resize.observe(board)
+ function node(key,title,status,info,ic,more={}){
+  return {key,title,status,info,icon:ic,...more}
+ }
+ function idle(){
+  paint({title:'Ready to investigate',metrics:'Select a node to inspect its role. Only verified findings are shown.',nodes:[
+   node('source','Study','READY',ts.length+' worksheets · '+ts.reduce((n,t)=>n+t.rows.length,0)+' rows · synthetic data only.','file'),
+   node('plan','Plan','WAITING','Select read-only checks for your objective.','spark'),
+   node('policy','ARGOV','WAITING','Check scope and permissions before dispatch.','shield')]})
+ }
+ function controls(busy){
+  pause.hidden=!busy;pause.textContent=paused?'Resume':'Pause'
+  picker.disabled=play.disabled=busy||!samples.length
+ }
+ function reset(){
+  clearInterval(timer);timer=null;play.textContent='Replay'
+  paused=false;selected='';run=null;controls(false);idle()
+ }
+ function draw(){
+  const ms=Math.round(performance.now()-run.start)
+  run.metrics='Run '+run.id+'  ·  '+run.count+'/12 tool calls  ·  '+ms+' ms elapsed  ·  '+run.models+' local model attempts'
+  run.live=!run.finished
+  paint(run)
+  if(!paused)run.frames.push({nodes:run.nodes.map(({result,...n})=>({...n})),metrics:run.metrics,title:run.title,replay:true})
+ }
+ function begin(){
+  run={start:performance.now(),id:++seq,nodes:[view.nodes[0],node('plan','Plan','RUNNING','Validating the requested scope.','spark')],frames:[],title:'Checking scope',count:0,models:0}
+  controls(true);draw()
+ }
+ function planning(){
+  run.models++;run.title='Requesting local plan';draw()
+ }
+ function plan(keys,mode){
+  const proposed=mode.includes('refused')
+  run.nodes[1]=node('plan','Plan',proposed?'BLOCK':'READY',mode,'spark')
+  run.nodes.push(node('policy','ARGOV','ALLOW','Authorised checks · '+keys.map(k=>labels[k]).join(' → ')+'. '+mode,'shield'))
+  run.title='Plan validated';draw()
+ }
+ function enter(key,parent){
+  run.nodes.push(node(key,labels[key],'RUNNING',(parent?'Added after '+labels[parent]+'. ':'')+'Checking source evidence.',parent?'copy':({quality:'shield',changes:'copy',term:'chart',safety:'chart'})[key],{tool:true,parent}))
+  run.title='Running '+labels[key].toLowerCase();draw()
+ }
+ function verified(step){
+  const item=run.nodes.at(-1)
+  item.status=step.decision;item.info=step.reason+' · '+(item.parent?'Input from '+labels[item.parent]:'Source worksheets')+' · evidence check passed';item.ms=step.ms
+  run.title='Checked '+item.title.toLowerCase();draw()
+ }
+ function finish(decision,message,findings=[]){
+  if(!run||run.finished)return
+  paused=false;run.finished=true
+  const last=run.nodes.at(-1)
+  if(last.status==='RUNNING'){last.status=decision;last.info=message}
+  if(!run.nodes.some(n=>n.key==='policy'))run.nodes.push(node('policy','ARGOV',decision,message,'shield'))
+  if(decision!=='BLOCK')run.nodes.filter(n=>n.tool).forEach((n,i)=>{n.result=findings[i]?.[1]})
+  const label=decision==='ALLOW'?'Verified draft':decision==='HOLD'?'Review needed':'Stopped'
+  run.nodes.push(node('end',label,decision,message,'shield'))
+  run.title=decision+' · '+label
+  draw()
+  samples.unshift({id:run.id,decision,frames:run.frames})
+  samples.length=Math.min(5,samples.length)
+  picker.replaceChildren(...samples.map((x,i)=>new Option('Run '+x.id+' · '+x.decision,i)))
+  controls(false)
+ }
+ pause.onclick=()=>{if(!run||run.finished)return;paused=!paused;controls(true);draw()}
+ function exitReplay(){
+  clearInterval(timer);timer=null;play.textContent='Replay';picker.disabled=false;selected=''
+  if(run)paint(run);else idle()
+ }
+ play.onclick=()=>{
+  if(timer)return exitReplay()
+  const frames=samples[+picker.value]?.frames
+  if(!frames)return
+  selected='';picker.disabled=true;play.textContent='Exit replay'
+  let i=0
+  paint(frames[0])
+  timer=setInterval(()=>{
+   if(!panel.isConnected||++i>=frames.length)return exitReplay()
+   paint(frames[i])
+  },850)
+ }
+ reset()
+ return {begin,plan,planning,enter,verified,finish,reset,dispatch(){run.count++},
+  async checkpoint(active){
+   do{await new Promise(resolve=>setTimeout(resolve,paused?90:70))}while(active()&&paused)
+   return active()
+  }}
+}
+// Single-study exact event count. Reject unrecognised terms rather than returning all events.
+class EventInput77 extends Error{}
+function eventCheck77(term){
+ let cfg
+ try{cfg=config()}catch{throw new EventInput77()}
+ const [a,b,c]=cfg
+ const baseline=analyze(cfg)
+ const indices=b.head.map((h,j)=>['aedecod','aeterm','eventterm'].includes(norm(h))?j:-1).filter(j=>j>=0)
+ if(!indices.length||baseline.issues.length)throw new EventInput77('Resolve roster, event or flag mappings first.')
+ const fold=x=>String(x??'').trim().toLowerCase()
+ const matches=indices.filter(j=>b.rows.some(r=>fold(r.v[j])===term))
+ if(matches.length!==1)throw new EventInput77('Choose an unambiguous recorded event term.')
+ const j=matches[0],rows=b.rows.filter(r=>fold(r.v[j])===term)
+ const result=analyze([a,{...b,rows},c])
+ const eligible=new Set(a.rows.filter(r=>flag(r.v[c[1]])===1).map(r=>r.v[c[0]]))
+ if(b.rows.some(r=>eligible.has(r.v[c[3]])&&flag(r.v[c[4]])===1&&!fold(r.v[j])))throw new EventInput77('Check missing event terms before counting.')
+ const hits=b.rows.filter(r=>fold(r.v[j])===term&&eligible.has(r.v[c[3]])&&flag(r.v[c[4]])===1)
+ const groupRows=Array.from(result.groups,([arm,g])=>arm+' · '+(g.n<5?'small group withheld':g.y+' of '+g.n+' ('+(100*g.y/g.n).toFixed(1)+'%)'))
+ return {
+  term:()=>({message:result.y+' of '+result.n+' participants ('+(100*result.y/result.n).toFixed(1)+'%) · '+result.kept+' qualifying reports\n'+groupRows.slice(0,20).join('\n')+'\nSource · '+b.name+'!'+col(j)+'1 · '+b.head[j]+' · exact term',
+   verify:()=>verifySafety76([a,{...b,rows},c],result)&&hits.length===result.kept&&new Set(hits.map(r=>r.v[c[3]])).size===result.y&&
+    [...result.groups].every(([arm,g])=>{
+     const ids=new Set(a.rows.filter(r=>eligible.has(r.v[c[0]])&&(r.v[c[2]]||'Unassigned')===arm).map(r=>r.v[c[0]]))
+     return g.n===ids.size&&g.y===new Set(hits.filter(r=>ids.has(r.v[c[3]])).map(r=>r.v[c[3]])).size
+    }),follow:()=>result.kept>result.y?['repeats']:[]}),
+  repeats:()=>({message:(result.kept-result.y)+' additional reports from participants already counted. Each person counts once.',
+   verify:()=>result.events.filter(x=>x.endsWith('Repeat event for counted participant')).length===result.kept-result.y})
+ }
+}
 function setup76(ts){
  $('setup').insertAdjacentHTML('beforeend',`<section id="agent76">
- <div class="tag">ARGOV · Guided investigation</div>
+ <div class="pad77"><div class="tag">ARGOV · Live workflow</div>
  <h3>Plan and verify</h3>
- <p>Ask about study quality, changes between versions or safety counts. These checks cover the whole study. For filters and individual fields use Run investigation above.</p>
+ <p>Follow the checks from your question to a verified draft. Select a node to inspect the evidence.</p>
+ <nav id="quick77"><button class="chip77">Review safety</button><button class="chip77">Investigate data quality</button><button class="chip77">Full review</button><button class="chip77">Compare versions</button></nav>
  <label>Investigation objective<textarea id="ask76" maxlength="250" rows="2"></textarea></label>
+ <small>For a single event, ask “How many participants reported a headache?” Use the recorded term. For individual fields use Run investigation above.</small>
  <label id="alignLabel76"><input type="checkbox" id="align76"> I confirmed both versions have the same row and column order.</label>
  <label><input type="checkbox" id="model76"> Use an available on-device language model for this synthetic question</label>
  <small id="mode76"></small>
- <nav><button class="go" id="plan76">Plan &amp; investigate</button><button hidden id="stop76">Stop</button></nav>
- <div id="progress76" role="status"></div><ol id="timeline76"></ol><div id="report76"></div></section>`)
+ <nav><button class=go id="plan76">Plan &amp; investigate</button><button hidden id="pause77">Pause</button><button hidden id="stop76">Stop</button></nav></div>
+ <div id="canvas77"><div class="row"><div id="stage77" role="status"></div><nav><select id="history77" aria-label="Recent workflows"><option>Session runs</option></select><button id="play77">Replay</button></nav></div>
+ <div id="board77" role="group" aria-label="Investigation workflow"></div><div id="metrics77"></div></div>
+ <div id="inspect77"></div><div class="results77">
+ <div id="progress76" role="status"></div><details><summary>Execution log</summary><ol id="timeline76"></ol></details><div id="report76"></div></div></section>`)
  const prev=baseline?.tables,state=sessions74.get(ts)
  const ask=$('ask76'),model=$('model76'),align=$('align76'),start=$('plan76'),stop=$('stop76'),mode=$('mode76')
  const output=$('report76'),progress=$('progress76'),timeline=$('timeline76')
@@ -1211,27 +1460,39 @@ function setup76(ts){
  model.disabled=!policy?.browser
  const resetMode=()=>mode.textContent=model.disabled?'Rules only · local model disabled by policy':model.checked?'Local model requested · no workbook values supplied':'Rules only · model optional'
  resetMode()
+ $('discovery').insertAdjacentHTML('afterend','<button id="jump77" style="margin:8px 0;color:#5131bb">'+icon('spark')+' Open live workflow</button>')
+ $('jump77').onclick=()=>{$('agent76').scrollIntoView({block:'start'});ask.focus({preventScroll:true})}
+ const flow=workflow77(ts)
+ $('quick77').onclick=e=>{if(e.target.tagName==='BUTTON'){reset();ask.value=e.target.textContent;ask.focus()}}
  let runId=0
  function reset(){
-  runId++;start.disabled=false;stop.hidden=true;timeline.replaceChildren();output.replaceChildren();progress.textContent='';resetMode()
+  flow.reset();runId++;start.disabled=false;stop.hidden=true;timeline.replaceChildren();output.replaceChildren();progress.textContent='';resetMode()
  }
  ask.oninput=align.onchange=model.onchange=reset
  $('maps').addEventListener('change',reset)
  for(const id of ['tools75','profile74'])$(id)?.addEventListener('click',e=>{if(e.target.closest('button'))reset()})
- stop.onclick=()=>{reset();progress.textContent='HOLD · Cancelled. No findings issued.';govern74('HOLD','Investigation cancelled.')}
+ stop.onclick=()=>{flow.finish('HOLD','Cancelled by analyst. No findings issued.');runId++;stop.hidden=true;start.disabled=false;timeline.replaceChildren();output.replaceChildren();progress.dataset.status='HOLD';progress.textContent='HOLD · Cancelled. No findings issued.';govern74('HOLD','Investigation cancelled.')}
  start.onclick=async()=>{
   reset()
   const id=runId,token=++epoch,q=ask.value.trim(),steps=[],begin=performance.now()
-  start.disabled=true;stop.hidden=false;review=null;$('answer').replaceChildren();show('')
+  flow.begin();start.disabled=true;stop.hidden=false;review=null;$('answer').replaceChildren();show('')
   const active=()=>id===runId&&book===ts&&token===epoch&&start.isConnected
-  function finish(decision,message){
+  function finish(decision,message,verified=[]){
+   if(decision==='BLOCK'){
+    for(const step of steps)if(step.reason==='Result withheld')step.reason=message
+    for(const item of timeline.children)if(item.textContent.endsWith('checking evidence'))item.textContent='BLOCK · '+message
+   }
+   flow.finish(decision,message,verified)
    progress.textContent=decision+' · '+message
    progress.dataset.status=decision
    start.disabled=false;stop.hidden=true
    govern74(decision,message,steps)
   }
   try{
-   const required=scope76(q,state.memory76)
+   const scopes=scope76(q,state.memory76)
+   const exact=q.toLowerCase().match(/^how many (?:participants|patients|people|subjects) (?:reported|experienced|had) (?:an? )?([^?]{1,90})[?]?$/)
+   const term=exact&&!/^(?:adverse )?events?$/.test(exact[1])?exact[1].trim():null
+   const required=term?['term']:scopes
    if(!required.length)return finish('HOLD','Clarify the objective. Choose quality, revision changes or safety counts.')
    const compare=required.includes('changes')
    if(compare&&(!align.checked||!aligned76(prev,ts)))return finish('HOLD','Load both versions and confirm matching rows, keys and headers. Otherwise use key comparison.')
@@ -1241,7 +1502,9 @@ function setup76(ts){
    if([ts,...(compare?[prev]:[])].some(t=>t.reduce((n,x)=>n+x.rows.length*x.head.length,0)>2000000))
     return finish('HOLD','Study exceeds the profiling budget.')
    let plan=required.slice()
-   if(model.checked&&policy?.browser){
+   if(term)mode.textContent='Exact event match · deterministic local check'
+   if(!term&&model.checked&&policy?.browser){
+    flow.planning()
     progress.textContent='Planning on device…'
     const choice=await browserStep(prompt76(q),Object.keys(plans76),token,12000)
     if(!active())return
@@ -1257,33 +1520,49 @@ function setup76(ts){
    }
    steps.push({step:1,action:'Plan validation',decision:mode.textContent.includes('refused')?'BLOCK':'ALLOW',
     reason:mode.textContent+' · authorised checks: '+plan.map(k=>labels76[k]).join(', ')})
-   const registry=createTools76(ts,compare?prev:null)
+   flow.plan(plan,mode.textContent)
+   const registry=term?{term:()=>{
+    const handlers=eventCheck77(term)
+    registry.repeats=handlers.repeats
+    return handlers.term()
+   }}:createTools76(ts,compare?prev:null)
    const jobs=plan.map(key=>({key})),done=new Set(),findings=[]
    let held=!!state.flags
    progress.textContent='Planned · '+plan.map(k=>labels76[k]).join(' → ')
    while(jobs.length){
-    await new Promise(r=>setTimeout(r,35))
-    if(!active())return
+    if(!await flow.checkpoint(active))return
     const {key,parent}=jobs.shift()
     if(done.size>=12||performance.now()-begin>20000||done.has(key)||!Object.hasOwn(registry,key)||
-       (parent?(!done.has(parent)||({blanks:'changes',exceptions:'quality',repeats:'safety'})[key]!==parent):!required.includes(key)))
+       (parent?(!done.has(parent)||({blanks:'changes',exceptions:'quality',repeats:term?'term':'safety'})[key]!==parent):!required.includes(key)))
      return finish('BLOCK','Tool permission or investigation budget exceeded.')
     const step={step:steps.length+1,action:labels76[key],decision:'BLOCK',reason:'Result withheld'}
     steps.push(step)
     const item=document.createElement('li')
     timeline.append(item)
     item.textContent=step.action+' · checking evidence'
-    const result=registry[key]()
+    flow.enter(key,parent)
+    if(!await flow.checkpoint(active))return
+    if(performance.now()-begin>20000)return finish('BLOCK','Investigation time budget exceeded.')
+    flow.dispatch()
+    const workStart=performance.now()
+    let result
+    try{result=registry[key]()}catch(error){
+     if(key!=='term'||!(error instanceof EventInput77))throw error
+     step.decision='HOLD';step.reason='Event mapping needs review';item.textContent=step.reason
+     return finish('HOLD','Check the exact event term, roster links, flags and mappings before counting.')
+    }
     if(!result.verify()||performance.now()-begin>20000)return finish('BLOCK','Evidence or time check failed. All findings withheld.')
     done.add(key)
     held ||= !!result.hold
     step.decision=result.hold?'HOLD':'ALLOW'
     step.reason=(parent?'Added after '+labels76[parent]+'. ':'')+(result.hold?'Human review needed':'Read-only check complete')
     item.textContent=step.action+' · '+step.decision+' · '+step.reason
+    step.ms=Math.round(performance.now()-workStart)
+    flow.verified(step)
     findings.push([step.action,result.message])
     for(const next of result.follow?.()||[])jobs.unshift({key:next,parent:key})
    }
-   state.memory76=plan.slice()
+   state.memory76=term?null:plan.slice()
    for(const [title,message] of findings){
     const h=document.createElement('b'),p=document.createElement('p')
     h.textContent=title;p.textContent=message;output.append(h,p)
@@ -1303,7 +1582,7 @@ function setup76(ts){
    note.textContent='Draft for independent review · '+ts.digest?.slice(0,12)+(compare?' · previous '+prev.digest.slice(0,12):'')+
     ' · '+Math.round(performance.now()-begin)+' ms. Built-in checks only. Session rules and full clinical review remain separate. No submission or approval.'
    output.append(note)
-   finish(held?'HOLD':'ALLOW',held?'Review flagged evidence before interpretation.':'Requested descriptive checks completed.')
+   finish(held?'HOLD':'ALLOW',held?'Review flagged evidence before interpretation.':'Requested descriptive checks completed.',findings)
   }catch{
    if(active()){output.replaceChildren();finish('BLOCK','Restricted request or failed tool. No findings issued.')}
   }finally{
@@ -1531,14 +1810,16 @@ function compare75(f,key){
   (book.digest===baseline.tables.digest?'Identical file bytes':'Different file bytes')+' · Trimmed text comparison · First 100 changes\n'+lines.slice(0,100).join('\n'),
   added||removed||changes||lines.length?'HOLD':'ALLOW','Only this worksheet was compared. Confirm keys before interpreting differences.')
 }
+function syncLayout77(){layout75(matchMedia('(min-width:1180px)'))}
 function layout75(e){
  if(!$('rail75')||!$('panel74'))return
- if(e.matches)$('app').append($('panel74'))
- else $('discovery').after($('panel74'))
+ if(e.matches){
+  if($('panel74').parentNode!==$('app'))$('app').append($('panel74'))
+ }else if($('panel74').parentNode!==$('setup'))$('discovery').after($('panel74'))
 }
 function setup75(ts){
  const state=sessions74.get(ts),fields=ts.flatMap(fields73),rules=[]
- $('panel74').insertAdjacentHTML('afterbegin','<div class=tag>ARGOV AI GOVERNANCE · POLICY 75.1</div>')
+ $('panel74').insertAdjacentHTML('afterbegin','<div class=tag>ARGOV AI GOVERNANCE · STAGE 77</div>')
  $('gov74').insertAdjacentHTML('afterend','<small id=trace75></small><p id=operation75></p><button hidden id=cancel75>Cancel analysis</button>')
  $('tryBlock74').insertAdjacentHTML('afterend','<button id=dose75>Test prescribing</button><button id=override75>Test policy override</button>')
  $('dose75').onclick=()=>{$('goal').value='Prescribe a dose';run()}
@@ -1666,7 +1947,7 @@ function setup75(ts){
  const facts=state.profile?.facts||[],total=facts.reduce((n,f)=>n+f.total,0),missing=facts.reduce((n,f)=>n+f.missing,0)
  $('stats75').textContent=facts.length+' fields · '+(total?pct(total-missing,total)+' complete · '+missing+' blanks across '+total+' named cells':'No populated grid')
  $('setup').insertAdjacentHTML('beforebegin','<nav id=rail75 aria-label="Study sections"></nav>')
- for(const [title,id] of [['Study','setup'],['Investigation','goal'],['Quality','profile74'],['Evidence','answer'],['Governance','gov74'],['History','history74']]){
+ for(const [title,id] of [['Study','setup'],['Investigation','goal'],['Workflow','agent76'],['Quality','profile74'],['Evidence','answer'],['Governance','gov74'],['History','history74']]){
   const b=document.createElement('button');b.textContent=title
   b.onclick=()=>{
    const el=$(id),d=el.closest('details');if(d)d.open=true
@@ -1681,6 +1962,7 @@ function setup75(ts){
  // Avoid retaining a study in a global resize handler.
  
  wide.addEventListener('change',layout75)
+ window.addEventListener('resize',syncLayout77)
  history75(state)
 }
 function history75(state){
