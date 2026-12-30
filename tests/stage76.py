@@ -107,7 +107,7 @@ with sync_playwright() as pw:
         p.evaluate('plan76.click();stop76.click()')
         p.wait_for_timeout(300)
         assert 'Cancelled' in p.inner_text('#progress76') and not p.inner_text('#report76')
-        p.evaluate('policy.browser=true;model76.disabled=false;browserStep=async()=>"G"')
+        p.evaluate('policy.browser=true;model76.disabled=false;browserStep=async()=>"changes,quality,safety"')
         p.check('#model76')
         run('review safety','ALLOW',['42 of 57'])
         assert 'refused' in p.inner_text('#mode76') and 'Revision' not in p.inner_text('#timeline76')

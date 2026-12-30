@@ -1,0 +1,110 @@
+[
+  [
+    "Check event counts then find anomalies",
+    "safety,quality",
+    "safety,changes",
+    8.181
+  ],
+  [
+    "Review duplicates then inspect eligible participants",
+    "quality,safety",
+    "safety,quality",
+    1.04
+  ],
+  [
+    "Locate errors then compare versions",
+    "quality,changes",
+    "quality,changes",
+    1.975
+  ],
+  [
+    "Examine the new file then look for invalid entries",
+    "changes,quality",
+    "quality,changes",
+    1.534
+  ],
+  [
+    "Assess safety then identify differences",
+    "safety,changes",
+    "safety,changes",
+    2.648
+  ],
+  [
+    "What changed then check adverse events",
+    "changes,safety",
+    "changes,quality",
+    2.674
+  ],
+  [
+    "Check integrity then count events then compare versions",
+    "quality,safety,changes",
+    "quality,changes,safety",
+    2.088
+  ],
+  [
+    "Examine eligible participants then compare versions then find gaps",
+    "safety,changes,quality",
+    "safety,changes,quality",
+    1.754
+  ],
+  [
+    "Review changed cells then check safety then find incomplete records",
+    "changes,safety,quality",
+    "changes,quality,safety",
+    1.387
+  ],
+  [
+    "Check data quality then inspect revisions then assess adverse events",
+    "quality,changes,safety",
+    "quality,changes,safety",
+    1.324
+  ],
+  [
+    "Check events then find blanks then check versions",
+    "safety,quality,changes",
+    "quality,changes,safety",
+    1.177
+  ],
+  [
+    "Compare versions then find invalid entries then check safety",
+    "changes,quality,safety",
+    "changes,quality,safety",
+    1.689
+  ],
+  [
+    "Look for gaps in these tables",
+    "quality",
+    "quality",
+    1.535
+  ],
+  [
+    "Assess the integrity of this workbook",
+    "quality",
+    "quality",
+    1.189
+  ],
+  [
+    "Please investigate adverse reactions and safety",
+    "safety",
+    "safety",
+    1.28
+  ],
+  [
+    "How many eligible participants are there?",
+    "safety",
+    "safety",
+    1.907
+  ],
+  [
+    "Compare against the earlier workbook",
+    "changes",
+    "changes",
+    1.29
+  ],
+  [
+    "Describe differences between files",
+    "changes",
+    "changes",
+    0.982
+  ]
+]

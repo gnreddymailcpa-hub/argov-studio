@@ -110,6 +110,7 @@ with sync_playwright() as pw:
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
         if w<=390:
             assert p.locator('#orgName').evaluate('(e)=>e.scrollWidth<=e.clientWidth+1 && e.scrollHeight<=e.clientHeight+1 && e.getBoundingClientRect().right<=innerWidth')
+        p.wait_for_selector('#app > #panel74' if w>=1180 else '#setup > #panel74',state='attached')
         assert p.evaluate("document.querySelector('#panel74').parentNode.id")==('app' if w>=1180 else 'setup')
     p.screenshot(path=out/'mobile.png')
     p.get_by_text('Validation & review queries',exact=True).click()

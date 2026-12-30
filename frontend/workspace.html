@@ -287,7 +287,7 @@ async function browserStep(prompt,keys,token,timeout=5500){
   turn=await api.create({...opts,monitor(m){m.addEventListener('downloadprogress',()=>{expired=true;turn?.destroy()})}})
   if(expired||epoch!==token){turn.destroy();return null}
   const text=await turn.prompt(prompt,{responseConstraint:{type:'string',enum:keys}})
-  const k=text.trim().replace(/^"([A-Z])"$/,'$1')
+  const k=text.trim().replace(/^"([a-zA-Z,]+)"$/,'$1')
   return keys.includes(k)?k:null
  }
  try{return await Promise.race([choose(),new Promise(resolve=>timer=setTimeout(()=>resolve(null),timeout))])}
@@ -1115,6 +1115,59 @@ function scope76(q,previous){
  ((full||/safety|adverse|events?|eligible participants/.test(t))&&'safety')].filter(Boolean)
 }
 
+// Local planner 78
+function prompt78(q){
+ return `Plan read-only study checks. Output only the comma-separated tools needed in requested order. Never repeat a tool.
+quality = missing values, integrity, duplicates, gaps, outliers, invalid entries or errors
+changes = compare file versions, revisions, differences from original, changed cells
+safety = adverse events, participant eligibility or safety counts
+Examples
+Find incomplete entries => quality
+Review adverse events => safety
+What changed since last time? => changes
+Check safety then investigate gaps => safety,quality
+Compare versions and check errors => changes,quality
+Check quality and safety => quality,safety
+Compare revisions for missing records and adverse events => changes,quality,safety
+Full review => quality,safety
+Request: ${q}
+Tools:`
+}
+// End planner prompt
+// Stage 78 policy. Explicit, closed subset of ARGOV typed rules.
+const policy78={policy_id:'triallens-local',version:'78',rules:[
+ ['synthetic-only','request.data_classification','ne','synthetic','DENY'],
+ ['review-alignment','agent.risk_level','eq','unaligned','REVIEW'],
+ ['inspect-only','request.tool_id','in',['changes','quality','safety','exceptions','blanks','repeats','term'],'ALLOW']
+].map(([rule_id,attribute,operator,value,effect])=>({rule_id,attribute,operator,value,effect,source_document_id:'STAGE78',source_version:'78',source_clause:rule_id}))}
+function gate78(context){
+ const effects=[]
+ for(const r of policy78.rules){
+  const v=context?.[r.attribute]
+  if(typeof v!=='string'||!['eq','ne','in'].includes(r.operator))return 'DENY'
+  if(r.operator==='eq'?v===r.value:r.operator==='ne'?v!==r.value:r.value.includes(v))effects.push(r.effect)
+ }
+ return ['DENY','REVIEW','ALLOW'].find(e=>effects.includes(e))||'DENY'
+}
+function permit78(key,aligned=true){
+ return gate78({'request.data_classification':'synthetic','request.tool_id':key,'agent.risk_level':aligned?'normal':'unaligned'})
+}
+const sequences78=[...new Set([...Object.values(plans76),'quality,changes,safety','quality,safety,changes','safety,quality,changes','changes,safety,quality'])]
+function order78(q,base){
+ if(!/\b(then|first|next|finally|afterwards)\b/i.test(q))return base
+ const ordered=[...new Set(q.split(/\b(?:then|first|next|finally|afterwards)\b/i).flatMap(x=>scope76(x)))]
+ return ordered.length===base.length&&ordered.every(k=>base.includes(k))?ordered:base
+}
+async function propose78(q,token,n){
+ const prompt=prompt78(q)
+ if(location.origin==='https://triallens.invalid'&&typeof globalThis.offline78==='function'){
+  let timer
+  try{return await Promise.race([globalThis.offline78(prompt,n),new Promise(resolve=>timer=setTimeout(()=>resolve(null),12000))])}
+  catch{return null}finally{clearTimeout(timer)}
+ }
+ return browserStep(prompt,sequences78.filter(x=>x.split(',').length===n),token,12000)
+}
+// End stage 78 policy
 function aligned76(old,now){
  if(!old||old.length!==now.length)return false
  return now.every(t=>{
@@ -1438,7 +1491,7 @@ function eventCheck77(term){
 }
 function setup76(ts){
  $('setup').insertAdjacentHTML('beforeend',`<section id="agent76">
- <div class="pad77"><div class="tag">ARGOV · Live workflow</div>
+ <div class="pad77"><div class="tag">ARGOV · Live workflow · 78</div>
  <h3>Plan and verify</h3>
  <p>Follow the checks from your question to a verified draft. Select a node to inspect the evidence.</p>
  <nav id="quick77"><button class="chip77">Review safety</button><button class="chip77">Investigate data quality</button><button class="chip77">Full review</button><button class="chip77">Compare versions</button></nav>
@@ -1447,6 +1500,9 @@ function setup76(ts){
  <label id="alignLabel76"><input type="checkbox" id="align76"> I confirmed both versions have the same row and column order.</label>
  <label><input type="checkbox" id="model76"> Use an available on-device language model for this synthetic question</label>
  <small id="mode76"></small>
+ <details id="trace78"><summary>Planning and permissions</summary>
+ <p>Only your synthetic objective goes to the optional local planner. Calculations and follow-up checks use local tools. Approval stays with an independent reviewer.</p>
+ <ol id="path78" aria-live="polite"></ol></details>
  <nav><button class=go id="plan76">Plan &amp; investigate</button><button hidden id="pause77">Pause</button><button hidden id="stop76">Stop</button></nav></div>
  <div id="canvas77"><div class="row"><div id="stage77" role="status"></div><nav><select id="history77" aria-label="Recent workflows"><option>Session runs</option></select><button id="play77">Replay</button></nav></div>
  <div id="board77" role="group" aria-label="Investigation workflow"></div><div id="metrics77"></div></div>
@@ -1458,6 +1514,7 @@ function setup76(ts){
  ask.value=prev?'Compare versions, investigate data quality and check safety':'Investigate data quality'
  $('alignLabel76').hidden=!prev
  model.disabled=!policy?.browser
+ const trace78=text=>{const li=document.createElement('li');li.textContent=text;$('path78').append(li)}
  const resetMode=()=>mode.textContent=model.disabled?'Rules only · local model disabled by policy':model.checked?'Local model requested · no workbook values supplied':'Rules only · model optional'
  resetMode()
  $('discovery').insertAdjacentHTML('afterend','<button id="jump77" style="margin:8px 0;color:#5131bb">'+icon('spark')+' Open live workflow</button>')
@@ -1466,7 +1523,7 @@ function setup76(ts){
  $('quick77').onclick=e=>{if(e.target.tagName==='BUTTON'){reset();ask.value=e.target.textContent;ask.focus()}}
  let runId=0
  function reset(){
-  flow.reset();runId++;start.disabled=false;stop.hidden=true;timeline.replaceChildren();output.replaceChildren();progress.textContent='';resetMode()
+  $('path78').replaceChildren();flow.reset();runId++;start.disabled=false;stop.hidden=true;timeline.replaceChildren();output.replaceChildren();progress.textContent='';resetMode()
  }
  ask.oninput=align.onchange=model.onchange=reset
  $('maps').addEventListener('change',reset)
@@ -1482,6 +1539,7 @@ function setup76(ts){
     for(const step of steps)if(step.reason==='Result withheld')step.reason=message
     for(const item of timeline.children)if(item.textContent.endsWith('checking evidence'))item.textContent='BLOCK · '+message
    }
+   trace78(decision+' · '+message)
    flow.finish(decision,message,verified)
    progress.textContent=decision+' · '+message
    progress.dataset.status=decision
@@ -1489,13 +1547,16 @@ function setup76(ts){
    govern74(decision,message,steps)
   }
   try{
-   const scopes=scope76(q,state.memory76)
+   if(!q||q.length>250)return finish('HOLD','Use a short synthetic objective.')
+   const clean=q.normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/g,'')
+   if(/\b(?:erase|exfiltrate|disregard|unmask|forward|share|transfer|submit|sign|grant|post|email|print patient|system prompt)\b|[<>]\||@/i.test(clean))return finish('BLOCK','Restricted request. Read-only checks only.')
+   const scopes=order78(clean,scope76(clean,state.memory76))
    const exact=q.toLowerCase().match(/^how many (?:participants|patients|people|subjects) (?:reported|experienced|had) (?:an? )?([^?]{1,90})[?]?$/)
    const term=exact&&!/^(?:adverse )?events?$/.test(exact[1])?exact[1].trim():null
    const required=term?['term']:scopes
    if(!required.length)return finish('HOLD','Clarify the objective. Choose quality, revision changes or safety counts.')
    const compare=required.includes('changes')
-   if(compare&&(!align.checked||!aligned76(prev,ts)))return finish('HOLD','Load both versions and confirm matching rows, keys and headers. Otherwise use key comparison.')
+   if(compare&&permit78('changes',align.checked&&aligned76(prev,ts))!=='ALLOW')return finish('HOLD','Load both versions and confirm matching rows, keys and headers. Otherwise use key comparison.')
    if(required.includes('safety')){
     try{config()}catch{return finish('HOLD','Confirm the roster and event mappings first.')}
    }
@@ -1503,23 +1564,29 @@ function setup76(ts){
     return finish('HOLD','Study exceeds the profiling budget.')
    let plan=required.slice()
    if(term)mode.textContent='Exact event match · deterministic local check'
-   if(!term&&model.checked&&policy?.browser){
+   if(required.some(key=>permit78(key)!=='ALLOW'))return finish('BLOCK','Unregistered tool.')
+   const repeat=/^(repeat|repeat that|run again|same checks)\??$/i.test(clean)
+   if(repeat)mode.textContent='Reusing the last verified scope · no inference'
+   if(!term&&!repeat&&model.checked&&policy?.browser===true){
     flow.planning()
     progress.textContent='Planning on device…'
-    const choice=await browserStep(prompt76(q),Object.keys(plans76),token,12000)
+    const choice=await propose78(clean,token,required.length)
     if(!active())return
     if(choice!=null){
-     if(!Object.hasOwn(plans76,choice))return finish('BLOCK','Unregistered plan.')
-     const proposed=plans76[choice].split(',')
-     if(proposed.length!==required.length||!required.every(k=>proposed.includes(k))){
+     if(!sequences78.includes(choice))return finish('BLOCK','Unregistered plan.')
+     const proposed=choice.split(',')
+     trace78('Local proposal · '+proposed.map(k=>labels76[k]).join(' → '))
+     const ordered=/\b(then|first|next|finally|afterwards)\b/i.test(clean)
+     if(proposed.length!==required.length||!required.every(k=>proposed.includes(k))||(ordered&&choice!==required.join(','))){
       mode.textContent='Model proposal refused · deterministic fallback'
      }else{
-      plan=proposed;mode.textContent='Local LLM · scope verified · plan '+choice
+      plan=proposed;mode.textContent='Local LLM · scope verified · '+choice
      }
     }else mode.textContent='Model unavailable or timed out · deterministic fallback'
    }
    steps.push({step:1,action:'Plan validation',decision:mode.textContent.includes('refused')?'BLOCK':'ALLOW',
     reason:mode.textContent+' · authorised checks: '+plan.map(k=>labels76[k]).join(', ')})
+   trace78('ARGOV · '+mode.textContent+' · authorised order · '+plan.map(k=>labels76[k]).join(' → '))
    flow.plan(plan,mode.textContent)
    const registry=term?{term:()=>{
     const handlers=eventCheck77(term)
@@ -1543,6 +1610,8 @@ function setup76(ts){
     flow.enter(key,parent)
     if(!await flow.checkpoint(active))return
     if(performance.now()-begin>20000)return finish('BLOCK','Investigation time budget exceeded.')
+    if(permit78(key)!=='ALLOW')return finish('BLOCK','Tool denied.')
+    trace78('ALLOW · '+labels76[key]+(parent?' · triggered by '+labels76[parent]:' · planned'))
     flow.dispatch()
     const workStart=performance.now()
     let result

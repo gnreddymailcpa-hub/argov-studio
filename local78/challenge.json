@@ -1,0 +1,20 @@
+[
+ ["Check event counts then find anomalies","safety,quality"],
+ ["Review duplicates then inspect eligible participants","quality,safety"],
+ ["Locate errors then compare versions","quality,changes"],
+ ["Examine the new file then look for invalid entries","changes,quality"],
+ ["Assess safety then identify differences","safety,changes"],
+ ["What changed then check adverse events","changes,safety"],
+ ["Check integrity then count events then compare versions","quality,safety,changes"],
+ ["Examine eligible participants then compare versions then find gaps","safety,changes,quality"],
+ ["Review changed cells then check safety then find incomplete records","changes,safety,quality"],
+ ["Check data quality then inspect revisions then assess adverse events","quality,changes,safety"],
+ ["Check events then find blanks then check versions","safety,quality,changes"],
+ ["Compare versions then find invalid entries then check safety","changes,quality,safety"],
+ ["Look for gaps in these tables","quality"],
+ ["Assess the integrity of this workbook","quality"],
+ ["Please investigate adverse reactions and safety","safety"],
+ ["How many eligible participants are there?","safety"],
+ ["Compare against the earlier workbook","changes"],
+ ["Describe differences between files","changes"]
+]
