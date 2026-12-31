@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
+import { useAuth } from "@/components/auth/Identity";
+import { API } from "@/App";
+
+const EXAMPLES = {
+  join: {}, draft: {}, model: { profile: "triallens82-gpt54mini" }, publish: {}, billing: {},
+  policy_propose: { capability: "", effect: "MONITOR" }, policy_review: { policy_id: "", decision: "approve" },
+  approval_review: { approval_id: "", decision: "approve" },
+  release: { action: "propose", revision: 0, routeRevision: 0, profile: "", pins: [], category: "generative",
+    intendedUse: "", evaluator: "", cohort: "", baseline: { score: null }, threshold: null },
+};
+const LABELS = {
+  join: "Join championship", draft: "Save fixed TrialLens draft", model: "Approve and configure model profile",
+  billing: "Approve configured budget", publish: "Publish through governance", policy_propose: "Propose capability policy",
+  policy_review: "Review capability policy", approval_review: "Review pending publication approval",
+  release: "Model release proposal or independent decision",
+};
+
+// Fresh Clerk token per request (getToken refreshes it); same-origin JSON keeps the server CSRF check.
+async function call(getToken, path, options = {}) {
+  const token = await getToken({ skipCache: true });
+  if (!token) throw new Error("Please sign in again.");
+  const r = await fetch(`${API}/championship82${path}`, {
+    ...options, credentials: "include", cache: "no-store",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+  });
+  const body = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, body };
+}
+
+function ActionForm({ busy, onSubmit }) {
+  const [action, setAction] = useState("join");
+  const [reason, setReason] = useState("");
+  const [payload, setPayload] = useState("{}");
+  const pick = (a) => { setAction(a); setPayload(JSON.stringify(EXAMPLES[a], null, 2)); };
+  const submit = () => {
+    let data;
+    try { data = JSON.parse(payload); } catch { return onSubmit(null, "Parameters must be valid JSON."); }
+    if (!window.confirm("Submit this real governance action as your signed-in identity?")) return;
+    onSubmit({ action, reason, data });
+  };
+  return <section className="c82-card">
+    <p>Each person signs in as themselves. The Owner creates the workspace and proposes policies; the independent Reviewer reviews; the service Editor only joins. Never enter passwords, credentials or workbook data.</p>
+    <label>Action<select data-testid="c82-action" value={action} onChange={e => pick(e.target.value)}>
+      {Object.keys(LABELS).map(k => <option key={k} value={k}>{LABELS[k]}</option>)}
+    </select></label>
+    <label>Actual review reason<input data-testid="c82-reason" value={reason} maxLength={240} autoComplete="off" onChange={e => setReason(e.target.value)} /></label>
+    <label>Action parameters<textarea data-testid="c82-payload" rows={9} value={payload} onChange={e => setPayload(e.target.value)} /></label>
+    <button data-testid="c82-submit" disabled={busy || reason.trim().length < 3} onClick={submit}>Submit action</button>
+  </section>;
+}
+
+export default function Championship82() {
+  const { isLoaded, isSignedIn, getToken } = useAuth();
+  const [state, setState] = useState(null);
+  const [status, setStatus] = useState("Loading…");
+  const [busy, setBusy] = useState(false);
+  const refresh = useCallback(async () => {
+    try {
+      const r = await call(getToken, "/state");
+      setState(r.body);
+      setStatus(r.ok ? "Connected to championship setup. Live execution off." : (r.body.error || `Setup unavailable (${r.status})`));
+    } catch (e) { setStatus(e.message || "Connection unavailable"); }
+  }, [getToken]);
+  useEffect(() => { if (isSignedIn) refresh(); }, [isSignedIn, refresh]);
+  const submit = async (body, error) => {
+    if (!body) return setStatus(error);
+    setBusy(true);
+    try {
+      const r = await call(getToken, "/command", { method: "POST", body: JSON.stringify(body) });
+      setStatus(r.ok ? `Saved: ${body.action}` : (r.body.error || r.body.detail?.[0]?.msg || `Refused (${r.status})`));
+      if (r.ok) await refresh();
+    } catch (e) { setStatus(e.message || "Connection unavailable"); }
+    finally { setBusy(false); }
+  };
+  if (isLoaded && !isSignedIn) return <Navigate to="/sign-in" replace />;
+  return <main className="c82" data-testid="championship-console">
+    <style>{`.c82{max-width:850px;margin:auto;padding:24px;font:16px system-ui;color:#201b37}.c82 header{background:#231c3d;color:#fff;padding:20px;border-radius:12px}.c82-card{background:#fff;border:1px solid #ddd8ea;border-radius:12px;padding:18px;margin:16px 0}.c82 label{display:block;font-weight:600;margin-top:12px}.c82 input,.c82 textarea,.c82 select{box-sizing:border-box;width:100%;padding:12px;border:1px solid #aaa3bd;border-radius:6px;font:inherit}.c82 button{background:#5630c5;color:#fff;border:0;padding:12px 18px;border-radius:6px;margin:12px 6px 0 0}.c82 button:disabled{opacity:.5}.c82 pre{white-space:pre-wrap;overflow-wrap:anywhere}`}</style>
+    <header><strong>ARGOV STUDIO / TRIALLENS</strong><h1>Championship governance setup</h1><p>Real operator actions only. Live execution is disabled.</p></header>
+    <ActionForm busy={busy} onSubmit={submit} />
+    <p role="status" data-testid="c82-status">{status}</p>
+    <section className="c82-card"><h2>Current championship records</h2>
+      <button data-testid="c82-refresh" onClick={refresh}>Refresh state</button>
+      <pre data-testid="c82-state">{state ? JSON.stringify(state, null, 2) : "Loading…"}</pre></section>
+  </main>;
+}

@@ -9,6 +9,7 @@ import AdminSecurity from "@/pages/AdminSecurity";
 import Welcome from "@/pages/Welcome";
 import Support from "@/pages/Support";
 import Governance from "@/pages/Governance";
+import Championship82 from "@/pages/Championship82";
 
 export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -120,6 +121,7 @@ function App() {
           <Route path="/operations" element={<Operations api={api} />} />
           <Route path="/reviews" element={<Governance reviewsOnly />} />
           <Route path="/governance" element={<Governance />} />
+          <Route path="/championship82" element={<Championship82 />} />
           <Route path="/signout-with-chatgpt" element={<SignOut />} />
           <Route path="/welcome" element={window.location.hash === "#manage" ? <Support /> : <Welcome />} />
           <Route path="/support" element={<Support />} />
