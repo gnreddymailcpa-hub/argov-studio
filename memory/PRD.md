@@ -225,3 +225,8 @@ Every feature maps to BUILD, CONNECT, OPERATE, GOVERN or a shared service. See P
 ## 2026-12-25 — f7c2543 TrialLens + Stage 59 hosted acceptance
 - Synced 7 changed emergent/ files onto Stage 59 preview (backup /root/backup_pre_f7c2543). Manifest 223/223.
 - Hosted API 16/16, Stage 59 regression 18/18, browser Editor390/Owner1440/768/Viewer390 pass, unseen workbook 4 of 12, Owner download, Trust Centre, suspension revocation. Zero AI (usage 24). Lint F821 fixed by 4e555a2 (2-file import, 223/223, download retest pass). Report staging/TRIALLENS_RESULTS.md
+
+## 2026-12-31 — Stage 82-D2 (66f3450) status
+- Universal Key: one approved call made (gpt-5.4-mini, id chatcmpl-F12uYNGyTvxgoTVmIG6L7g0ovbiQb, 23/4 tokens, $0.00003525, upstream api.openai.com via Emergent proxy). Evidence staging/evidence/s82d_universal_key_receipt.json. Do NOT call again.
+- Atlas provisioning BLOCKED: user skipped secure card (ATLAS_ORG_ID, ATLAS_SERVICE_ACCOUNT_CLIENT_ID/SECRET, STUDIO82_ATLAS_DB_PASSWORD). Plan: M0 free on GCP CENTRAL_US, project "ARGOV Championship", cluster argov-championship, user argov_stage82_runtime readWrite@argov_stage82_champ scoped to cluster, IP access 34.16.56.64/32 only.
+- 66f3450 not imported into /app; preflight to run from scratch copy. STUDIO82_ENABLED / STUDIO82D_RELEASE_APPROVED unset.
