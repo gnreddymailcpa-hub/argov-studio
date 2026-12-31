@@ -149,6 +149,12 @@ async def startup():
 
 
 
+@app.on_event("startup")
+async def championship_startup():
+    from triallens82.championship_recovery import startup as recover_championship
+    await recover_championship(app.state)
+
+
 @app.on_event("shutdown")
 async def shutdown():
     if hasattr(app.state, "jobs"):

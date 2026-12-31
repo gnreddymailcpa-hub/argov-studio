@@ -16,6 +16,7 @@ from core import actions, assets, governance, instructions, meter, models, relea
 from core.db import Audit, Orgs, Users, Workspaces, new_id, now_iso
 from core.identity import Identity, current_identity, same_origin
 from triallens82.atlas_scope import configuration, verified_connection
+from triallens82 import championship_recovery
 
 router = APIRouter(prefix="/api/championship82")
 PROMPT = {
@@ -61,7 +62,6 @@ async def scoped(request, ident, *, write=False):
     client = None
     try:
         oid, aid, role, pins = settings(ident)
-        require(getattr(request.app.state, "reconciled", False), "Studio not ready", 503)
         require(not request.query_params, "No query parameters accepted", 400)
         if write:
             require(same_origin(request) and request.headers.get("content-type", "").split(";")[0] == "application/json")
@@ -69,9 +69,11 @@ async def scoped(request, ident, *, write=False):
         # No provisioning against a partially migrated database.
         marker = await database.platform_settings.find_one({"key": "stage82d:schema", "value.status": "verified", "value.version": "stage82d3"})
         require(bool(marker), "Championship schema verification pending", 409)
-        require(not await gate.active(database), "Championship maintenance active", 503)
-        async with safe.lease("stage82d:management:" + oid, database=database):
-            yield database, oid, aid, role, pins
+        async with gate.request_slot(database):
+            require(await championship_recovery.ready(request.app.state, database),
+                    "Championship recovery not ready", 503)
+            async with safe.lease("stage82d:management:" + oid, database=database):
+                yield database, oid, aid, role, pins
     except HTTPException:
         raise
     except asyncio.CancelledError:
@@ -175,11 +177,12 @@ async def command(body: Command, request: Request, ident: Identity = Depends(cur
                      "fingerprint": p["fingerprint"]}, database=database), "Model configuration denied", 409)
             elif action == "billing":
                 require(role == "OWNER" and not data)
-                cap = float(os.environ["STAGING_AI_BUDGET_USD"])
+                cap_nano = championship_recovery.budget_nanousd(os.environ)
+                cap = cap_nano / 1_000_000_000
                 limit = int(os.environ["STUDIO82_MODEL_LIMIT"])
                 require(0 < cap <= 10 and 1 <= limit <= 10, "Budget outside setup limits", 409)
                 await database.platform_settings.update_one({"key": "stage82d:billing"},
-                    {"$set": {"value": {"cap_usd": cap, "attempt_limit": limit, "approved_by": actor,
+                    {"$set": {"value": {"cap_usd": cap, "cap_nanousd": cap_nano, "attempt_limit": limit, "approved_by": actor,
                                         "reason": body.reason, "at": now_iso()}}}, upsert=True)
             elif action == "publish":
                 require(role == "OWNER" and not data)
@@ -304,3 +307,22 @@ async def console(ident: Identity = Depends(current_identity)):
         f"default-src 'self'; script-src 'sha256-{digest}'; style-src 'unsafe-inline'; frame-ancestors 'none'; "
         "object-src 'none'; base-uri 'none'; form-action 'none'", "Cache-Control": "no-store",
         "Referrer-Policy": "no-referrer"})
+
+
+@router.get("/readiness")
+async def championship_readiness(request: Request, ident: Identity = Depends(current_identity)):
+    from fastapi.responses import JSONResponse
+    pins = {os.getenv("STUDIO82D_" + key + "_USER_ID") for key in ("OWNER", "REVIEWER", "SERVICE")}
+    require(ident.email_verified and bool(ident.session_id) and ident.user_id in pins)
+    client = None
+    try:
+        if not getattr(request.app.state, "stage82d_ready", False):
+            return JSONResponse({"ready": False}, status_code=503, headers={"Cache-Control": "no-store"})
+        client, database = await verified_connection(os.environ)
+        ok = await championship_recovery.ready(request.app.state, database)
+        return JSONResponse({"ready": ok}, status_code=200 if ok else 503, headers={"Cache-Control": "no-store"})
+    except Exception:
+        return JSONResponse({"ready": False}, status_code=503, headers={"Cache-Control": "no-store"})
+    finally:
+        if client is not None:
+            client.close()

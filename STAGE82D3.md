@@ -69,3 +69,9 @@ must match actual records. Turn setup switch off before runtime. Do not set
 STUDIO82D_RELEASE_APPROVED or STUDIO82_ENABLED, and do not connect TrialLens
 until operator/security acceptance and recovery gate pass. No model calls or
 clinical execution in this candidate. CPVIA live certification remains 0/11.
+
+## D4 update
+See STAGE82D4.md. The dedicated recovery candidate supersedes the earlier
+missing-recovery source blocker, but hosted verification remains required.
+Use STUDIO82D_BUDGET_USD instead of STAGING_AI_BUDGET_USD for championship
+billing and runtime cap. Operator migration authorization remains separate.

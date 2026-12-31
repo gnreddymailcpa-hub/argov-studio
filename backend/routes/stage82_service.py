@@ -1,5 +1,6 @@
 """Private TrialLens workload adapter to existing Studio governance; no substitute policy engine."""
 import asyncio, base64, json, os, uuid
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Request
@@ -10,6 +11,7 @@ from core.authz import load_org
 from core.db import Users, new_id
 from triallens82.atlas_scope import configuration, verified_connection
 from triallens82 import protocol as proto
+from triallens82 import championship_recovery
 from triallens82.stage81_catalog import CATALOG
 from triallens82.stage80_analysis import MAX_BYTES, load_study, quality, safety, population
 from triallens82.stage80_revision import compare_studies
@@ -43,11 +45,12 @@ async def identity(cfg, database):
     ensure(not error and member and member['role']=='Editor','SERVICE_MEMBERSHIP_NOT_APPROVED')
     return org,ident,member
 
+@asynccontextmanager
 async def signed_request(request,path):
     client=None
     try:
         cfg=settings()
-        ensure(getattr(request.app.state,'reconciled',False),'STUDIO_NOT_READY')
+        ensure(getattr(request.app.state,'stage82d_ready',False),'CHAMPIONSHIP_NOT_READY')
         ensure(request.headers.get('content-type','').split(';')[0]=='application/json','INVALID_CONTENT_TYPE')
         body=bytearray()
         async for part in request.stream():
@@ -59,19 +62,31 @@ async def signed_request(request,path):
         ensure(isinstance(payload,dict),'INVALID_REQUEST')
         # Authenticate the caller before connecting; verify the isolated database on every run.
         client,database=await verified_connection(os.environ)
-        ensure(not await gate.active(database),'CHAMPIONSHIP_MAINTENANCE_ACTIVE')
-        # Mongo unique _id reserves nonce before any model/tool work, even on failure.
-        await database.stage82_requests.insert_one({'_id':nonce,'body_sha256':proto.digest(raw),'received':datetime.now(timezone.utc)})
-        return cfg,nonce,payload,client,database
-    except DuplicateKeyError:
-        if client is not None:client.close()
-        raise HTTPException(409,'Replay rejected') from None
-    except asyncio.CancelledError:
-        if client is not None:client.close()
+        # Register the entire authenticated request: recovery cannot reconcile a live hold.
+        async with gate.request_slot(database):
+            ensure(await championship_recovery.ready(request.app.state,database),'CHAMPIONSHIP_NOT_READY')
+            nonce=proto.verify(proto.secret('STUDIO82_REQUEST_KEY'),path,request.headers,raw)
+            # Mongo unique _id reserves nonce before any model/tool work, even on failure.
+            try:
+                await database.stage82_requests.insert_one({'_id':nonce,'body_sha256':proto.digest(raw),
+                    'received':datetime.now(timezone.utc),'state':'running'})
+            except DuplicateKeyError:
+                raise HTTPException(409,'Replay rejected') from None
+            try:
+                yield cfg,nonce,payload,database
+            except BaseException:
+                # Cancellation or failed finalization keeps the journal recoverable.
+                try:await championship_recovery.finish_nonce(database,nonce,'interrupted')
+                except Exception:pass
+                raise
+            else:
+                await championship_recovery.finish_nonce(database,nonce,'finished')
+    except (HTTPException,asyncio.CancelledError):
         raise
     except Exception:
-        if client is not None:client.close()
         raise HTTPException(403,'Stage 82 service unavailable or request unauthorized') from None
+    finally:
+        if client is not None:client.close()
 
 def reply(path,nonce,result):
     body=proto.encode(result)
@@ -94,8 +109,9 @@ class Runtime:
         ensure(len({owner,reviewer,self.cfg['SERVICE_USER_ID']})==3,'INDEPENDENT_REVIEW_REQUIRED')
         for uid in (owner,reviewer):
             ensure(await self.database.memberships.find_one({'org_id':self.cfg['ORG_ID'],'user_id':uid,'role':'Owner','suspended':{'$ne':True}}),'OWNER_NOT_ACTIVE')
+        self.cap_nanousd=championship_recovery.budget_nanousd(os.environ)
         billing=await self.database.platform_settings.find_one({'key':'stage82d:billing','value.approved_by':owner,
-                    'value.cap_usd':float(os.environ['STAGING_AI_BUDGET_USD']),'value.attempt_limit':int(self.cfg['MODEL_LIMIT'])})
+                    'value.cap_nanousd':self.cap_nanousd,'value.attempt_limit':int(self.cfg['MODEL_LIMIT'])})
         ensure(billing,'BILLING_APPROVAL_NOT_VERIFIED')
         self.org,self.ident,self.member=await identity(self.cfg, database=self.database)
         self.route=await models.active(self.scope, database=self.database)
@@ -190,7 +206,7 @@ class Runtime:
         await self.database.stage82_budget.update_one({'_id':budget},{'$setOnInsert':{'attempts':0}},upsert=True)
         if not (await self.database.stage82_budget.update_one({'_id':budget,'attempts':{'$lt':int(self.cfg['MODEL_LIMIT'])}},{'$inc':{'attempts':1}})).modified_count:
             raise Hold('LIFETIME_MODEL_BUDGET_EXHAUSTED')
-        ticket=await meter.reserve(self.scope,self.org['name'],body,30,round(float(os.environ['STAGING_AI_BUDGET_USD'])*1e9),
+        ticket=await meter.reserve(self.scope,self.org['name'],body,30,self.cap_nanousd,
                                   self.route.get('rates'),ctx['model'], database=self.database)
         ensure(not ticket.get('error'),'STUDIO_USAGE_BUDGET_DENIED')
         reserved=False;dispatched=False
@@ -284,17 +300,16 @@ async def execute(cfg,nonce,body,database):
 @router.post('/status')
 async def status(request:Request):
     path='/api/internal/triallens82/status'
-    cfg,nonce,body,client,database=await signed_request(request,path)
-    try:
-        ensure(body=={'trial_org':cfg['TRIAL_ORG']},'SCOPE_MISMATCH')
-        rt=Runtime(cfg,nonce,database);await rt.init()
-        result={'configured':True,'reason':'STUDIO_CONFIGURATION_PRESENT_NOT_CERTIFIED','mode':'live-only'}
-    except Exception:result={'configured':False,'reason':'STUDIO_OPERATOR_PREREQUISITES_NOT_MET'}
-    finally:client.close()
-    return reply(path,nonce,result)
+    async with signed_request(request,path) as (cfg,nonce,body,database):
+        try:
+            ensure(body=={'trial_org':cfg['TRIAL_ORG']},'SCOPE_MISMATCH')
+            rt=Runtime(cfg,nonce,database);await rt.init()
+            result={'configured':True,'reason':'STUDIO_CONFIGURATION_PRESENT_NOT_CERTIFIED','mode':'live-only'}
+        except Exception:result={'configured':False,'reason':'STUDIO_OPERATOR_PREREQUISITES_NOT_MET'}
+        return reply(path,nonce,result)
 
 @router.post('/run')
 async def run(request:Request):
-    path='/api/internal/triallens82/run';cfg,nonce,body,client,database=await signed_request(request,path)
-    try:return reply(path,nonce,await execute(cfg,nonce,body,database))
-    finally:client.close()
+    path='/api/internal/triallens82/run'
+    async with signed_request(request,path) as (cfg,nonce,body,database):
+        return reply(path,nonce,await execute(cfg,nonce,body,database))
