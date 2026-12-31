@@ -20,8 +20,8 @@ class Boundary(BaseModel):
     mode: Literal["any", "customer", "local"]
 
 
-async def policy(scope):
-    return await Settings.get("boundary:"+scope, dict(revision=0, provider="", region="", mode="any"))
+async def policy(scope, *, database=None):
+    return await Settings.get("boundary:"+scope, dict(revision=0, provider="", region="", mode="any"), database=database)
 
 
 def permits(rule, profile):
@@ -36,20 +36,21 @@ def loopback(url):
     return urlsplit(url).hostname in ("127.0.0.1", "::1", "localhost")
 
 
-async def update(scope, actor, body, profiles):
+async def update(scope, actor, body, profiles, *, database=None):
+    database = db if database is None else database
     value = body.model_dump()
     if body.region == "unspecified" or not any(permits(value,p) for p in profiles):
         return False
     value.update(revision=body.revision+1, actor=actor, time=now_iso())
     try:
-        result = await db.platform_settings.update_one(
+        result = await database.platform_settings.update_one(
             {"key":"boundary:"+scope,"value.revision":body.revision},
             {"$set":{"value":value}}, upsert=body.revision==0)
     except DuplicateKeyError:
         return False
     if not result.modified_count and not result.upserted_id:
         return False
-    await Audit.log(scope, actor, "model_boundary", json.dumps(value))
+    await Audit.log(scope, actor, "model_boundary", json.dumps(value), database=database)
     return True
 
 

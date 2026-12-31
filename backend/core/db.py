@@ -127,82 +127,95 @@ WORKSPACE_CHILDREN = {"agents", "knowledge_docs", "teams", "custom_skills", "act
 WORKSPACE_LISTS = {"docs": "knowledge_docs", "teams": "teams", "custom": "custom_skills", "events": "activity_events", "logs": "tool_logs"}
 
 
-async def _backfill_child_versions():
+async def _backfill_child_versions(*, database=None):
     # One-time: rows written before versioned saves get their workspace's current version.
+    database = db if database is None else database
     for coll in WORKSPACE_CHILDREN:
-        for wid in await db[coll].distinct("workspace_id", {"version": {"$exists": False}}):
-            ws = await db.workspaces.find_one({"workspace_id": wid})
+        for wid in await database[coll].distinct("workspace_id", {"version": {"$exists": False}}):
+            ws = await database.workspaces.find_one({"workspace_id": wid})
             if ws:
-                await db[coll].update_many({"workspace_id": wid, "version": {"$exists": False}}, {"$set": {"version": ws["version"]}})
+                await database[coll].update_many({"workspace_id": wid, "version": {"$exists": False}}, {"$set": {"version": ws["version"]}})
 
 
-async def ensure_schema():
-    existing = set(await db.list_collection_names())
+async def ensure_schema(*, database=None, seed_default_model=True):
+    database = db if database is None else database
+    existing = set(await database.list_collection_names())
     if "agents" in existing:
-        await _backfill_child_versions()
+        await _backfill_child_versions(database=database)
     for name, (validator, indexes) in COLLECTIONS.items():
         if name in existing:
-            await db.command({"collMod": name, "validator": validator, "validationLevel": "strict"})
+            await database.command({"collMod": name, "validator": validator, "validationLevel": "strict"})
         else:
             try:
-                await db.create_collection(name, validator=validator)
+                await database.create_collection(name, validator=validator)
             except CollectionInvalid:
                 pass
-        if name in WORKSPACE_CHILDREN and "ws_pos" in await db[name].index_information():
-            await db[name].drop_index("ws_pos")  # replaced by the versioned index
-        await db[name].create_indexes(indexes)
-    await db.restore_journal.create_index("state", name="state")
-    await db.model_registry.update_one({"model_id": "openai:gpt-4.1-mini"}, {"$setOnInsert": {"model_id": "openai:gpt-4.1-mini", "provider": "openai", "name": "gpt-4.1-mini",
-                                                                                                "status": "approved", "created_at": now_iso()}}, upsert=True)
+        if name in WORKSPACE_CHILDREN and "ws_pos" in await database[name].index_information():
+            await database[name].drop_index("ws_pos")  # replaced by the versioned index
+        await database[name].create_indexes(indexes)
+    await database.restore_journal.create_index("state", name="state")
+    # Championship schemas never implicitly approve the legacy default.
+    if seed_default_model and not database.name.startswith("argov_stage82_"):
+        await database.model_registry.update_one({"model_id": "openai:gpt-4.1-mini"}, {"$setOnInsert": {"model_id": "openai:gpt-4.1-mini", "provider": "openai", "name": "gpt-4.1-mini",
+                                                                                                    "status": "approved", "created_at": now_iso()}}, upsert=True)
 
 
 # ---------- repositories ----------
 class Users:
     @staticmethod
-    async def get(user_id):
-        return await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    async def get(user_id, *, database=None):
+        database = db if database is None else database
+        return await database.users.find_one({"user_id": user_id}, {"_id": 0})
 
     @staticmethod
-    async def upsert(user_id, email, verified, env):
-        return await db.users.find_one_and_update(
+    async def upsert(user_id, email, verified, env, *, database=None):
+        database = db if database is None else database
+        return await database.users.find_one_and_update(
             {"user_id": user_id},
             {"$set": {"email": email, "email_verified": verified, "env": env, "updated_at": now_iso()},
              "$setOnInsert": {"user_id": user_id, "platform_role": "user", "created_at": now_iso()}},
             upsert=True, projection={"_id": 0}, return_document=ReturnDocument.AFTER)
 
     @staticmethod
-    async def set_role(user_id, role):
-        await db.users.update_one({"user_id": user_id}, {"$set": {"platform_role": role}})
+    async def set_role(user_id, role, *, database=None):
+        database = db if database is None else database
+        await database.users.update_one({"user_id": user_id}, {"$set": {"platform_role": role}})
 
 
 class Orgs:
     @staticmethod
-    async def create(org: dict, owner: dict):
-        await db.organizations.insert_one({**org})
-        await db.memberships.insert_one({"org_id": org["org_id"], "user_id": owner["user_id"], "email": owner["email"], "role": "Owner", "created_at": now_iso()})
-        await db.workspaces.insert_one({"workspace_id": "org-" + org["org_id"], "scope_type": "org", "org_id": org["org_id"], "version": new_id(), "prefs": {}})
+    async def create(org: dict, owner: dict, *, database=None):
+        database = db if database is None else database
+        await database.organizations.insert_one({**org})
+        await database.memberships.insert_one({"org_id": org["org_id"], "user_id": owner["user_id"], "email": owner["email"], "role": "Owner", "created_at": now_iso()})
+        await database.workspaces.insert_one({"workspace_id": "org-" + org["org_id"], "scope_type": "org", "org_id": org["org_id"], "version": new_id(), "prefs": {}})
 
     @staticmethod
-    async def get(org_id):
-        return await db.organizations.find_one({"org_id": org_id}, {"_id": 0})
+    async def get(org_id, *, database=None):
+        database = db if database is None else database
+        return await database.organizations.find_one({"org_id": org_id}, {"_id": 0})
 
     @staticmethod
-    async def update(org_id, fields):
-        await db.organizations.update_one({"org_id": org_id}, {"$set": fields})
+    async def update(org_id, fields, *, database=None):
+        database = db if database is None else database
+        await database.organizations.update_one({"org_id": org_id}, {"$set": fields})
 
     @staticmethod
-    async def membership(org_id, user_id):
-        return await db.memberships.find_one({"org_id": org_id, "user_id": user_id}, {"_id": 0})
+    async def membership(org_id, user_id, *, database=None):
+        database = db if database is None else database
+        return await database.memberships.find_one({"org_id": org_id, "user_id": user_id}, {"_id": 0})
 
     @staticmethod
-    async def members(org_id):
-        return await db.memberships.find({"org_id": org_id}, {"_id": 0}).sort("created_at", 1).to_list(200)
+    async def members(org_id, *, database=None):
+        database = db if database is None else database
+        return await database.memberships.find({"org_id": org_id}, {"_id": 0}).sort("created_at", 1).to_list(200)
 
     @staticmethod
-    async def for_user(user_id):
-        ms = await db.memberships.find({"user_id": user_id}, {"_id": 0, "org_id": 1}).to_list(500)
+    async def for_user(user_id, *, database=None):
+        database = db if database is None else database
+        ms = await database.memberships.find({"user_id": user_id}, {"_id": 0, "org_id": 1}).to_list(500)
         ids = [m["org_id"] for m in ms]
-        orgs = await db.organizations.find({"org_id": {"$in": ids}}, {"_id": 0, "org_id": 1, "name": 1}).sort("org_id", 1).to_list(500)
+        orgs = await database.organizations.find({"org_id": {"$in": ids}}, {"_id": 0, "org_id": 1, "name": 1}).sort("org_id", 1).to_list(500)
         return orgs
 
 
@@ -210,19 +223,21 @@ class Workspaces:
     """Splits the UI's workspace document into normalized collections and reassembles it."""
 
     @staticmethod
-    async def meta(workspace_id):
-        return await db.workspaces.find_one({"workspace_id": workspace_id}, {"_id": 0})
+    async def meta(workspace_id, *, database=None):
+        database = db if database is None else database
+        return await database.workspaces.find_one({"workspace_id": workspace_id}, {"_id": 0})
 
     @staticmethod
-    async def load(workspace_id):
-        ws = await Workspaces.meta(workspace_id)
+    async def load(workspace_id, *, database=None):
+        database = db if database is None else database
+        ws = await Workspaces.meta(workspace_id, database=database)
         if not ws or not ws.get("saved"):
             return ws, None
         live = {"workspace_id": workspace_id, "version": ws["version"]}
-        agents = await db.agents.find(live, {"_id": 0}).sort("position", 1).to_list(5000)
+        agents = await database.agents.find(live, {"_id": 0}).sort("position", 1).to_list(5000)
         data = {"agents": [a["config"] for a in agents]}
         for key, coll in WORKSPACE_LISTS.items():
-            rows = await db[coll].find(live, {"_id": 0}).sort("position", 1).to_list(5000)
+            rows = await database[coll].find(live, {"_id": 0}).sort("position", 1).to_list(5000)
             if rows or key in ws.get("keys", []):
                 data[key] = [r["payload"] for r in rows]
         if ws.get("prefs") is not None and "prefs" in ws.get("keys", []):
@@ -230,98 +245,110 @@ class Workspaces:
         return ws, data
 
     @staticmethod
-    async def save(workspace_id, expected_version, data, scope_type, org_id=None, owner_id=None):
+    async def save(workspace_id, expected_version, data, scope_type, org_id=None, owner_id=None, *, database=None):
         """Stage rows under a new version, then compare-and-swap the workspace version.
         Readers only see rows of the committed version, so a failed or losing save never mixes data."""
+        database = db if database is None else database
         version = new_id()
-        await db.agents.insert_many([{"workspace_id": workspace_id, "version": version, "org_id": org_id, "owner_id": owner_id, "position": i,
+        await database.agents.insert_many([{"workspace_id": workspace_id, "version": version, "org_id": org_id, "owner_id": owner_id, "position": i,
                                       "name": str(a.get("nameInput", "")), "goal": str(a.get("goal", "")), "published": bool(a.get("published")),
                                       "config": a, "updated_at": now_iso()} for i, a in enumerate(data["agents"])]) if data["agents"] else None
         for key, coll in WORKSPACE_LISTS.items():
             items = [x for x in (data.get(key) or []) if isinstance(x, dict)]
             if items:
-                await db[coll].insert_many([{"workspace_id": workspace_id, "version": version, "position": i, "payload": x} for i, x in enumerate(items)])
+                await database[coll].insert_many([{"workspace_id": workspace_id, "version": version, "position": i, "payload": x} for i, x in enumerate(items)])
         meta = {"version": version, "saved": True, "prefs": data.get("prefs") or {}, "keys": list(data.keys()), "updated_at": now_iso()}
         committed = False
         if expected_version:
-            committed = bool(await db.workspaces.find_one_and_update({"workspace_id": workspace_id, "version": expected_version}, {"$set": meta}))
+            committed = bool(await database.workspaces.find_one_and_update({"workspace_id": workspace_id, "version": expected_version}, {"$set": meta}))
         else:
-            committed = bool(await db.workspaces.find_one_and_update({"workspace_id": workspace_id, "saved": {"$ne": True}}, {"$set": meta}))
-            if not committed and not await Workspaces.meta(workspace_id):
+            committed = bool(await database.workspaces.find_one_and_update({"workspace_id": workspace_id, "saved": {"$ne": True}}, {"$set": meta}))
+            if not committed and not await Workspaces.meta(workspace_id, database=database):
                 try:
-                    await db.workspaces.insert_one({"workspace_id": workspace_id, "scope_type": scope_type, "org_id": org_id, "owner_id": owner_id, **meta})
+                    await database.workspaces.insert_one({"workspace_id": workspace_id, "scope_type": scope_type, "org_id": org_id, "owner_id": owner_id, **meta})
                     committed = True
                 except Exception:
                     committed = False
         # Clean up superseded rows (committed) or this save's staged rows (rejected); narrowly filtered by workspace.
         stale = {"workspace_id": workspace_id, "version": expected_version or "__none__"} if committed else {"workspace_id": workspace_id, "version": version}
         for coll in WORKSPACE_CHILDREN:
-            await db[coll].delete_many(stale)
+            await database[coll].delete_many(stale)
         return version if committed else None
 
 
 class Ledgers:
     @staticmethod
-    async def get(scope):
-        return await db.usage_ledgers.find_one({"scope": scope}, {"_id": 0})
+    async def get(scope, *, database=None):
+        database = db if database is None else database
+        return await database.usage_ledgers.find_one({"scope": scope}, {"_id": 0})
 
     @staticmethod
-    async def create(doc):
+    async def create(doc, *, database=None):
+        database = db if database is None else database
         try:
-            await db.usage_ledgers.insert_one({**doc})
+            await database.usage_ledgers.insert_one({**doc})
             return True
         except Exception:
             return False
 
     @staticmethod
-    async def cas(scope, version, doc):
-        res = await db.usage_ledgers.find_one_and_replace({"scope": scope, "version": version}, doc)
+    async def cas(scope, version, doc, *, database=None):
+        database = db if database is None else database
+        res = await database.usage_ledgers.find_one_and_replace({"scope": scope, "version": version}, doc)
         return res is not None
 
     @staticmethod
-    async def add_event(event):
+    async def add_event(event, *, database=None):
         """Idempotent per reservation id, so a retried settlement can never record (or charge) twice."""
-        await db.usage_events.update_one({"event_id": event["event_id"]}, {"$setOnInsert": {**event}}, upsert=True)
+        database = db if database is None else database
+        await database.usage_events.update_one({"event_id": event["event_id"]}, {"$setOnInsert": {**event}}, upsert=True)
 
     @staticmethod
-    async def update_event(event_id, fields):
-        await db.usage_events.update_one({"event_id": event_id}, {"$set": fields})
+    async def update_event(event_id, fields, *, database=None):
+        database = db if database is None else database
+        await database.usage_events.update_one({"event_id": event_id}, {"$set": fields})
 
     @staticmethod
-    async def history(scope, limit=200):
-        return await db.usage_events.find({"scope": scope, "state": {"$nin": ["InFlight", "Cancelled"]}}, {"_id": 0, "adjustment": 0, "adjust_budget_applied": 0, "scope": 0, "name": 0, "delta": 0, "budget_applied": 0, "pending_usage": 0, "pending_state": 0, "rates": 0, "hold_cost": 0, "month": 0}).sort("time", -1).to_list(limit)
+    async def history(scope, limit=200, *, database=None):
+        database = db if database is None else database
+        return await database.usage_events.find({"scope": scope, "state": {"$nin": ["InFlight", "Cancelled"]}}, {"_id": 0, "adjustment": 0, "adjust_budget_applied": 0, "scope": 0, "name": 0, "delta": 0, "budget_applied": 0, "pending_usage": 0, "pending_state": 0, "rates": 0, "hold_cost": 0, "month": 0}).sort("time", -1).to_list(limit)
 
     @staticmethod
-    async def budget_reserve(amount, cap):
+    async def budget_reserve(amount, cap, *, database=None):
         """Atomically adds to the platform-wide committed+outstanding AI spend if it stays within cap."""
-        await db.platform_settings.update_one({"key": "ai_budget"}, {"$setOnInsert": {"key": "ai_budget", "value": {"reserved": await Ledgers.platform_spend()}}}, upsert=True)
-        res = await db.platform_settings.find_one_and_update({"key": "ai_budget", "value.reserved": {"$lte": cap - amount}}, {"$inc": {"value.reserved": amount}})
+        database = db if database is None else database
+        await database.platform_settings.update_one({"key": "ai_budget"}, {"$setOnInsert": {"key": "ai_budget", "value": {"reserved": await Ledgers.platform_spend(database=database)}}}, upsert=True)
+        res = await database.platform_settings.find_one_and_update({"key": "ai_budget", "value.reserved": {"$lte": cap - amount}}, {"$inc": {"value.reserved": amount}})
         return res is not None
 
     @staticmethod
-    async def budget_adjust(delta):
-        await db.platform_settings.update_one({"key": "ai_budget"}, {"$inc": {"value.reserved": delta}})
+    async def budget_adjust(delta, *, database=None):
+        database = db if database is None else database
+        await database.platform_settings.update_one({"key": "ai_budget"}, {"$inc": {"value.reserved": delta}})
 
     @staticmethod
-    async def platform_spend():
-        rows = await db.usage_events.aggregate([{"$group": {"_id": None, "cost": {"$sum": "$cost"}}}]).to_list(1)
+    async def platform_spend(*, database=None):
+        database = db if database is None else database
+        rows = await database.usage_events.aggregate([{"$group": {"_id": None, "cost": {"$sum": "$cost"}}}]).to_list(1)
         return rows[0]["cost"] if rows else 0
 
 
 class ReleaseStore:
     @staticmethod
-    async def read(scope):
-        return await db.platform_settings.find_one({"key": "models:"+scope}) or {}
+    async def read(scope, *, database=None):
+        database = db if database is None else database
+        return await database.platform_settings.find_one({"key": "models:"+scope}) or {}
 
     @staticmethod
-    async def eligible(scope):
+    async def eligible(scope, *, database=None):
+        database = db if database is None else database
         query = dict(workspace_id=scope, asset_type="agent", lifecycle_status="published",
                      operational_status="active", risk_class={"$ne": "prohibited"})
-        ws = await db.workspaces.find_one({"workspace_id":scope, "saved":True}, {"version":1})
+        ws = await database.workspaces.find_one({"workspace_id":scope, "saved":True}, {"version":1})
         if not ws:
             return
-        agents = await db.assets.find(query).limit(1000).to_list(1000)
-        configs = db.agents.find({"workspace_id":scope, "version":ws["version"],
+        agents = await database.assets.find(query).limit(1000).to_list(1000)
+        configs = database.agents.find({"workspace_id":scope, "version":ws["version"],
                                   "config.agentId":{"$in":[a["asset_id"] for a in agents]}},
                                  {"config.agentId":1, "config.published":1})
         snapshots = {r["config"]["agentId"]:r["config"].get("published") async for r in configs}
@@ -329,16 +356,18 @@ class ReleaseStore:
             yield agent, snapshots.get(agent["asset_id"])
 
     @staticmethod
-    async def registered(mid):
-        return await db.model_registry.find_one({"model_id":mid})
+    async def registered(mid, *, database=None):
+        database = db if database is None else database
+        return await database.model_registry.find_one({"model_id":mid})
 
     @staticmethod
-    async def replace(scope, doc, route, state, route_revision, revision):
+    async def replace(scope, doc, route, state, route_revision, revision, *, database=None):
         # Unique key serializes first enrollment against AI Costs.
+        database = db if database is None else database
         guard = {"key":"models:"+scope, "value.revision":route_revision,
                  "release.revision":revision if "release" in doc else {"$exists":False}}
         try:
-            result = await db.platform_settings.update_one(
+            result = await database.platform_settings.update_one(
                 guard, {"$set":{"release":state, "value":route}}, upsert=not doc)
             return bool(result.modified_count or result.upserted_id)
         except DuplicateKeyError:
@@ -347,8 +376,9 @@ class ReleaseStore:
 
 class Settings:
     @staticmethod
-    async def get(key, default):
-        doc = await db.platform_settings.find_one({"key": key}, {"_id": 0})
+    async def get(key, default, *, database=None):
+        database = db if database is None else database
+        doc = await database.platform_settings.find_one({"key": key}, {"_id": 0})
         return doc["value"] if doc else default
 
 
@@ -356,16 +386,19 @@ class Audit:
     """Append-only: no update or delete helpers exist."""
 
     @staticmethod
-    async def log(scope, actor, action, detail="", subject=None):
-        await db.audit_log.insert_one({"event_id": new_id(), "time": now_iso(), "scope": scope, "actor": actor, "action": action, "detail": str(detail)[:254], "subject": subject})
+    async def log(scope, actor, action, detail="", subject=None, *, database=None):
+        database = db if database is None else database
+        await database.audit_log.insert_one({"event_id": new_id(), "time": now_iso(), "scope": scope, "actor": actor, "action": action, "detail": str(detail)[:254], "subject": subject})
 
     @staticmethod
-    async def for_subject(scope, subject, limit=100):
-        return await db.audit_log.find({"scope": scope, "subject": subject}, {"_id": 0}).sort("time", -1).to_list(limit)
+    async def for_subject(scope, subject, limit=100, *, database=None):
+        database = db if database is None else database
+        return await database.audit_log.find({"scope": scope, "subject": subject}, {"_id": 0}).sort("time", -1).to_list(limit)
 
     @staticmethod
-    async def recent(scope, limit=200):
-        return await db.audit_log.find({"scope": scope}, {"_id": 0}).sort("time", -1).to_list(limit)
+    async def recent(scope, limit=200, *, database=None):
+        database = db if database is None else database
+        return await database.audit_log.find({"scope": scope}, {"_id": 0}).sort("time", -1).to_list(limit)
 
 
 class MfaStore:

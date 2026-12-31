@@ -50,8 +50,9 @@ def _matches(cond: dict, ctx: dict) -> bool:
     return True
 
 
-async def apply_policies(ctx, d):
-    pols = await db.governance_policies.find({"tenant_id": {"$in": [ctx["tenant_id"], "platform"]}, "enabled": True}, {"_id": 0}).sort("priority", 1).to_list(501)
+async def apply_policies(ctx, d, *, database=None):
+    database = db if database is None else database
+    pols = await database.governance_policies.find({"tenant_id": {"$in": [ctx["tenant_id"], "platform"]}, "enabled": True}, {"_id": 0}).sort("priority", 1).to_list(501)
     if len(pols) > 500:
         d.add("DENY", "Too many active policies. Contact an owner.")
     matched = [p for p in pols if _matches(p["conditions"], ctx)]
@@ -60,12 +61,13 @@ async def apply_policies(ctx, d):
     ctx["policy_fingerprint"] = _hash(sorted((p["policy_id"], p["version"]) for p in matched))
 
 
-async def evaluate(ctx: dict, consume: bool = True, *, check_only=False) -> tuple[Decision, dict | None]:
+async def evaluate(ctx: dict, consume: bool = True, *, check_only=False, database=None) -> tuple[Decision, dict | None]:
     """ctx: tenant_id, workspace_id, user_id, role, kind (Chat|Workflow|Team|Builder|Publish), asset_id, model, tool, tool_args,
     tools_offered, input_hash, estimated_cost_usd. Authorization uses the immutable asset id only."""
+    database = db if database is None else database
     d = Decision()
     from core.models import active
-    route = await active(ctx["tenant_id"])
+    route = await active(ctx["tenant_id"], database=database)
     if not route or ctx.get("route_revision", route["revision"]) != route["revision"]:
         d.add("DENY", "Model policy changed or unavailable. Check AI Costs.")
         return d, None
@@ -85,7 +87,7 @@ async def evaluate(ctx: dict, consume: bool = True, *, check_only=False) -> tupl
         if not ctx.get("asset_id"):
             d.add("DENY", "Save this agent (or assign a saved agent to this team role) before running it.")
             return d, None
-        agent = await assets.get(ctx["asset_id"], ctx["workspace_id"])
+        agent = await assets.get(ctx["asset_id"], ctx["workspace_id"], database=database)
         if not agent or agent["asset_type"] != "agent":
             d.add("DENY", "This agent is not registered in this workspace. Save it, then retry.")
             return d, None
@@ -127,27 +129,27 @@ async def evaluate(ctx: dict, consume: bool = True, *, check_only=False) -> tupl
             d.add("REQUIRE_APPROVAL", "High-risk agents need approval before publishing.")
     if ctx.get("route_review"):
         d.add("REQUIRE_APPROVAL","Independent owner approval required for this saved route.")
-    model = await db.model_registry.find_one({"model_id": ctx["model"]})
+    model = await database.model_registry.find_one({"model_id": ctx["model"]})
     if not model or model["status"] != "approved":
         d.add("DENY", f"Model {ctx['model']} is not approved on this platform.")
         return d, agent
-    await apply_policies(ctx, d)
+    await apply_policies(ctx, d, database=database)
     if route.get("boundary"):
         ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], "boundary", route["boundary"]])
     if route["revision"]:
         ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], route["revision"], ctx["model"], route["region"]])
     from core.responsibility import enforce
-    revisions = await enforce(ctx, agent, route, d)
+    revisions = await enforce(ctx, agent, route, d, database=database)
     if ctx.get("inference"):
         from core import releases
-        if not await releases.check(ctx, route):
+        if not await releases.check(ctx, route, database=database):
             d.add("DENY", "Model release paused or changed. Use an approved published agent or request release review.")
         if ctx.get("release_evidence"):
             revisions.append(("release", ctx["release_evidence"]))
     if revisions:
         ctx["policy_fingerprint"] = _hash([ctx["policy_fingerprint"], revisions])
     if d.effect == "REQUIRE_APPROVAL" and not check_only:
-        await _approval_gate(d, ctx, agent, consume)
+        await _approval_gate(d, ctx, agent, consume, database=database)
     return d, agent
 
 
@@ -160,47 +162,51 @@ def binding(ctx, agent) -> dict:
             "tool_args_hash": _hash(ctx.get("tool_args")) if ctx.get("tool") else None, "input_hash": ctx["input_hash"], "policy_fingerprint": ctx.get("policy_fingerprint")}
 
 
-async def expire_approvals(tenant_id=None):
+async def expire_approvals(tenant_id=None, *, database=None):
     """Pending and approved-but-unused requests past their expiry become Expired (never consumable)."""
+    database = db if database is None else database
     q = {"status": {"$in": ["pending", "approved"]}, "expires_at": {"$lte": datetime.now(timezone.utc)}, **({"tenant_id": tenant_id} if tenant_id else {})}
-    await db.approval_requests.update_many(q, {"$set": {"status": "expired"}})
+    await database.approval_requests.update_many(q, {"$set": {"status": "expired"}})
 
 
-async def consume_grant(grant_id, *, actor=None) -> bool:
+async def consume_grant(grant_id, *, actor=None, database=None) -> bool:
+    database = db if database is None else database
     query = {"approval_id": grant_id, "status": "approved", "expires_at": {"$gt": datetime.now(timezone.utc)}}
     changes = {"status": "used", "used_at": now_iso()}
     if actor is not None:
         query.update(requested_by=actor["user_id"], tenant_id=actor["tenant_id"])
         changes.update(used_by=actor["email"], used_by_id=actor["user_id"])
-    res = await db.approval_requests.find_one_and_update(query, {"$set": changes})
+    res = await database.approval_requests.find_one_and_update(query, {"$set": changes})
     return res is not None
 
 
-async def release_grant(grant_id):
+async def release_grant(grant_id, *, database=None):
     """Returns a grant consumed by a save that did not commit; an expired grant stays used."""
-    await db.approval_requests.update_one({"approval_id": grant_id, "status": "used", "expires_at": {"$gt": datetime.now(timezone.utc)}},
+    database = db if database is None else database
+    await database.approval_requests.update_one({"approval_id": grant_id, "status": "used", "expires_at": {"$gt": datetime.now(timezone.utc)}},
                                           {"$set": {"status": "approved"}, "$unset": {"used_at": "", "used_by": "", "used_by_id": ""}})
 
 
-async def _approval_gate(d: Decision, ctx, agent, consume=True):
+async def _approval_gate(d: Decision, ctx, agent, consume=True, *, database=None):
     """Only an approved, unexpired, single-use grant with an identical binding lets execution continue."""
+    database = db if database is None else database
     b = binding(ctx, agent)
     bh = _hash(b)
     now = datetime.now(timezone.utc)
-    await expire_approvals(ctx["tenant_id"])
+    await expire_approvals(ctx["tenant_id"], database=database)
     if consume:
-        grant = await db.approval_requests.find_one_and_update({"binding_hash": bh, "status": "approved", "expires_at": {"$gt": now}},
+        grant = await database.approval_requests.find_one_and_update({"binding_hash": bh, "status": "approved", "expires_at": {"$gt": now}},
                                                                {"$set": {"status": "used", "used_at": now_iso()}}, return_document=ReturnDocument.AFTER)
     else:
-        grant = await db.approval_requests.find_one({"binding_hash": bh, "status": "approved", "expires_at": {"$gt": now}})
+        grant = await database.approval_requests.find_one({"binding_hash": bh, "status": "approved", "expires_at": {"$gt": now}})
     if grant:
         if ctx.get("capability") or ctx.get("route_review"):
             approver = grant.get("decided_by_id")
-            member = await db.memberships.find_one({"org_id": ctx["tenant_id"][4:], "user_id": approver,
+            member = await database.memberships.find_one({"org_id": ctx["tenant_id"][4:], "user_id": approver,
                                                     "role": "Owner", "suspended": {"$ne": True}}) if approver else None
             if not member or approver == ctx["user_id"]:
                 d.add("DENY", "Independent owner access changed. Request a new review.")
-                await db.approval_requests.update_one({"approval_id": grant["approval_id"], "status":"approved"},
+                await database.approval_requests.update_one({"approval_id": grant["approval_id"], "status":"approved"},
                                                       {"$set":{"status":"invalidated"}})
                 return
         d.effect = "MONITOR"
@@ -208,17 +214,17 @@ async def _approval_gate(d: Decision, ctx, agent, consume=True):
         d.approval_id = grant["approval_id"]
         d.grant_id = None if consume else grant["approval_id"]
         return
-    pending = await db.approval_requests.find_one({"binding_hash": bh, "status": "pending"})
+    pending = await database.approval_requests.find_one({"binding_hash": bh, "status": "pending"})
     if pending:
         d.approval_id = pending["approval_id"]
         return
-    who = await eligible_approvers(ctx["tenant_id"], ctx["user_id"], allow_fallback=not (ctx.get("capability") or ctx.get("route_review")))
+    who = await eligible_approvers(ctx["tenant_id"], ctx["user_id"], allow_fallback=not (ctx.get("capability") or ctx.get("route_review")), database=database)
     if not who:
         d.add("DENY", "Approval is required but no independent approver exists here. Invite a second owner to this organization "
                       "(personal workspaces cannot approve their own agents) and run it again.")
         return
     aid = new_id()
-    await db.approval_requests.insert_one({**b, "binding_hash": bh, "approval_id": aid, "status": "pending", "requested_email": ctx.get("email"),
+    await database.approval_requests.insert_one({**b, "binding_hash": bh, "approval_id": aid, "status": "pending", "requested_email": ctx.get("email"),
                                            "agent_name": (agent or {}).get("name", "AI drafting"), "risk_class": (agent or {}).get("risk_class"),
                                            "reasons": list(d.reasons), "approver_hint": who, "created_at": now_iso(), "expires_at": now + APPROVAL_TTL})
     d.approval_id = aid
@@ -226,11 +232,12 @@ async def _approval_gate(d: Decision, ctx, agent, consume=True):
 
 
 # ---------- execution audit (no prompts, outputs, credentials) ----------
-async def audit(execution_id, ctx, agent, step, decision: Decision, outcome, usage=None):
+async def audit(execution_id, ctx, agent, step, decision: Decision, outcome, usage=None, *, database=None):
+    database = db if database is None else database
     u = usage or {}
-    await db.execution_audit.insert_one({
+    await database.execution_audit.insert_one({
         **actions.evidence(ctx),
-        **{key: ctx[key] for key in ("result_hash","artifact_hash","release_evidence") if key in ctx},
+        **{key: ctx[key] for key in ("result_hash","artifact_hash","release_evidence","policy_fingerprint","stage82_correlation","stage82_policy_versions","provider_receipt") if key in ctx},
         "event_id": new_id(), "execution_id": execution_id, "tenant_id": ctx["tenant_id"], "user_id": ctx["user_id"], "step": step,
         "agent_id": (agent or {}).get("asset_id"),
         "agent_version": ctx.get("published_version") if ctx.get("mode") == "published" else (agent or {}).get("version"), "agent_name": (agent or {}).get("name"), "kind": ctx["kind"], "mode": ctx.get("mode", "draft"),
@@ -244,26 +251,27 @@ def input_hash(body) -> str:
     return _hash({"input": body.get("input"), "instructions": body.get("instructions")})
 
 
-async def backfill_inventory():
+async def backfill_inventory(*, database=None):
     """Startup, idempotent: R1 migration, then for every committed workspace re-syncs the registry (ids, permissions,
     versions) and publication state, so a crash between workspace commit and registry update is always repaired."""
-    await assets.migrate_from_agent_registry()
-    for ws in await db.workspaces.find({"saved": True}, {"_id": 0}).to_list(None):
+    database = db if database is None else database
+    await assets.migrate_from_agent_registry(database=database)
+    for ws in await database.workspaces.find({"saved": True}, {"_id": 0}).to_list(None):
         wid = ws["workspace_id"]
-        rows = await db.agents.find({"workspace_id": wid, "version": ws["version"]}).sort("position", 1).to_list(None)
+        rows = await database.agents.find({"workspace_id": wid, "version": ws["version"]}).sort("position", 1).to_list(None)
         cfgs = [r["config"] for r in rows]
         before = [c.get("agentId") for c in cfgs]
-        await assets.assign_ids(wid, cfgs)
+        await assets.assign_ids(wid, cfgs, database=database)
         for r, c, old in zip(rows, cfgs, before):
             if c["agentId"] != old:
-                await db.agents.update_one({"_id": r["_id"]}, {"$set": {"config.agentId": c["agentId"]}})
-        owner = await db.users.find_one({"user_id": ws.get("owner_id")}) if ws.get("owner_id") else None
+                await database.agents.update_one({"_id": r["_id"]}, {"$set": {"config.agentId": c["agentId"]}})
+        owner = await database.users.find_one({"user_id": ws.get("owner_id")}) if ws.get("owner_id") else None
         if not owner and ws.get("org_id"):
-            m = await db.memberships.find_one({"org_id": ws["org_id"], "role": "Owner"})
+            m = await database.memberships.find_one({"org_id": ws["org_id"], "role": "Owner"})
             owner = {"email": m["email"]} if m else None
         actor = (owner or {}).get("email", "system:backfill")
-        await assets.sync_agents(wid, wid, cfgs, actor)
-        live = {a["asset_id"]: a for a in await assets.active(wid)}
+        await assets.sync_agents(wid, wid, cfgs, actor, database=database)
+        live = {a["asset_id"]: a for a in await assets.active(wid, database=database)}
         for c in cfgs:  # committed snapshots already passed the publishing gate (it runs before the commit)
             a, snap = live.get(c["agentId"]), c.get("published")
             h = assets.fingerprint(snap) if isinstance(snap, dict) and snap else None
@@ -272,10 +280,10 @@ async def backfill_inventory():
             authorized = h is None or (intent.get("hash") == h and "grant_id" in intent and intent["grant_id"] is None) or (
                 not intent and a and a.get("migrated_from") and a["lifecycle_status"] == "published" and not a.get("published_hash"))
             if a and h != a.get("published_hash") and authorized and not (h and a.get("republish_required")):
-                await assets.set_published(a["asset_id"], h, "system:reconcile")
+                await assets.set_published(a["asset_id"], h, "system:reconcile", database=database)
 
 
-async def inspect_upload(tenant, ident, data, *, procedure=False):
+async def inspect_upload(tenant, ident, data, *, procedure=False, database=None):
     """An upload preview has no agent or model. Gate direct imports too."""
     scope = tenant.tenant_id
     ctx = dict(tenant_id=scope, workspace_id=scope, user_id=ident.user_id, role=tenant.role,
@@ -284,13 +292,13 @@ async def inspect_upload(tenant, ident, data, *, procedure=False):
     execution = new_id()
     d = Decision()
     actions.apply(ctx, d)
-    await apply_policies(ctx, d)
+    await apply_policies(ctx, d, database=database)
     if d.effect == "REQUIRE_APPROVAL":
         upload = {"asset_id": "procedure-import" if procedure else "dataset-import",
                   "name": "Procedure preview" if procedure else "Workbook upload", "version": 1}
-        await _approval_gate(d, ctx, upload, consume=False)
-    if d.grant_id and not await consume_grant(d.grant_id, actor=ctx):
+        await _approval_gate(d, ctx, upload, consume=False, database=database)
+    if d.grant_id and not await consume_grant(d.grant_id, actor=ctx, database=database):
         d.add("DENY", "Approval expired or already used.")
     allowed = d.effect in ("ALLOW", "MONITOR")
-    await audit(execution, ctx, None, "authorization", d, "authorized" if allowed else d.effect.lower())
+    await audit(execution, ctx, None, "authorization", d, "authorized" if allowed else d.effect.lower(), database=database)
     return None if allowed else d.reasons[-1]

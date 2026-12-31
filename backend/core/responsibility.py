@@ -23,8 +23,9 @@ class Review(BaseModel):
     oversight: bool = False
 
 
-async def latest(scope, subject):
-    return await db.ai_reviews.find_one({"tenant_id":scope, "subject":subject}, {"_id":0},
+async def latest(scope, subject, *, database=None):
+    database = db if database is None else database
+    return await database.ai_reviews.find_one({"tenant_id":scope, "subject":subject}, {"_id":0},
                                         sort=[("revision",-1)])
 
 
@@ -45,9 +46,10 @@ def outcome(row, version):
     return "Reviewed", "Quality threshold met"
 
 
-async def targets(scope):
+async def targets(scope, *, database=None):
+    database = db if database is None else database
     items = {}
-    async for a in db.assets.find({"tenant_id":scope,"asset_type":"agent","lifecycle_status":{"$ne":"retired"}},
+    async for a in database.assets.find({"tenant_id":scope,"asset_type":"agent","lifecycle_status":{"$ne":"retired"}},
                                   {"name":1,"asset_id":1,"version":1}):
         items["agent:"+a["asset_id"]] = (a["name"], str(a["version"]))
     for p in models.catalog(scope).values():
@@ -56,11 +58,12 @@ async def targets(scope):
     return items
 
 
-async def record(scope, body, actor):
-    target = (await targets(scope)).get(body.subject)
+async def record(scope, body, actor, *, database=None):
+    database = db if database is None else database
+    target = (await targets(scope, database=database)).get(body.subject)
     if not target or target[1] != body.version:
         return False
-    old = await latest(scope, body.subject) or {}
+    old = await latest(scope, body.subject, database=database) or {}
     if old.get("revision",0) != body.revision:
         return False
     incident, assessment = old.get("incident"), old.get("assessment")
@@ -79,20 +82,20 @@ async def record(scope, body, actor):
                  version=body.version, actor=actor, action=body.action, reason=body.reason, time=now_iso(),
                  assessment=assessment, incident=incident, incidentId=(incident or old.get("incident") or {}).get("id"))
     try:
-        await db.ai_reviews.insert_one(event)
+        await database.ai_reviews.insert_one(event)
     except DuplicateKeyError:
         return False
     return True
 
 
-async def enforce(ctx, agent, route, decision):
+async def enforce(ctx, agent, route, decision, *, database=None):
     subjects = {"model:"+route["id"]:route.get("fingerprint") or ctx["model"]}
     if agent:
         version = ctx.get("published_version") if ctx.get("mode")=="published" else agent["version"]
         subjects["agent:"+agent["asset_id"]] = str(version)
     revisions = []
     for subject, version in subjects.items():
-        row = await latest(ctx["tenant_id"], subject)
+        row = await latest(ctx["tenant_id"], subject, database=database)
         if not row:
             continue
         revisions.append((subject,row["revision"]))

@@ -45,48 +45,48 @@ def totals(ledger, m=None):
     return {**p, "held": held, "heldTokens": held_tokens, "heldCredits": held_credits, "warnings": warnings}
 
 
-async def mutate(scope, name, update):
+async def mutate(scope, name, update, *, database=None):
     for attempt in range(40):
         if attempt:
             await asyncio.sleep(random.uniform(0.005, 0.03) * min(attempt, 8))
-        cur = await Ledgers.get(scope)
+        cur = await Ledgers.get(scope, database=database)
         if cur is None:
-            await Ledgers.create(ledger_for(scope, name))
+            await Ledgers.create(ledger_for(scope, name), database=database)
             continue
         stop = update(cur)
         if stop:
             return stop
         version = cur["version"]
         cur["version"] = new_id()
-        if await Ledgers.cas(scope, version, cur):
+        if await Ledgers.cas(scope, version, cur, database=database):
             return None
     raise RuntimeError("Concurrent usage updates")
 
 
-async def estimate_usd(body, rates=None):
-    rates = rates or await Settings.get("pricing", PRICE_DEFAULTS)
+async def estimate_usd(body, rates=None, *, database=None):
+    rates = rates or await Settings.get("pricing", PRICE_DEFAULTS, database=database)
     import json as _j
     size = len(_j.dumps({"input": body.get("input"), "instructions": body.get("instructions"), "tools": body.get("tools")}).encode())
     return price_of(rates, size + 2048, 0, 1800) / 1e9
 
 
-async def reserve(scope, name, body, per_minute, staging_cap, rates=None, model="openai:gpt-4.1-mini"):
+async def reserve(scope, name, body, per_minute, staging_cap, rates=None, model="openai:gpt-4.1-mini", *, database=None):
     from core import safe
     try:
-        async with safe.lease("platform:budget"):
-            await _refresh_budget()
-            return await _reserve(scope, name, body, per_minute, staging_cap, rates, model)
+        async with safe.lease("platform:budget", database=database):
+            await _refresh_budget(database=database)
+            return await _reserve(scope, name, body, per_minute, staging_cap, rates, model, database=database)
     except safe.Busy:
         return {"error": "Usage reconciliation busy. Retry later.", "status": 503}
 
 
-async def _reserve(scope, name, body, per_minute, staging_cap, rates=None, model="openai:gpt-4.1-mini"):
-    rates = rates or await Settings.get("pricing", PRICE_DEFAULTS)
+async def _reserve(scope, name, body, per_minute, staging_cap, rates=None, model="openai:gpt-4.1-mini", *, database=None):
+    rates = rates or await Settings.get("pricing", PRICE_DEFAULTS, database=database)
     import json as _j
     size = len(_j.dumps({"input": body.get("input"), "instructions": body.get("instructions"), "tools": body.get("tools")}).encode())
     ceiling = min(1047576, size + 2048 + (len(body["input"]) * 128 if isinstance(body.get("input"), list) else 0) + len(body.get("tools") or []) * 512)
     cost = price_of(rates, ceiling, 0, 1800)
-    if not await Ledgers.budget_reserve(cost, staging_cap):
+    if not await Ledgers.budget_reserve(cost, staging_cap, database=database):
         return {"error": "Staging AI budget reached. No AI request sent.", "status": 402}
     hid = new_id()
     agent = body.get("agent") if isinstance(body.get("agent"), str) else "Agent"
@@ -115,21 +115,22 @@ async def _reserve(scope, name, body, per_minute, staging_cap, rates=None, model
         l["pending"][hid] = hold
 
     try:
-        blocked = await mutate(scope, name, upd)
+        blocked = await mutate(scope, name, upd, database=database)
     except Exception:
-        await Ledgers.budget_adjust(-cost)  # release the platform hold; nothing was sent to the model
+        await Ledgers.budget_adjust(-cost, database=database)  # release the platform hold; nothing was sent to the model
         raise
     if blocked:
-        await Ledgers.budget_adjust(-cost)
+        await Ledgers.budget_adjust(-cost, database=database)
         return blocked
     ticket = {"scope": scope, "name": name, "id": hid}
     # A crash before the dispatch marker means the provider was never contacted.
-    await Ledgers.add_event(_event(ticket, hold, "InFlight", dispatched=False))
+    await Ledgers.add_event(_event(ticket, hold, "InFlight", dispatched=False), database=database)
     return ticket
 
 
-async def mark_dispatch(ticket):
-    res = await db.usage_events.update_one(
+async def mark_dispatch(ticket, *, database=None):
+    database = db if database is None else database
+    res = await database.usage_events.update_one(
         {"event_id": ticket["id"], "state": "InFlight", "dispatched": False},
         {"$set": {"dispatched": True}})
     return bool(res.modified_count)
@@ -141,26 +142,27 @@ def _event(ticket, h, state, **extra):
             "hold_cost": h["cost"], "month": h["month"], "budget_applied": False, **extra}
 
 
-async def settle(ticket, usage, state):
+async def settle(ticket, usage, state, *, database=None):
     """Journal first: the provider outcome is written onto the InFlight event (retried) before the ledger moves, so journaled
     usage survives ledger retries. state: Completed | Failed (definitely not charged) | Unconfirmed (provider
     outcome uncertain, reserved pending review) | cancelled. reconcile() completes any interrupted step once."""
+    database = db if database is None else database
     for attempt in range(4):
         try:
-            res = await db.usage_events.update_one({"event_id": ticket["id"], "state": "InFlight"},
+            res = await database.usage_events.update_one({"event_id": ticket["id"], "state": "InFlight"},
                                                    {"$set": {"state": "Settling", "pending_usage": usage, "pending_state": state}})
             break
         except Exception:
             if attempt == 3:
                 return {}  # stays InFlight at the reserved maximum; reconcile() settles it as Unconfirmed
             await asyncio.sleep(0.2 * 2 ** attempt)
-    if not res.matched_count and not await db.usage_events.find_one({"event_id": ticket["id"]}):
-        led = await Ledgers.get(ticket["scope"])
+    if not res.matched_count and not await database.usage_events.find_one({"event_id": ticket["id"]}):
+        led = await Ledgers.get(ticket["scope"], database=database)
         h = ((led or {}).get("pending") or {}).get(ticket["id"])
         if not h:
             return {}
-        await Ledgers.add_event(_event(ticket, h, "Settling", pending_usage=usage, pending_state=state))  # hold written before its event (older records)
-    return await _apply(ticket, usage, state)
+        await Ledgers.add_event(_event(ticket, h, "Settling", pending_usage=usage, pending_state=state), database=database)  # hold written before its event (older records)
+    return await _apply(ticket, usage, state, database=database)
 
 
 def _final(h_cost, rates, usage, state):
@@ -178,7 +180,7 @@ def _final(h_cost, rates, usage, state):
             "charge": 0}
 
 
-async def _apply(ticket, usage, state):
+async def _apply(ticket, usage, state, *, database=None):
     record = {}
 
     def upd(l):
@@ -200,92 +202,98 @@ async def _apply(ticket, usage, state):
         record.update({**f, "delta": f["cost"] - h["cost"]})
 
     try:
-        await mutate(ticket["scope"], ticket["name"], upd)
+        await mutate(ticket["scope"], ticket["name"], upd, database=database)
     except Exception:
         return {}  # the Settling event keeps the provider outcome and the platform hold stays; reconcile() finishes it
     if not record:
         return {}
-    await _finalize_event(ticket["id"], record)
+    await _finalize_event(ticket["id"], record, database=database)
     return {} if record["state"] == "Cancelled" else {"event_id": ticket["id"], **{k: v for k, v in record.items() if k != "delta"}}
 
 
-async def _finalize_event(event_id, record):
-    await db.usage_events.update_one({"event_id": event_id, "state": "Settling"}, {"$set": record, "$unset": {"pending_usage": "", "pending_state": ""}})
-    await _apply_budget(event_id, record["delta"])
+async def _finalize_event(event_id, record, *, database=None):
+    database = db if database is None else database
+    await database.usage_events.update_one({"event_id": event_id, "state": "Settling"}, {"$set": record, "$unset": {"pending_usage": "", "pending_state": ""}})
+    await _apply_budget(event_id, record["delta"], database=database)
 
 
-async def _apply_budget(event_id, delta, flag="budget_applied"):
+async def _apply_budget(event_id, delta, flag="budget_applied", *, database=None):
     """Refresh from durable events instead of replaying a delta across two documents."""
+    database = db if database is None else database
     from core import safe
-    async with safe.lease("platform:budget"):
-        await _refresh_budget()
-        await db.usage_events.update_one({"event_id": event_id}, {"$set": {flag: True}})
+    async with safe.lease("platform:budget", database=database):
+        await _refresh_budget(database=database)
+        await database.usage_events.update_one({"event_id": event_id}, {"$set": {flag: True}})
 
 
-async def reconcile(stale_ms=600000, rebuild=False):
+async def reconcile(stale_ms=600000, rebuild=False, *, database=None):
     """Startup and operator command: finish interrupted settlements and adjustments, settle abandoned holds at their reserved
     maximum. rebuild=True also recomputes the platform budget and must run inside the recovery gate (no live requests)."""
+    database = db if database is None else database
     done = 0
-    async for e in db.usage_events.find({"state": "Settling"}):
-        led = await Ledgers.get(e["scope"])
+    async for e in database.usage_events.find({"state": "Settling"}):
+        led = await Ledgers.get(e["scope"], database=database)
         if e["event_id"] in ((led or {}).get("pending") or {}):
-            await _apply({"id": e["event_id"], "scope": e["scope"], "name": e.get("name") or led["name"]}, e.get("pending_usage"), e.get("pending_state") or "Unconfirmed")
+            await _apply({"id": e["event_id"], "scope": e["scope"], "name": e.get("name") or led["name"]}, e.get("pending_usage"), e.get("pending_state") or "Unconfirmed", database=database)
         else:  # ledger already moved: finalize from the recorded provider usage (never discard real figures)
             f = _final(e.get("hold_cost", e["cost"]), e.get("rates"), e.get("pending_usage"), e.get("pending_state") or "Unconfirmed")
-            await _finalize_event(e["event_id"], {**f, "delta": f["cost"] - e.get("hold_cost", e["cost"])})
+            await _finalize_event(e["event_id"], {**f, "delta": f["cost"] - e.get("hold_cost", e["cost"])}, database=database)
         done += 1
-    async for e in db.usage_events.find({"state": "Adjusting"}):
-        await _finish_adjustment(e["event_id"])
+    async for e in database.usage_events.find({"state": "Adjusting"}):
+        await _finish_adjustment(e["event_id"], database=database)
         done += 1
-    async for e in db.usage_events.find({"budget_applied": False, "state": {"$nin": ["Settling", "InFlight"]}}):
-        await _apply_budget(e["event_id"], e.get("delta", 0))
+    async for e in database.usage_events.find({"budget_applied": False, "state": {"$nin": ["Settling", "InFlight"]}}):
+        await _apply_budget(e["event_id"], e.get("delta", 0), database=database)
         done += 1
     now = time.time() * 1000
-    async for led in db.usage_ledgers.find({"pending": {"$ne": {}}}):
+    async for led in database.usage_ledgers.find({"pending": {"$ne": {}}}):
         for hid, h in list(led["pending"].items()):
             if now - h["time"] > stale_ms:
-                event = await db.usage_events.find_one({"event_id": hid})
+                event = await database.usage_events.find_one({"event_id": hid})
                 unsent = h.get("requires_dispatch") and not (event or {}).get("dispatched")
                 await settle({"id": hid, "scope": led["scope"], "name": led["name"]}, None,
-                             "cancelled" if unsent else "Unconfirmed")
+                             "cancelled" if unsent else "Unconfirmed", database=database)
                 done += 1
     if rebuild:
-        await recompute_budget()
+        await recompute_budget(database=database)
     return done
 
 
-async def recompute_budget():
+async def recompute_budget(*, database=None):
     """Platform reservation rebuilt from the records themselves (every event at its recorded cost, plus open holds without an
     event). Overwrites the live total, so it is only allowed while the recovery gate holds and requests are drained."""
+    database = db if database is None else database
     from core import gate
-    if not await gate.active(db) or await db.inflight.count_documents(gate.pending()):
+    if not await gate.active(database) or await database.inflight.count_documents(gate.pending()):
         raise RuntimeError("Budget rebuild needs the maintenance gate with no requests in flight.")
-    return await _refresh_budget()
+    return await _refresh_budget(database=database)
 
 
-async def _refresh_budget():
+async def _refresh_budget(*, database=None):
     # Include pending holds without an event (interrupted admission). During correction
     # keep the higher amount reserved until the final event update is durable.
+    database = db if database is None else database
     total = 0
     unmatched = {}
-    async for led in db.usage_ledgers.find({"pending": {"$ne": {}}}, {"pending": 1}):
+    async for led in database.usage_ledgers.find({"pending": {"$ne": {}}}, {"pending": 1}):
         unmatched.update(led.get("pending", {}))
-    async for e in db.usage_events.find({}, {"event_id": 1, "cost": 1, "state": 1, "adjustment.cost": 1}):
+    async for e in database.usage_events.find({}, {"event_id": 1, "cost": 1, "state": 1, "adjustment.cost": 1}):
         unmatched.pop(e["event_id"], None)
         cost = int(e.get("cost") or 0)
         if e.get("state") == "Adjusting":
             cost = max(cost, e["adjustment"]["cost"])
         total += cost
     total += sum(int(h["cost"]) for h in unmatched.values())
-    await db.platform_settings.update_one({"key": "ai_budget"}, {"$set": {"value.reserved": total}}, upsert=True)
+    await database.platform_settings.update_one({"key": "ai_budget"}, {"$set": {"value.reserved": total}}, upsert=True)
     return total
 
 
-async def adjust_unconfirmed(event_id, input_tokens, output_tokens, cached, operator, not_charged=False):
+async def adjust_unconfirmed(event_id, input_tokens, output_tokens, cached, operator, not_charged=False, *, database=None):
     """Operator-only reconciliation of an uncertain charge with the provider's actual usage. Journaled: the adjustment is
     recorded first, then ledger, budget and audit are applied idempotently, and the event is finalized last, so an
     interrupted adjustment is always completed by a retry or by reconcile()."""
-    e = await db.usage_events.find_one({"event_id": event_id, "state": "Unconfirmed"})
+    database = db if database is None else database
+    e = await database.usage_events.find_one({"event_id": event_id, "state": "Unconfirmed"})
     if not e or not e.get("rates") or not operator:
         return None
     usage = {"input": input_tokens, "output": output_tokens, "cached": cached}
@@ -294,15 +302,16 @@ async def adjust_unconfirmed(event_id, input_tokens, output_tokens, cached, oper
     if f["state"] == "Unconfirmed" or f["cost"] > e["cost"]:
         return None
     adj = {**f, "prev_cost": e["cost"], "prev_charge": e["charge"], "operator": operator, "at": int(time.time() * 1000)}
-    res = await db.usage_events.update_one({"event_id": event_id, "state": "Unconfirmed"}, {"$set": {"state": "Adjusting", "adjustment": adj}})
+    res = await database.usage_events.update_one({"event_id": event_id, "state": "Unconfirmed"}, {"$set": {"state": "Adjusting", "adjustment": adj}})
     if not res.modified_count:
         return None
-    await _finish_adjustment(event_id)
+    await _finish_adjustment(event_id, database=database)
     return {"event_id": event_id, "cost": f["cost"], "previous": e["cost"]}
 
 
-async def _finish_adjustment(event_id):
-    e = await db.usage_events.find_one({"event_id": event_id, "state": "Adjusting"})
+async def _finish_adjustment(event_id, *, database=None):
+    database = db if database is None else database
+    e = await database.usage_events.find_one({"event_id": event_id, "state": "Adjusting"})
     if not e:
         return
     a, mkey = e["adjustment"], e.get("month") or month()
@@ -319,21 +328,21 @@ async def _finish_adjustment(event_id):
             l["policy"]["credits"] -= a["charge"] - a["prev_charge"]
         done.append(event_id)
 
-    await mutate(e["scope"], e.get("name") or e["scope"], upd)
+    await mutate(e["scope"], e.get("name") or e["scope"], upd, database=database)
 
-    await db.audit_log.update_one({"event_id": "usage-adjust-" + event_id}, {"$setOnInsert": {
+    await database.audit_log.update_one({"event_id": "usage-adjust-" + event_id}, {"$setOnInsert": {
         "event_id": "usage-adjust-" + event_id, "time": datetime.now(timezone.utc).isoformat(), "scope": "platform", "actor": a["operator"],
         "action": "usage_reconciled", "detail": f"{event_id}: {a['prev_cost']} -> {a['cost']} nano-USD ({a['state']})", "subject": e["scope"]}}, upsert=True)
-    await db.usage_events.update_one({"event_id": event_id, "state": "Adjusting"}, {"$set": {
+    await database.usage_events.update_one({"event_id": event_id, "state": "Adjusting"}, {"$set": {
         "state": a["state"], "cost": a["cost"], "charge": a["charge"], "input": a["input"], "output": a["output"], "cached": a["cached"],
         "reconciled_by": a["operator"], "reconciled_at": a["at"], "budget_applied": False}})
-    await _apply_budget(event_id, 0)
+    await _apply_budget(event_id, 0, database=database)
 
 
-async def report(scope, name, owner: bool):
-    l = await Ledgers.get(scope) or ledger_for(scope, name)
-    rates = await Settings.get("pricing", PRICE_DEFAULTS)
-    hist = [{"id": e["event_id"], **{k: v for k, v in e.items() if k != "event_id"}} for e in await Ledgers.history(scope)]
+async def report(scope, name, owner: bool, *, database=None):
+    l = await Ledgers.get(scope, database=database) or ledger_for(scope, name)
+    rates = await Settings.get("pricing", PRICE_DEFAULTS, database=database)
+    hist = [{"id": e["event_id"], **{k: v for k, v in e.items() if k != "event_id"}} for e in await Ledgers.history(scope, database=database)]
     out = {"name": l["name"], "month": month(), "policy": l["policy"], "pricing": rates, "usage": totals(l), "history": hist, "periods": l["periods"]}
     if owner:
         out.update({"etag": l["version"], "priceVersion": "", "changes": l.get("changes", []), "pending": l["pending"], "scope": l["scope"]})

@@ -1,0 +1,31 @@
+{
+ "before": {
+  "orgs": 59,
+  "orgs_sha256": "c7d71e330b544daa",
+  "users": 8,
+  "agents": 86,
+  "usage_events": 24,
+  "execution_audit": 2386,
+  "model_registry": 1,
+  "policies": 22,
+  "collections": 38
+ },
+ "after": {
+  "orgs": 62,
+  "users": 8,
+  "agents": 92,
+  "usage_events": 24,
+  "execution_audit": 2404,
+  "model_registry": 1,
+  "policies": 22,
+  "collections": 38,
+  "synthetic_regression_orgs_added": [
+   "Stage 59 1798706365",
+   "TrialLens 1798706374",
+   "TL Outside 1798706375"
+  ],
+  "original_59_sha256_after_excluding_new": "e6adaed4cce15455",
+  "original_orgs_sha256_excluding_new": "c7d71e330b544daa",
+  "original_matches_before": true
+ }
+}

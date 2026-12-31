@@ -1,0 +1,96 @@
+{
+ "commit": "e4e066e+Stage59.patch",
+ "org": "81a32301-b6a1-4ff2-ad75-22b16faa4760",
+ "results": [
+  {
+   "check": "Fixture: approved route, approved incidence, unapproved route, saved team",
+   "result": "PASS",
+   "detail": "{0: {'runId': '734e8f4b-ba1a-4a67-88ce-f2057bef6a4d', 'attemptId': '41660b31-555b-4a76-9583-f6e3a7086036'}, 1: {'runId': '755d5207-93f5-410c-82a7-fa75bb424551', 'attemptId': 'e859c9f2-35dd-4716-83cc-dce46190812b'}, 2: {'runId': '0a61c13b-a1cc-4148-a35e-eb1daa9ad25c', 'attemptId': '21ebe588-e3ba-4c61"
+  },
+  {
+   "check": "Team handoff without confirmAI refused",
+   "result": "PASS",
+   "detail": "(400, 'Confirm a reviewed team handoff for an approved run.')"
+  },
+  {
+   "check": "Extra fields refused",
+   "result": "PASS",
+   "detail": "400"
+  },
+  {
+   "check": "Viewer refused before inference",
+   "result": "PASS",
+   "detail": "(403, 'Organization access denied.')"
+  },
+  {
+   "check": "Non-requester Owner refused before inference",
+   "result": "PASS",
+   "detail": "(409, 'Choose a pending workflow with independent approval.')"
+  },
+  {
+   "check": "Unknown team refused",
+   "result": "PASS",
+   "detail": "(400, 'Choose a saved team.')"
+  },
+  {
+   "check": "Stale workspace refused",
+   "result": "PASS",
+   "detail": "(409, 'Save the team and reload before running.')"
+  },
+  {
+   "check": "Unapproved run refused before inference",
+   "result": "PASS",
+   "detail": "(409, 'An active approval is required. Check Governance before starting another run.')"
+  },
+  {
+   "check": "Dataset calculation handoff refused (stays local)",
+   "result": "PASS",
+   "detail": "(400, 'Dataset calculations stay local. Resume without a team.')"
+  },
+  {
+   "check": "Original incidence approval still usable locally: 11 of 20",
+   "result": "PASS",
+   "detail": "{\"output\": \"11 of 20 subjects have at least one ADAE record (55.00%). 13 matching rows. 9 subjects without events. Missing keys 0, duplicate ADSL keys 0, unmatc"
+  },
+  {
+   "check": "Normal resume of approved route completes",
+   "result": "PASS",
+   "detail": "200"
+  },
+  {
+   "check": "Replay: completed route cannot be handed to a team",
+   "result": "PASS",
+   "detail": "(409, 'Choose a pending workflow with independent approval.')"
+  },
+  {
+   "check": "Replay: second normal resume refused",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Zero AI usage after refusals",
+   "result": "PASS",
+   "detail": "24"
+  },
+  {
+   "check": "SEEDED review linked to the workflow run",
+   "result": "PASS",
+   "detail": "734e8f4b-ba1a-4a67-88ce-f2057bef6a4d"
+  },
+  {
+   "check": "Requester sees ticket only",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Independent Owner rejects B; text withheld",
+   "result": "PASS",
+   "detail": ""
+  },
+  {
+   "check": "Viewer cannot list reviews",
+   "result": "PASS",
+   "detail": ""
+  }
+ ]
+}

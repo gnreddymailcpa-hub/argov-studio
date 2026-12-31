@@ -32,12 +32,13 @@ def fallback_orgs() -> set[str]:
     return {x.strip() for x in os.environ.get("STAGING_FALLBACK_APPROVAL_ORGS", "").split(",") if x.strip()}
 
 
-async def load_org(oid, ident):
+async def load_org(oid, ident, *, database=None):
     """Returns (org, member, error). Membership is always read server-side."""
+    database = db if database is None else database
     if not oid or not UUID.fullmatch(oid):
         return None, None, deny("Organization access denied.")
-    org = await Orgs.get(oid)
-    member = await Orgs.membership(oid, ident.user_id) if org else None
+    org = await Orgs.get(oid, database=database)
+    member = await Orgs.membership(oid, ident.user_id, database=database) if org else None
     if not org:
         return None, None, deny("Organization access denied.")
     if org.get("suspended") or (member or {}).get("suspended"):
@@ -46,9 +47,9 @@ async def load_org(oid, ident):
     if state(org) not in ("active","trial"):
         return None, None, deny("Organization subscription unavailable. Contact your administrator.")
     if org["month"] != meter.month():
-        await db.organizations.update_one({"org_id":oid,"month":org["month"]},
+        await database.organizations.update_one({"org_id":oid,"month":org["month"]},
                                           {"$set":{"used":0,"month":meter.month()}})
-        org = await Orgs.get(oid)
+        org = await Orgs.get(oid, database=database)
     return org, member, None
 
 
@@ -67,12 +68,12 @@ async def resolve(request: Request, ident: Identity, allow_fallback=False):
     return None, deny("Organization access denied.")
 
 
-async def eligible_approvers(tenant_id: str, requester_id: str, *, allow_fallback=True) -> str | None:
+async def eligible_approvers(tenant_id: str, requester_id: str, *, allow_fallback=True, database=None) -> str | None:
     """Returns a description of who can approve, or None when no independent approver exists."""
     if tenant_id.startswith("person-"):
         return None
     oid = tenant_id[4:]
-    owners = [m for m in await Orgs.members(oid) if m["role"] == "Owner" and not m.get("suspended") and m["user_id"] != requester_id]
+    owners = [m for m in await Orgs.members(oid, database=database) if m["role"] == "Owner" and not m.get("suspended") and m["user_id"] != requester_id]
     if owners:
         return "an organization owner"
     if allow_fallback and oid in fallback_orgs():
