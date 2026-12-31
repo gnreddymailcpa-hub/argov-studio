@@ -1,0 +1,91 @@
+{
+ "shared_before": {
+  "db": "test_database",
+  "orgs": 59,
+  "orgs_sha256": "c7d71e330b544daa",
+  "usage_events": 24,
+  "execution_audit": 2349,
+  "model_registry": 1
+ },
+ "shared_settings": {
+  "STUDIO82_ENABLED": false,
+  "STUDIO82D_RELEASE_APPROVED": false,
+  "STUDIO82D_MANAGEMENT_ENABLED": false,
+  "STUDIO82D_RECOVERY_VERIFIED": false
+ },
+ "migrator_create": {
+  "status": 201,
+  "error": null
+ },
+ "migrator_record": {
+  "roles": [
+   {
+    "databaseName": "argov_stage82_champ",
+    "roleName": "readWrite"
+   },
+   {
+    "databaseName": "argov_stage82_champ",
+    "roleName": "dbAdmin"
+   }
+  ],
+  "scopes": [
+   {
+    "name": "argov-championship",
+    "type": "CLUSTER"
+   }
+  ],
+  "deleteAfterDate": "2026-12-31T10:00:07Z"
+ },
+ "migrator_auth_wait": {
+  "authenticated_after_s": 30.6
+ },
+ "migration": {
+  "output": "PASS: isolated schema verified, no default model approval. Revoke migration user now.",
+  "exit": 0
+ },
+ "migrator_delete": {
+  "delete_status": 204,
+  "get_after_status": 404
+ },
+ "users_now": [
+  [
+   "argov_stage82_runtime",
+   [
+    {
+     "databaseName": "argov_stage82_champ",
+     "roleName": "readWrite"
+    }
+   ]
+  ]
+ ],
+ "access_list": [
+  "34.16.56.64/32"
+ ],
+ "runtime_preflight_after": {
+  "output": "PASS: real Atlas TLS, exact database-scoped readWrite role, cross-database listCollections denial, target access\nTarget database: argov_stage82_champ\nNo writes performed. Application isolation, provisioning, and hosted certification still pending.",
+  "exit": 0
+ },
+ "champ_docs_total": 1,
+ "champ_after": {
+  "collections": 37,
+  "model_registry": 0,
+  "organizations": 0,
+  "users": 0,
+  "policies": 0,
+  "approvals": 0,
+  "schema_marker": {
+   "status": "verified",
+   "version": "stage82d3",
+   "collections": 36
+  },
+  "marker_key": "stage82d:schema"
+ },
+ "shared_after": {
+  "db": "test_database",
+  "orgs": 59,
+  "orgs_sha256": "c7d71e330b544daa",
+  "usage_events": 24,
+  "execution_audit": 2350,
+  "model_registry": 1
+ }
+}

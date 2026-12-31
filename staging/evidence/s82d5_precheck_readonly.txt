@@ -1,0 +1,6 @@
+collections 37 missing [] extra ['restore_journal']
+validator_mismatches []
+option_keys ['validator'] levels [(None, None)]
+named_indexes 69 index_mismatches [] total_indexes_incl_id 107 restore_journal_indexes {'_id_': [('_id', 1)], 'state': [('state', 1)]}
+documents_total 0 non_empty {}
+marker_present False
