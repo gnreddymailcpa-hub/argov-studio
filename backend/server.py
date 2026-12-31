@@ -45,6 +45,8 @@ import stage80
 app.include_router(stage80.router)
 import stage81
 app.include_router(stage81.router)
+import stage82_remote
+app.include_router(stage82_remote.router)
 @app.middleware("http")
 async def secure(r,nxt):
     if r.method!="GET" and not same_origin(r):return JSONResponse({},403)
