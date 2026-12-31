@@ -1,0 +1,4 @@
+collections 37 expected 36 extra ['restore_journal'] missing []
+validator_mismatches [] indexes_checked 69 index_mismatches []
+non_empty_collections {}
+schema_marker_present False

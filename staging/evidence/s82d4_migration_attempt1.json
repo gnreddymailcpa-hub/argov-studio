@@ -1,0 +1,83 @@
+{
+ "shared_before": {
+  "db": "test_database",
+  "orgs": 59,
+  "orgs_sha256": "c7d71e330b544daa",
+  "usage_events": 24,
+  "execution_audit": 2336,
+  "model_registry": 1
+ },
+ "shared_settings": {
+  "STUDIO82_ENABLED": false,
+  "STUDIO82D_RELEASE_APPROVED": false,
+  "STUDIO82D_MANAGEMENT_ENABLED": false,
+  "STUDIO82D_RECOVERY_VERIFIED": false
+ },
+ "migrator_create": {
+  "status": 201,
+  "error": null
+ },
+ "migrator_record": {
+  "roles": [
+   {
+    "databaseName": "argov_stage82_champ",
+    "roleName": "readWrite"
+   },
+   {
+    "databaseName": "argov_stage82_champ",
+    "roleName": "dbAdmin"
+   }
+  ],
+  "scopes": [
+   {
+    "name": "argov-championship",
+    "type": "CLUSTER"
+   }
+  ],
+  "deleteAfterDate": "2026-12-31T09:46:59Z"
+ },
+ "migration": {
+  "output": "HOLD: migration or schema verification failed; inspect sanitized operator evidence",
+  "exit": 2
+ },
+ "migrator_delete": {
+  "delete_status": 204,
+  "get_after_status": 404
+ },
+ "users_now": [
+  [
+   "argov_stage82_runtime",
+   [
+    {
+     "databaseName": "argov_stage82_champ",
+     "roleName": "readWrite"
+    }
+   ]
+  ]
+ ],
+ "access_list": [
+  "34.16.56.64/32"
+ ],
+ "runtime_preflight_after": {
+  "output": "PASS: real Atlas TLS, exact database-scoped readWrite role, cross-database listCollections denial, target access\nTarget database: argov_stage82_champ\nNo writes performed. Application isolation, provisioning, and hosted certification still pending.",
+  "exit": 0
+ },
+ "champ_after": {
+  "collections": 0,
+  "model_registry": 0,
+  "organizations": 0,
+  "users": 0,
+  "policies": 0,
+  "approvals": 0,
+  "schema_marker": {},
+  "marker_key": null
+ },
+ "shared_after": {
+  "db": "test_database",
+  "orgs": 59,
+  "orgs_sha256": "c7d71e330b544daa",
+  "usage_events": 24,
+  "execution_audit": 2337,
+  "model_registry": 1
+ }
+}

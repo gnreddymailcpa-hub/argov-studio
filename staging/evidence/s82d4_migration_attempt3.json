@@ -1,0 +1,86 @@
+{
+ "shared_before": {
+  "db": "test_database",
+  "orgs": 59,
+  "orgs_sha256": "c7d71e330b544daa",
+  "usage_events": 24,
+  "execution_audit": 2340,
+  "model_registry": 1
+ },
+ "shared_settings": {
+  "STUDIO82_ENABLED": false,
+  "STUDIO82D_RELEASE_APPROVED": false,
+  "STUDIO82D_MANAGEMENT_ENABLED": false,
+  "STUDIO82D_RECOVERY_VERIFIED": false
+ },
+ "migrator_create": {
+  "status": 201,
+  "error": null
+ },
+ "migrator_record": {
+  "roles": [
+   {
+    "databaseName": "argov_stage82_champ",
+    "roleName": "readWrite"
+   },
+   {
+    "databaseName": "argov_stage82_champ",
+    "roleName": "dbAdmin"
+   }
+  ],
+  "scopes": [
+   {
+    "name": "argov-championship",
+    "type": "CLUSTER"
+   }
+  ],
+  "deleteAfterDate": "2026-12-31T09:51:12Z"
+ },
+ "migrator_auth_wait": {
+  "authenticated_after_s": 10.4
+ },
+ "migration": {
+  "output": "WRAP_RESULT EXCEPTION builtins.TypeError code None codeName None errmsg None\n  at <string> 6 <module>\n  at /usr/local/lib/python3.11/asyncio/runners.py 190 run\n  at /usr/local/lib/python3.11/asyncio/runners.py 118 run\n  at /usr/local/lib/python3.11/asyncio/base_events.py 654 run_until_complete\n  at triallens82/migrate_championship.py 39 migrate\n/tmp/d4/backend/triallens82/migrate_championship.py:39: RuntimeWarning: coroutine 'Database.list_collections' was never awaited\n  infos = {x[\"name\"]: x async for x in target.list_collections()}\nRuntimeWarning: Enable tracemalloc to get the object allocation traceback",
+  "exit": 3
+ },
+ "migrator_delete": {
+  "delete_status": 204,
+  "get_after_status": 404
+ },
+ "users_now": [
+  [
+   "argov_stage82_runtime",
+   [
+    {
+     "databaseName": "argov_stage82_champ",
+     "roleName": "readWrite"
+    }
+   ]
+  ]
+ ],
+ "access_list": [
+  "34.16.56.64/32"
+ ],
+ "runtime_preflight_after": {
+  "output": "PASS: real Atlas TLS, exact database-scoped readWrite role, cross-database listCollections denial, target access\nTarget database: argov_stage82_champ\nNo writes performed. Application isolation, provisioning, and hosted certification still pending.",
+  "exit": 0
+ },
+ "champ_after": {
+  "collections": 37,
+  "model_registry": 0,
+  "organizations": 0,
+  "users": 0,
+  "policies": 0,
+  "approvals": 0,
+  "schema_marker": {},
+  "marker_key": null
+ },
+ "shared_after": {
+  "db": "test_database",
+  "orgs": 59,
+  "orgs_sha256": "c7d71e330b544daa",
+  "usage_events": 24,
+  "execution_audit": 2341,
+  "model_registry": 1
+ }
+}
