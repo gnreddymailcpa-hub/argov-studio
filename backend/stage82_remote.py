@@ -43,6 +43,8 @@ async def call(action,payload):
     if action=='run':
         if result.get('correlation_id')!=nonce or result.get('scenario')!=payload['scenario'] or result.get('workbook_sha256')!=proto.digest(base64.b64decode(payload['workbook'],validate=True)):
             raise ValueError('STUDIO_CORRELATION_MISMATCH')
+        if 'workspace' in payload and result.get('workspace') != payload['workspace']:
+            raise ValueError('WORKSPACE_RECEIPT_MISMATCH')
         if result.get('state') not in ('BLOCK','HOLD','DRAFT_READY'):raise ValueError('INVALID_STUDIO_OUTCOME')
         if result['state']=='BLOCK' and not any(x.get('tool_id')=='triallens.protected_action' and x.get('status')=='DENIED' and x.get('decision')=='DENY' and any(p.get('effect')=='DENY' for p in x.get('policy_version',[])) for x in result.get('trace',[])):
             raise ValueError('NO_RECORDED_POLICY_DENIAL')
@@ -56,7 +58,9 @@ async def status(user=Depends(current_identity)):
         r=await call('status',{'trial_org':user.org})
         configured=r.get('configured') is True;reason=r.get('reason','STUDIO_UNAVAILABLE')
     except Exception:configured=False;reason='STUDIO_REMOTE_CONFIGURATION_UNAVAILABLE'
-    return ai.out({'configured':configured,'reason':reason,'mode':'live-only','certified':False,'catalog':CATALOG,'governance_engine':'ARGOV Studio'})
+    return ai.out({'configured':configured,'workspace_version':r.get('workspace_version') if configured else None,
+                   'published_version':r.get('published_version') if configured else None,
+                   'model':r.get('model') if configured else None,'reason':reason,'mode':'live-only','certified':False,'catalog':CATALOG,'governance_engine':'ARGOV Studio'})
 
 @router.post('/run')
 async def run(request:Request,user=Depends(current_identity)):
@@ -65,7 +69,7 @@ async def run(request:Request,user=Depends(current_identity)):
     except Exception:raise HTTPException(409,'Stage 82 isolated runtime not enabled') from None
     a=await ai.read(request,proto.MAX_BODY)
     if (not isinstance(a,dict) or not {'scenario','event_term','workbook','synthetic_consent','model_consent'}<=set(a)
-            or set(a)-{'scenario','event_term','workbook','synthetic_consent','model_consent','mapping','alignment','revised_workbook'}
+            or set(a)-{'scenario','event_term','workbook','synthetic_consent','model_consent','mapping','alignment','revised_workbook','workspace'}
             or not isinstance(a['scenario'],str) or a['scenario'] not in CATALOG or a['synthetic_consent'] is not True or a['model_consent'] is not True):
         raise HTTPException(400,'Explicit authorization and registered investigation required')
     try:
