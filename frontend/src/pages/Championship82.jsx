@@ -64,9 +64,11 @@ export default function Championship82() {
   const refresh = useCallback(async () => {
     try {
       const r = await call(getToken, "/state");
-      setState(r.body);
-      setStatus(r.ok ? "Connected to championship setup. Live execution off." : message(r));
-    } catch (e) { setStatus(e.message || "Connection unavailable"); }
+      const good = r.ok && r.studio;
+      if (good) setState(r.body);
+      setStatus(good ? "Connected to championship setup. Live execution off." : message(r));
+      return good;
+    } catch (e) { setStatus(e.message || "Connection unavailable"); return false; }
   }, [getToken]);
   useEffect(() => { if (isSignedIn) refresh(); }, [isSignedIn, refresh]);
   const submit = async (body, error) => {
@@ -74,9 +76,10 @@ export default function Championship82() {
     setBusy(true);
     try {
       const r = await call(getToken, "/command", { method: "POST", body: JSON.stringify(body) });
-      const held = r.ok && r.body.status !== "saved";
-      if (r.ok) await refresh();
-      setStatus(!r.ok ? message(r) : held ? `Not completed: ${r.body.status} ${JSON.stringify(r.body.decision || {})}` : `Saved: ${body.action}`);
+      if (!r.ok || !r.studio) return setStatus(message(r));
+      const outcome = r.body.status === "saved" ? `Saved: ${body.action}` : `Not completed: ${r.body.status} ${JSON.stringify(r.body.decision || {})}`;
+      const fresh = await refresh();
+      setStatus(fresh ? outcome : `${outcome}. Records could not be refreshed; press Refresh state before the next action.`);
     } catch (e) { setStatus(e.message || "Connection unavailable"); }
     finally { setBusy(false); }
   };

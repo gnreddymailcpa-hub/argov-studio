@@ -61,13 +61,13 @@
      "frontend/src/index.js": "134613d942bfe37921682e2c972474b186dfc4f6f6b42dce14c6026067384472",
      "frontend/src/lib/utils.js": "5ba0ae526d768600bbfb4a4d345c47f6208cb941adbf456de80804a4cf938350",
      "frontend/src/pages/AdminSecurity.jsx": "6f9b1d903c1a3439379b6ee6d9bed86cf7df5940d72a01ff7f0d51c16408f0ff",
-+    "frontend/src/pages/Championship82.jsx": "4ecd2e87341d11ed1ebe7aecf06b1885fe48710381805588bb569147a14b0118",
++    "frontend/src/pages/Championship82.jsx": "15c2d5d3c21f37f8d0c6049b5b2447506de469afb883f8af61b342061aaa2dd5",
      "frontend/src/pages/Commercial.jsx": "9ac19d422d573483437a5de39175f2b80f9056c756e2a516724f70203b7c0af9",
      "frontend/src/pages/Governance.jsx": "4ca466d127fa3880ed2ffc4feeca5de86ae7728be25c255b353b6969f1db4cdd",
      "frontend/src/pages/Operations.css": "7578be955344419fab6271c59b88c7dd23408e7c097fb3baf7cdbb3cf50a2e85",
 --- /dev/null
 +++ b/frontend/src/pages/Championship82.jsx
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,97 @@
 +import { useCallback, useEffect, useState } from "react";
 +import { Navigate } from "react-router-dom";
 +import { useAuth } from "@/components/auth/Identity";
@@ -134,9 +134,11 @@
 +  const refresh = useCallback(async () => {
 +    try {
 +      const r = await call(getToken, "/state");
-+      setState(r.body);
-+      setStatus(r.ok ? "Connected to championship setup. Live execution off." : message(r));
-+    } catch (e) { setStatus(e.message || "Connection unavailable"); }
++      const good = r.ok && r.studio;
++      if (good) setState(r.body);
++      setStatus(good ? "Connected to championship setup. Live execution off." : message(r));
++      return good;
++    } catch (e) { setStatus(e.message || "Connection unavailable"); return false; }
 +  }, [getToken]);
 +  useEffect(() => { if (isSignedIn) refresh(); }, [isSignedIn, refresh]);
 +  const submit = async (body, error) => {
@@ -144,9 +146,10 @@
 +    setBusy(true);
 +    try {
 +      const r = await call(getToken, "/command", { method: "POST", body: JSON.stringify(body) });
-+      const held = r.ok && r.body.status !== "saved";
-+      if (r.ok) await refresh();
-+      setStatus(!r.ok ? message(r) : held ? `Not completed: ${r.body.status} ${JSON.stringify(r.body.decision || {})}` : `Saved: ${body.action}`);
++      if (!r.ok || !r.studio) return setStatus(message(r));
++      const outcome = r.body.status === "saved" ? `Saved: ${body.action}` : `Not completed: ${r.body.status} ${JSON.stringify(r.body.decision || {})}`;
++      const fresh = await refresh();
++      setStatus(fresh ? outcome : `${outcome}. Records could not be refreshed; press Refresh state before the next action.`);
 +    } catch (e) { setStatus(e.message || "Connection unavailable"); }
 +    finally { setBusy(false); }
 +  };
