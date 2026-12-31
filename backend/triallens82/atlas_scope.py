@@ -62,6 +62,19 @@ def configuration(env):
     return AtlasConfig(uri, name, host, shared)
 
 
+def is_list_collections_denial(code, details, database):
+    """Recognize only authorization denials for the command actually issued.
+    Atlas 8000 is a generic managed-service error, not an authorization code.
+    Match the server's exact command and database namespace, never str(exc).
+    """
+    if code == 13:
+        return True
+    if code != 8000 or not isinstance(details, dict) or not isinstance(database, str):
+        return False
+    message = details.get("errmsg")
+    return message == f"user is not allowed to do action [listCollections] on [{database}.]"
+
+
 async def verified_connection(env):
     """Return a real TLS connection only after strict read-only privilege checks.
     Caller owns the client and must close it. No writes, migrations, credentials or records printed.
@@ -95,7 +108,7 @@ async def verified_connection(env):
                 # No document retrieval. Unauthorized is the only accepted result.
                 await client[other].command({"listCollections": 1, "nameOnly": True})
             except OperationFailure as exc:
-                require(exc.code == 13, "ATLAS_DENIAL_NOT_VERIFIED")
+                require(is_list_collections_denial(exc.code, exc.details, other), "ATLAS_DENIAL_NOT_VERIFIED")
             else:
                 raise IsolationError("ATLAS_CROSS_DATABASE_ACCESS")
         await target.list_collection_names()

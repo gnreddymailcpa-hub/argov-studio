@@ -6,7 +6,7 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
-from triallens82.atlas_scope import configuration, IsolationError
+from triallens82.atlas_scope import configuration, IsolationError, is_list_collections_denial
 
 base = dict(APP_ENV="staging", DB_NAME="test_database",
             STUDIO82_EXPECTED_DB_NAME="argov_stage82_champ",
@@ -60,6 +60,25 @@ except IsolationError:
 else:
     raise AssertionError("unknown auth mode accepted")
 
+# Exact error-classification assertions only, not simulated live MongoDB proof.
+for other in ("test_database", "admin", "argov_stage82_unrelated"):
+    message = f"user is not allowed to do action [listCollections] on [{other}.]"
+    assert is_list_collections_denial(8000, {"errmsg": message}, other)
+assert is_list_collections_denial(13, {}, "test_database")
+exact = {"errmsg": "user is not allowed to do action [listCollections] on [test_database.]"}
+for code, details, database in [
+    (8000, exact, "admin"),
+    (8000, {"errmsg": exact["errmsg"] + " additional error"}, "test_database"),
+    (8000, {"errmsg": "user is not allowed to do action [listCollections]"}, "test_database"),
+    (8000, {"errmsg": exact["errmsg"].replace("[listCollections]", "[find]")}, "test_database"),
+    (8000, {"errmsg": "authentication failed"}, "test_database"),
+    (8000, None, "test_database"),
+    (8000, {"message": exact["errmsg"]}, "test_database"),
+    (18, exact, "test_database"),
+    (8000, {"errmsg": exact["errmsg"].replace("test_database.", "test_database_extra.")}, "test_database"),
+]:
+    assert not is_list_collections_denial(code, details, database)
+
 def dot(n):
     if isinstance(n, ast.Name):
         return n.id
@@ -112,4 +131,4 @@ for n in ast.walk(runtime):
         assert any(k.arg == "database" and dot(k.value) == "self.database" for k in n.keywords), call
         runtime_edges += 1
 assert runtime_edges >= 15
-print(f"PASS: 24 config assertions; {len(scoped)} scoped functions, {edges} explicit dependency edges, {runtime_edges} runtime edges. No live infrastructure accessed.")
+print(f"PASS: 24 config assertions, 13 denial-classification assertions; {len(scoped)} scoped functions, {edges} explicit dependency edges, {runtime_edges} runtime edges. No live infrastructure accessed.")
