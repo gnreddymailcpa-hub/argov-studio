@@ -1,0 +1,5 @@
+commit ed423fc | python -m triallens82.atlas_scope | STUDIO82_MONGO_AUTH_MODE=password
+PASS: real Atlas TLS, exact database-scoped readWrite role, cross-database listCollections denial, target access
+Target database: argov_stage82_champ
+No writes performed. Application isolation, provisioning, and hosted certification still pending.
+exit 0

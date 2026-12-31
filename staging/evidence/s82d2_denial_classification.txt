@@ -1,0 +1,6 @@
+ping 1
+users [{'user': 'argov_stage82_runtime', 'db': 'admin'}] roles [{'role': 'readWrite', 'db': 'argov_stage82_champ'}]
+test_database code 8000 codeName AtlasError errmsg 'user is not allowed to do action [listCollections] on [test_database.]' exact_match True
+admin code 8000 codeName AtlasError errmsg 'user is not allowed to do action [listCollections] on [admin.]' exact_match True
+argov_stage82_unrelated code 8000 codeName AtlasError errmsg 'user is not allowed to do action [listCollections] on [argov_stage82_unrelated.]' exact_match True
+own []
