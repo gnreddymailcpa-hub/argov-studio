@@ -53,7 +53,7 @@ def compare_studies(original,revised,alignment='keyed'):
         modified=0;changed_cells=0;refs=[]
         for k in sorted(set(x)&set(y)):
             before,after=x[k],y[k]
-            fields=[col for col in sorted(ac&bc) if jsonval(before['v'][col])!=jsonval(after['v'][col]) or type(before['v'][col])!=type(after['v'][col])]
+            fields=[col for col in sorted(ac&bc) if jsonval(before['v'][col])!=jsonval(after['v'][col]) or type(before['v'][col]) is not type(after['v'][col])]
             if fields:
                 modified+=1;changed_cells+=len(fields)
                 if len(refs)<LIMIT:refs.append({'kind':'changed','original_row':before['row'],'revised_row':after['row'],'fields':fields})
