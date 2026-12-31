@@ -25,11 +25,14 @@ async function call(getToken, path, options = {}) {
     ...options, credentials: "include", cache: "no-store",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
   });
+  const studio = (r.headers.get("content-type") || "").includes("application/json");
   const body = await r.json().catch(() => ({}));
-  return { ok: r.ok, status: r.status, body };
+  return { ok: r.ok, status: r.status, body, studio };
 }
 
-const message = (r) => r.body.error || (typeof r.body.detail === "string" ? r.body.detail : r.body.detail?.[0]?.msg) || `Refused (${r.status})`;
+const message = (r) => !r.studio
+  ? `The request did not reach Studio (HTTP ${r.status}). Nothing was saved; refresh state and retry.`
+  : r.body.error || (typeof r.body.detail === "string" ? r.body.detail : r.body.detail?.[0]?.msg) || `Refused (${r.status})`;
 
 function ActionForm({ busy, onSubmit }) {
   const [action, setAction] = useState("join");
