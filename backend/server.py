@@ -43,6 +43,8 @@ app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 app.include_router(ai.router)
 import stage80
 app.include_router(stage80.router)
+import stage81
+app.include_router(stage81.router)
 @app.middleware("http")
 async def secure(r,nxt):
     if r.method!="GET" and not same_origin(r):return JSONResponse({},403)

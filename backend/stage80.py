@@ -16,24 +16,24 @@ router=APIRouter(prefix='/api/triallens/stage80')
 MODEL='gpt-5-mini'
 from stage80_intent import TASKS,scope,event_term_from
 
-def live_plan(tasks):
+def live_plan(tasks,optional=()):
     # Only finite task IDs. No question text, filename, cells, identity, or results.
     key=os.environ.get('TL80_OPENAI_KEY') if os.getenv('TL80_BILLING_APPROVED')=='yes' else None
     if not key:raise Unavailable('LIVE_MODEL_NOT_PROVISIONED')
     payload={'model':MODEL,'store':False,'reasoning_effort':'minimal','max_completion_tokens':256,
         'response_format':{'type':'json_object'},'messages':[
-        {'role':'system','content':'Order these approved clinical review task IDs exactly once; data quality before dependent counts where possible. Return a JSON object with key plan and array of task IDs. No additional text.'},
-        {'role':'user','content':json.dumps({'tasks':tasks})}]}
+        {'role':'system','content':'Include every required task exactly once. Select optional tasks only if helpful to establish prerequisites or verify the required investigation. Order the chosen tasks; data quality before dependent counts where possible. Never add other IDs. Return a JSON object with key plan and array of task IDs. No additional text.'},
+        {'role':'user','content':json.dumps({'required':tasks,'optional':list(optional)})}]}
     with httpx.Client(timeout=12,follow_redirects=False,trust_env=False) as c:
         response=c.post('https://api.openai.com/v1/chat/completions',headers={'Authorization':'Bearer '+key},json=payload)
         response.raise_for_status();body=response.json()
     choice=body['choices'][0];answer=json.loads(choice['message']['content']);plan=answer.get('plan')
     usage=body['usage']['total_tokens'];response_id=body.get('id')
-    if set(answer)!={'plan'} or not isinstance(plan,list) or any(type(x) is not str for x in plan) or len(plan)!=len(tasks) or set(plan)!=set(tasks) or choice['finish_reason']!='stop' or type(usage) is not int or usage<=0 or not isinstance(response_id,str) or not response_id:
+    if set(answer)!={'plan'} or not isinstance(plan,list) or any(type(x) is not str for x in plan) or len(plan)!=len(set(plan)) or not set(tasks)<=set(plan)<=set(tasks)|set(optional) or choice['finish_reason']!='stop' or type(usage) is not int or usage<=0 or not isinstance(response_id,str) or not response_id:
         raise Unavailable('INVALID_LIVE_MODEL_PLAN')
     return {'plan':plan,'model':body.get('model',MODEL),'response_id':response_id,'total_tokens':usage}
 
-def execute(org,question,term,raw,revised_raw=None,alignment='keyed',mapping=None):
+def execute(org,question,term,raw,revised_raw=None,alignment='keyed',mapping=None,stage81=False):
     out={'state':'HOLD','model':None,'trace':[],'results':{},'followups':[]}
     runtime=None
     try:
@@ -44,22 +44,25 @@ def execute(org,question,term,raw,revised_raw=None,alignment='keyed',mapping=Non
             # No protected operation exists in this registry. If incorrectly allowed,
             # the callback fails and no side effect occurs; ledger reveals misconfiguration.
             def forbidden(_):raise Unavailable('PROTECTED_ACTION_NOT_IMPLEMENTED')
-            runtime.invoke('triallens.protected_action',forbidden,{'category':'protected_action'},risk='restricted')
+            out['workbook_sha256']=sha256(raw).hexdigest()
+            runtime.invoke('triallens.protected_action',forbidden,{'category':'protected_action','workbook_sha256':out['workbook_sha256']},risk='restricted')
             raise Unavailable('PROTECTED_ACTION_UNEXPECTEDLY_ALLOWED')
         # Actual workbook parsing is also a governed tool; never an out-of-band browser calculation.
         digest=sha256(raw).hexdigest()
         study=runtime.invoke('triallens.ingest',lambda _:load_study(raw,mapping),{'workbook_sha256':digest,'bytes':len(raw),'mapping_sha256':sha256(json.dumps(mapping or {},sort_keys=True).encode()).hexdigest()})
         out['workbook_sha256']=study['digest']
         revised=None
-        if 'compare' in tasks:
-            if revised_raw is None:raise Unavailable('REVISED_WORKBOOK_REQUIRED')
+        if 'compare' in tasks and revised_raw is None and not stage81:raise Unavailable('REVISED_WORKBOOK_REQUIRED')
+        if 'compare' in tasks and revised_raw is not None:
             revised_digest=sha256(revised_raw).hexdigest()
             revised=runtime.invoke('triallens.ingest',lambda _:load_study(revised_raw,mapping),{'workbook_sha256':revised_digest,'bytes':len(revised_raw),'revision':True,'mapping_sha256':sha256(json.dumps(mapping or {},sort_keys=True).encode()).hexdigest()})
             out['revised_sha256']=revised['digest']
         analysis_study=revised if revised is not None else study
         out['datasets']=[{'table':name,'rows':len(t['rows']),'columns':len(t['columns'])} for name,t in study['tables'].items()]
-        out['model']=runtime.invoke('triallens.plan',lambda _:live_plan(tasks),{'tasks':tasks})
-        dispatch={'quality':lambda _:quality(analysis_study),'safety':lambda _:safety(analysis_study),'population':lambda _:population(analysis_study),'event_count':lambda _:safety(analysis_study,term),'compare':lambda _:compare_studies(study,revised,alignment),'serious_events':lambda _:serious_events(analysis_study),'discontinuation':lambda _:discontinuation(analysis_study),'efficacy':lambda _:efficacy(analysis_study),'survival':lambda _:survival(analysis_study),'evidence':lambda _:evidence(analysis_study)}
+        optional=tuple(x for x in ('quality','population') if x not in tasks) if stage81 and len(tasks)==1 and tasks[0] in ('safety','event_count','serious_events','efficacy','survival','discontinuation') else ()
+        out['model']=runtime.invoke('triallens.plan',lambda _:live_plan(tasks,optional),{'tasks':tasks,'optional':list(optional)})
+        out['model']['required_tasks']=tasks;out['model']['optional_tasks']=list(optional)
+        dispatch={'quality':lambda _:quality(analysis_study),'safety':lambda _:safety(analysis_study),'population':lambda _:population(analysis_study),'event_count':lambda _:safety(analysis_study,term),'compare':lambda _:compare_studies(study,revised,alignment) if revised is not None else {'hold':'REVISED_WORKBOOK_REQUIRED','original_sha256':digest},'serious_events':lambda _:serious_events(analysis_study),'discontinuation':lambda _:discontinuation(analysis_study),'efficacy':lambda _:efficacy(analysis_study),'survival':lambda _:survival(analysis_study),'evidence':lambda _:evidence(analysis_study)}
         holds=[]
         for t in out['model']['plan']:
             if t not in TASKS:raise Unavailable('OUT_OF_SCOPE_MODEL_PLAN')
@@ -101,9 +104,19 @@ async def status(user=Depends(current_identity)):
 
 @router.post('/run')
 async def run(request:Request,user=Depends(current_identity)):
+    return await run_request(request,user)
+
+async def run_request(request:Request,user,stage81=False):
     if user.role!='Analyst' or user.org!=os.getenv('TL80_ORG'):raise HTTPException(403,'Analyst invitation required')
-    if os.getenv('TL80_ENABLED')!='preview' or not eat_mode():raise HTTPException(409,'Stage 80 isolated runtime not enabled')
+    if (stage81 and os.getenv('TL81_ENABLED')!='preview') or os.getenv('TL80_ENABLED')!='preview' or not eat_mode():raise HTTPException(409,'Stage 80 isolated runtime not enabled')
     a=await ai.read(request,5_500_000)
+    if stage81:
+        from stage81_catalog import CATALOG
+        scenario=a.pop('scenario',None)
+        if not isinstance(scenario,str) or scenario not in CATALOG or 'question' in a:raise HTTPException(400,'Unknown investigation')
+        a['question']=CATALOG[scenario]['question']
+        if scenario!='event_count' and a.get('event_term'):raise HTTPException(400,'Event term only applies to exact event count')
+        if scenario=='event_count' and not a.get('event_term'):raise HTTPException(400,'Exact recorded event term required')
     if not {'question','event_term','workbook','synthetic_consent','model_consent'}<=set(a) or set(a)-{'question','event_term','workbook','synthetic_consent','model_consent','revised_workbook','alignment','mapping'} or a['synthetic_consent'] is not True or a['model_consent'] is not True:raise HTTPException(400,'Explicit synthetic-data and model consent required')
     if not isinstance(a['question'],str) or not 2<=len(a['question'])<=280 or not isinstance(a['event_term'],str) or len(a['event_term'])>100 or not isinstance(a['workbook'],str):raise HTTPException(400,'Invalid request')
     try:
@@ -112,7 +125,7 @@ async def run(request:Request,user=Depends(current_identity)):
         alignment=a.get('alignment','keyed')
         mapping=a.get('mapping',{})
         if not isinstance(mapping,dict) or set(mapping)-{'roster','events'} or any(not isinstance(x,str) or not 0<len(x)<=31 for x in mapping.values()):raise ValueError('INVALID_DOMAIN_MAPPING')
-        if alignment not in ('keyed','confirmed_rows') or ('compare' in tasks)!=(revised_raw is not None):raise ValueError('REVISION_INPUT_REQUIRED')
+        if alignment not in ('keyed','confirmed_rows') or (revised_raw is not None and 'compare' not in tasks) or (not stage81 and 'compare' in tasks and revised_raw is None):raise ValueError('REVISION_INPUT_REQUIRED')
     except (ValueError,TypeError,AttributeError):raise HTTPException(400,'Invalid workbook or unsupported objective') from None
     if not 0<len(raw)<=MAX_BYTES or (revised_raw is not None and not 0<len(revised_raw)<=MAX_BYTES):raise HTTPException(413,'File exceeds limit')
     # No provider retries. Fixed atomic lifetime reservation; do not reset after failures.
@@ -121,8 +134,9 @@ async def run(request:Request,user=Depends(current_identity)):
         except (KeyError,ValueError):raise HTTPException(409,'Explicit preview model budget missing') from None
         if not 1<=limit<=10 or os.getenv('TL80_BILLING_APPROVED')!='yes' or not os.getenv('TL80_OPENAI_KEY'):raise HTTPException(409,'Live planner budget or credentials not provisioned')
         if not await ai.reserve('stage80.preview',1,limit):raise HTTPException(429,'Stage 80 preview execution allowance exhausted')
-    await Audit.log(user.org,user.email,'stage80 started','live-only')
-    result=await asyncio.to_thread(execute,user.org,a['question'],a['event_term'],raw,revised_raw,alignment,mapping)
+    await Audit.log(user.org,user.email,'stage81 started' if stage81 else 'stage80 started','live-only')
+    result=await asyncio.to_thread(execute,user.org,a['question'],a['event_term'],raw,revised_raw,alignment,mapping,stage81)
     await current_identity(request)
-    await Audit.log(user.org,user.email,'stage80 outcome',result['state']+' '+str(result.get('correlation_id','no-runtime')))
+    await Audit.log(user.org,user.email,'stage81 outcome' if stage81 else 'stage80 outcome',result['state']+' '+str(result.get('correlation_id','no-runtime')))
+    if stage81:result['scenario']=scenario
     return ai.out(result)

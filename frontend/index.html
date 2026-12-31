@@ -232,7 +232,7 @@ loginForm.onsubmit=async e=>{
    return
   }
   if(!['/admin' ,'/workspace'].includes(result.path))throw Error()
-  location.replace(result.path)
+  location.replace(result.path==='/workspace'&&new URLSearchParams(location.search).get('next')==='judges'?'/judges':result.path)
  }catch(err){
   code.value=''
   reveal(false)
