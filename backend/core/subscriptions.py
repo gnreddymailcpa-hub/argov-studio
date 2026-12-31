@@ -34,22 +34,24 @@ def caps(org):
     return org.get("caps") or {"limit":max(500,org["limit"]), "seats":max(10,org["seats"])}
 
 
-async def summary(org):
+async def summary(org, *, database=None):
+    database = db if database is None else database
     oid = org["org_id"]
-    count = await db.memberships.count_documents({"org_id":oid})
-    invites = await db.invites.count_documents({"org_id":oid,"expiry":{"$gt":int(datetime.now(timezone.utc).timestamp()*1000)}})
+    count = await database.memberships.count_documents({"org_id":oid})
+    invites = await database.invites.count_documents({"org_id":oid,"expiry":{"$gt":int(datetime.now(timezone.utc).timestamp()*1000)}})
     return dict(id=oid,name=org["name"],revision=org.get("contract_revision",0),plan=org["plan"],
                 status=state(org),term_end=org.get("term_end"),trial_end=org.get("trial_end"),caps=caps(org),seats=org["seats"],members=count,
                 invites=invites,limit=org["limit"],used=org["used"] if org["month"]==meter.month() else 0,
                 schedules=org.get("schedules_enabled",True),accessSuspended=bool(org.get("suspended")))
 
 
-async def assign(oid, actor, body):
-    async with safe.lease("org:"+oid):
-        org = await Orgs.get(oid)
+async def assign(oid, actor, body, *, database=None):
+    database = db if database is None else database
+    async with safe.lease("org:"+oid, database=database):
+        org = await Orgs.get(oid, database=database)
         if not org or org.get("contract_revision",0)!=body.revision:
             return "Organization changed. Refresh and retry."
-        info = await summary(org)
+        info = await summary(org, database=database)
         if body.seats < info["members"]+info["invites"]:
             return "Remove members or revoke invitations before reducing seats."
         prior = caps(org)
@@ -74,17 +76,18 @@ async def assign(oid, actor, body):
                       subscription=body.status,trial_end=end,schedules_enabled=body.schedules,
                       contract_revision=body.revision+1)
         event = dict(actor=actor,time=now_iso(),reason=body.reason,**fields)
-        result = await db.organizations.update_one(
+        result = await database.organizations.update_one(
             {"org_id":oid,"$expr":{"$eq":[{"$ifNull":["$contract_revision",0]},body.revision]}},
             {"$set":fields,"$push":{"contract_history":{"$each":[event],"$slice":-50}}})
         if not result.modified_count:
             return "Contract changed. Refresh and retry."
-        await Audit.log("platform",actor,"contract_"+body.status,body.reason,subject=oid)
+        await Audit.log("platform",actor,"contract_"+body.status,body.reason,subject=oid, database=database)
     return None
 
 
-async def reserve_call(oid):
-    result = await db.organizations.update_one({
+async def reserve_call(oid, *, database=None):
+    database = db if database is None else database
+    result = await database.organizations.update_one({
         "org_id":oid,"month":meter.month(),"suspended":{"$ne":True},
         "$or":[{"subscription":{"$exists":False}},{"subscription":"active","$or":[{"term_end":None},{"term_end":{"$gt":now_iso()}}]},
                {"subscription":"trial","trial_end":{"$gt":now_iso()}}],
@@ -93,5 +96,6 @@ async def reserve_call(oid):
     return result.modified_count == 1
 
 
-async def refund_call(oid, month):
-    await db.organizations.update_one({"org_id":oid, "month":month,"used":{"$gt":0}}, {"$inc":{"used":-1}})
+async def refund_call(oid, month, *, database=None):
+    database = db if database is None else database
+    await database.organizations.update_one({"org_id":oid, "month":month,"used":{"$gt":0}}, {"$inc":{"used":-1}})

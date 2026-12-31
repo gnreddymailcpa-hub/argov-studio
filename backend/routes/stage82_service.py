@@ -7,7 +7,8 @@ from fastapi.responses import Response
 from pymongo.errors import DuplicateKeyError
 from core import actions, assets, governance as gov, models, meter, releases, instructions, subscriptions, gate
 from core.authz import load_org
-from core.db import db, Users, new_id
+from core.db import Users, new_id
+from triallens82.atlas_scope import configuration, verified_connection
 from triallens82 import protocol as proto
 from triallens82.stage81_catalog import CATALOG
 from triallens82.stage80_analysis import MAX_BYTES, load_study, quality, safety, population
@@ -22,8 +23,10 @@ def ensure(ok, reason):
     if not ok: raise Hold(reason)
 
 def settings():
-    ensure(os.getenv('STUDIO82_ENABLED')=='preview' and os.getenv('APP_ENV')=='staging'
-           and proto.isolated_database(os.getenv('DB_NAME',''),db.name,os.getenv('STUDIO82_EXPECTED_DB_NAME',''),os.getenv('STUDIO82_DB_PREFIX','')), 'ISOLATED_STUDIO_REQUIRED')
+    ensure(os.getenv('STUDIO82_ENABLED')=='preview' and os.getenv('STUDIO82D_RELEASE_APPROVED')=='yes',
+           'ISOLATED_STUDIO_REQUIRED')
+    # Dedicated provisioning and security acceptance are prerequisites; no shared-DB mode.
+    configuration(os.environ)
     ensure(os.getenv('STUDIO82_BILLING_APPROVED')=='yes','MODEL_BUDGET_NOT_APPROVED')
     cfg={k:os.environ['STUDIO82_'+k] for k in ('ORG_ID','SERVICE_USER_ID','AGENT_ID','TRIAL_ORG','MODEL_PROFILE','MODEL_ID','MODEL_LIMIT','PROMPT_SHA256')}
     ensure(str(uuid.UUID(cfg['ORG_ID']))==cfg['ORG_ID'] and str(uuid.UUID(cfg['AGENT_ID']))==cfg['AGENT_ID'],'INVALID_BINDING')
@@ -31,19 +34,20 @@ def settings():
     ensure(proto.secret('STUDIO82_REQUEST_KEY')!=proto.secret('STUDIO82_RESPONSE_KEY'),'SEPARATE_DIRECTIONAL_KEYS_REQUIRED')
     return cfg
 
-async def identity(cfg):
-    actor=await Users.get(cfg['SERVICE_USER_ID'])
+async def identity(cfg, database):
+    actor=await Users.get(cfg['SERVICE_USER_ID'], database=database)
     ensure(actor and actor.get('env')=='preview' and actor.get('email_verified') is True
            and actor.get('platform_role','user')=='user','SERVICE_ACCOUNT_NOT_APPROVED')
     ident=SimpleNamespace(user_id=actor['user_id'],email=actor['email'])
-    org, member, error=await load_org(cfg['ORG_ID'],ident)
+    org, member, error=await load_org(cfg['ORG_ID'],ident, database=database)
     ensure(not error and member and member['role']=='Editor','SERVICE_MEMBERSHIP_NOT_APPROVED')
     return org,ident,member
 
 async def signed_request(request,path):
+    client=None
     try:
         cfg=settings()
-        ensure(getattr(request.app.state,'reconciled',False) and not await gate.active(db),'STUDIO_NOT_READY')
+        ensure(getattr(request.app.state,'reconciled',False),'STUDIO_NOT_READY')
         ensure(request.headers.get('content-type','').split(';')[0]=='application/json','INVALID_CONTENT_TYPE')
         body=bytearray()
         async for part in request.stream():
@@ -53,11 +57,21 @@ async def signed_request(request,path):
         nonce=proto.verify(proto.secret('STUDIO82_REQUEST_KEY'),path,request.headers,raw)
         payload=json.loads(raw)
         ensure(isinstance(payload,dict),'INVALID_REQUEST')
+        # Authenticate the caller before connecting; verify the isolated database on every run.
+        client,database=await verified_connection(os.environ)
+        ensure(not await gate.active(database),'CHAMPIONSHIP_MAINTENANCE_ACTIVE')
         # Mongo unique _id reserves nonce before any model/tool work, even on failure.
-        await db.stage82_requests.insert_one({'_id':nonce,'body_sha256':proto.digest(raw),'received':datetime.now(timezone.utc)})
-        return cfg,nonce,payload
-    except DuplicateKeyError: raise HTTPException(409,'Replay rejected') from None
-    except Exception: raise HTTPException(403,'Stage 82 service unavailable or request unauthorized') from None
+        await database.stage82_requests.insert_one({'_id':nonce,'body_sha256':proto.digest(raw),'received':datetime.now(timezone.utc)})
+        return cfg,nonce,payload,client,database
+    except DuplicateKeyError:
+        if client is not None:client.close()
+        raise HTTPException(409,'Replay rejected') from None
+    except asyncio.CancelledError:
+        if client is not None:client.close()
+        raise
+    except Exception:
+        if client is not None:client.close()
+        raise HTTPException(403,'Stage 82 service unavailable or request unauthorized') from None
 
 def reply(path,nonce,result):
     body=proto.encode(result)
@@ -66,58 +80,61 @@ def reply(path,nonce,result):
     return Response(body,media_type='application/json',headers={'X-TL82-Signature':proto.response_sig(proto.secret('STUDIO82_RESPONSE_KEY'),path,nonce,body),'Cache-Control':'no-store'})
 
 class Runtime:
-    def __init__(self,cfg,correlation):
+    def __init__(self,cfg,correlation,database):
+        ensure(database is not None and database.name==os.environ['STUDIO82_EXPECTED_DB_NAME']
+               and database.name!=os.environ['DB_NAME'],'CHAMPIONSHIP_DATABASE_REQUIRED')
+        self.database=database
         self.cfg=cfg;self.scope='org-'+cfg['ORG_ID'];self.correlation=correlation;self.trace=[];self.count=0
     async def init(self):
-        self.org,self.ident,self.member=await identity(self.cfg)
-        self.route=await models.active(self.scope)
+        self.org,self.ident,self.member=await identity(self.cfg, database=self.database)
+        self.route=await models.active(self.scope, database=self.database)
         ensure(self.route and self.route['ready'] and self.route['id']!='default'
                and self.route['id']==self.cfg['MODEL_PROFILE'] and self.route['model']==self.cfg['MODEL_ID'],
                'APPROVED_STUDIO_MODEL_ROUTE_REQUIRED')
-        self.pub,why=await instructions.published_config(self.scope,self.cfg['AGENT_ID'])
+        self.pub,why=await instructions.published_config(self.scope,self.cfg['AGENT_ID'], database=self.database)
         ensure(not why and self.pub and self.pub.get('version'),'PUBLISHED_AGENT_REQUIRED')
-        self.agent=await assets.get(self.cfg['AGENT_ID'],self.scope)
+        self.agent=await assets.get(self.cfg['AGENT_ID'],self.scope, database=self.database)
         ensure(self.agent and self.agent.get('tenant_id')==self.scope and self.agent.get('lifecycle_status')=='published'
                and self.agent.get('operational_status')=='active','ACTIVE_PUBLISHED_ASSET_REQUIRED')
         ensure(not self.pub.get('reference') and not self.pub['snapshot'].get('knowledgeRefs') and not self.pub['snapshot'].get('datasetRefs')
                and proto.digest(self.pub['instructions'].encode())==self.cfg['PROMPT_SHA256'] and len(self.pub['instructions'])<=4000,'APPROVED_STATIC_AGENT_PROMPT_REQUIRED')
         self.pin=releases.pin(self.cfg['AGENT_ID'],self.pub)
-        state=(await releases.read(self.scope)).get('release',{})
+        state=(await releases.read(self.scope, database=self.database)).get('release',{})
         ensure(state.get('active') and not state.get('blocked'),'APPROVED_MODEL_RELEASE_REQUIRED')
         # Each capability needs a real owner-created explicit policy, including the denial probe.
         for name in actions.TRIALLENS82_TOOLS:
             expected=['DENY'] if name.endswith('.protected_action') else ['ALLOW','MONITOR']
-            ensure(await db.governance_policies.find_one({'tenant_id':self.scope,'enabled':True,'conditions.capability':name,
+            ensure(await self.database.governance_policies.find_one({'tenant_id':self.scope,'enabled':True,'conditions.capability':name,
                         'effect':{'$in':expected}}),'CAPABILITY_POLICY_MISSING')
     def plan_body(self,tasks,optional):
         return {'input':json.dumps({'required':tasks,'optional':list(optional)}),
                 'instructions':self.pub['instructions']+'\nReturn only JSON object with key plan: include every required ID exactly once, optional IDs only if useful, no others. Order prerequisite checks before dependent analysis.',
                 'kind':'Chat','agent':'TrialLens'}
     async def context(self,name,payload):
-        self.org,self.ident,self.member=await identity(self.cfg)
-        route=await models.active(self.scope)
+        self.org,self.ident,self.member=await identity(self.cfg, database=self.database)
+        route=await models.active(self.scope, database=self.database)
         ensure(route==self.route,'MODEL_ROUTE_CHANGED')
-        pub,why=await instructions.published_config(self.scope,self.cfg['AGENT_ID'])
+        pub,why=await instructions.published_config(self.scope,self.cfg['AGENT_ID'], database=self.database)
         ensure(not why and releases.pin(self.cfg['AGENT_ID'],pub)==self.pin,'AGENT_PUBLICATION_CHANGED')
         ctx={'tenant_id':self.scope,'workspace_id':self.scope,'user_id':self.ident.user_id,'email':self.ident.email,'role':self.member['role'],
              'asset_id':self.cfg['AGENT_ID'],'kind':'Chat','mode':'published','published_version':pub['version'],
              'published_hash':pub['hash'],'tool_permissions':pub['tool_permissions'],'tools_offered':[],
              'model':route['provider']+':'+route['model'],'route_revision':route['revision'],'input_hash':proto.digest(proto.encode(payload)),
-             'estimated_cost_usd':await meter.estimate_usd(self.plan_body(payload.get('tasks',[]),payload.get('optional',[])),route.get('rates')) if name=='triallens.plan' else 0,
+             'estimated_cost_usd':await meter.estimate_usd(self.plan_body(payload.get('tasks',[]),payload.get('optional',[])),route.get('rates'), database=self.database) if name=='triallens.plan' else 0,
              'inference':True,'request_pin':self.pin,'stage82_correlation':self.correlation,
              **actions.describe(name,{'payload_sha256':proto.digest(proto.encode(payload)),'workbook_sha256':payload.get('workbook_sha256','')})}
         return ctx
     async def verdict(self,ctx,check=False):
-        decision,agent=await gov.evaluate(ctx,consume=False,check_only=check)
-        rows=await db.governance_policies.find({'tenant_id':{'$in':[self.scope,'platform']},'enabled':True,'policy_id':{'$in':decision.policy_ids}},{'_id':0}).to_list(501)
+        decision,agent=await gov.evaluate(ctx,consume=False,check_only=check, database=self.database)
+        rows=await self.database.governance_policies.find({'tenant_id':{'$in':[self.scope,'platform']},'enabled':True,'policy_id':{'$in':decision.policy_ids}},{'_id':0}).to_list(501)
         ctx['stage82_policy_versions']=[{'id':r['policy_id'],'version':r['version'],'effect':r['effect']} for r in sorted(rows,key=lambda x:x['policy_id'])]
         # No capability may run solely because the PDP defaults to ALLOW.
         probe=ctx['capability'].endswith('.protected_action')
         explicit=any(r['tenant_id']==self.scope and r['conditions'].get('capability')==ctx['capability'] and r['effect'] in (['DENY'] if probe else ['ALLOW','MONITOR']) for r in rows)
         return decision,agent,explicit
     async def record(self,eid,ctx,agent,decision,outcome,usage=None):
-        await gov.audit(eid,ctx,agent,'stage82',decision,outcome,usage)
-        row=await db.execution_audit.find_one({'execution_id':eid,'tenant_id':self.scope,'outcome':outcome},
+        await gov.audit(eid,ctx,agent,'stage82',decision,outcome,usage, database=self.database)
+        row=await self.database.execution_audit.find_one({'execution_id':eid,'tenant_id':self.scope,'outcome':outcome},
                                              {'_id':0},sort=[('timestamp',-1)])
         ensure(row and row.get('event_id') and row.get('stage82_correlation')==self.correlation,'MISSING_DURABLE_AUDIT')
         self.trace.append({'attempt_id':row['event_id'],'execution_id':row['execution_id'],'tool_id':row['tool_name'],
@@ -157,29 +174,29 @@ class Runtime:
         # Existing Studio model route, metering, release and subscription guard; only IDs sent to provider.
         body=self.plan_body(tasks,optional)
         budget='stage82:'+self.scope
-        await db.stage82_budget.update_one({'_id':budget},{'$setOnInsert':{'attempts':0}},upsert=True)
-        if not (await db.stage82_budget.update_one({'_id':budget,'attempts':{'$lt':int(self.cfg['MODEL_LIMIT'])}},{'$inc':{'attempts':1}})).modified_count:
+        await self.database.stage82_budget.update_one({'_id':budget},{'$setOnInsert':{'attempts':0}},upsert=True)
+        if not (await self.database.stage82_budget.update_one({'_id':budget,'attempts':{'$lt':int(self.cfg['MODEL_LIMIT'])}},{'$inc':{'attempts':1}})).modified_count:
             raise Hold('LIFETIME_MODEL_BUDGET_EXHAUSTED')
         ticket=await meter.reserve(self.scope,self.org['name'],body,30,round(float(os.environ['STAGING_AI_BUDGET_USD'])*1e9),
-                                  self.route.get('rates'),ctx['model'])
+                                  self.route.get('rates'),ctx['model'], database=self.database)
         ensure(not ticket.get('error'),'STUDIO_USAGE_BUDGET_DENIED')
         reserved=False;dispatched=False
         try:
-            reserved=await subscriptions.reserve_call(self.cfg['ORG_ID'])
+            reserved=await subscriptions.reserve_call(self.cfg['ORG_ID'], database=self.database)
             ensure(reserved,'ORGANIZATION_QUOTA_DENIED')
-            ensure(await models.active(self.scope)==self.route and await releases.check(ctx,self.route),'MODEL_RELEASE_CHANGED')
-            dispatched=await meter.mark_dispatch(ticket)
+            ensure(await models.active(self.scope, database=self.database)==self.route and await releases.check(ctx,self.route, database=self.database),'MODEL_RELEASE_CHANGED')
+            dispatched=await meter.mark_dispatch(ticket, database=self.database)
             ensure(dispatched,'METER_DISPATCH_UNAVAILABLE')
             r=await models.send(self.scope,self.route,[{'role':'system','content':body['instructions']},{'role':'user','content':body['input']}],[],stage82=True)
         except Exception as exc:
-            if reserved and not dispatched:await subscriptions.refund_call(self.cfg['ORG_ID'],self.org['month'])
+            if reserved and not dispatched:await subscriptions.refund_call(self.cfg['ORG_ID'],self.org['month'], database=self.database)
             code=getattr(getattr(exc,'response',None),'status_code',None)
-            await meter.settle(ticket,None,'cancelled' if not dispatched else 'Failed' if code in (400,401,403,404,422,429) else 'Unconfirmed')
+            await meter.settle(ticket,None,'cancelled' if not dispatched else 'Failed' if code in (400,401,403,404,422,429) else 'Unconfirmed', database=self.database)
             raise Hold('LIVE_STUDIO_MODEL_UNAVAILABLE') from exc
         u=r.usage
         usage={'input':u.input_tokens,'output':u.output_tokens,'cached':r.raw.usage.prompt_tokens_details.cached_tokens}
-        rec=await meter.settle(ticket,usage,'Completed')
-        ensure(rec and rec.get('state')=='Completed' and await db.usage_events.find_one({'event_id':ticket['id'],'scope':self.scope,'state':'Completed'}) and type(usage['input']) is int and type(usage['output']) is int and usage['output']>0
+        rec=await meter.settle(ticket,usage,'Completed', database=self.database)
+        ensure(rec and rec.get('state')=='Completed' and await self.database.usage_events.find_one({'event_id':ticket['id'],'scope':self.scope,'state':'Completed'}) and type(usage['input']) is int and type(usage['output']) is int and usage['output']>0
                and isinstance(r.response_id,str) and r.response_id and r.response_model==self.route['model']
                and r.finish_reason=='stop' and not r.tool_calls,'PROVIDER_RECEIPT_INVALID')
         answer=json.loads(r.content);p=answer.get('plan')
@@ -201,10 +218,10 @@ def validate(body,cfg):
     ensure(0<len(raw)<=MAX_BYTES and (revised is None or (task=='compare' and 0<len(revised)<=MAX_BYTES)),'INVALID_WORKBOOK')
     return task,term.strip(),raw,revised,mapping,alignment
 
-async def execute(cfg,nonce,body):
+async def execute(cfg,nonce,body,database):
     out={'state':'HOLD','reason':'RUNTIME_UNAVAILABLE','scenario':body.get('scenario'),'correlation_id':nonce,'model':None,'trace':[],'results':{},'followups':[],
          'governance_engine':'ARGOV Studio','certification':'LIVE_RECEIPTS_REQUIRE_REVIEW'}
-    rt=Runtime(cfg,nonce);out['trace']=rt.trace
+    rt=Runtime(cfg,nonce,database);out['trace']=rt.trace
     try:
         task,term,raw,revised,mapping,alignment=validate(body,cfg)
         out['workbook_sha256']=proto.digest(raw)
@@ -254,15 +271,17 @@ async def execute(cfg,nonce,body):
 @router.post('/status')
 async def status(request:Request):
     path='/api/internal/triallens82/status'
-    cfg,nonce,body=await signed_request(request,path)
+    cfg,nonce,body,client,database=await signed_request(request,path)
     try:
         ensure(body=={'trial_org':cfg['TRIAL_ORG']},'SCOPE_MISMATCH')
-        rt=Runtime(cfg,nonce);await rt.init()
+        rt=Runtime(cfg,nonce,database);await rt.init()
         result={'configured':True,'reason':'STUDIO_CONFIGURATION_PRESENT_NOT_CERTIFIED','mode':'live-only'}
     except Exception:result={'configured':False,'reason':'STUDIO_OPERATOR_PREREQUISITES_NOT_MET'}
+    finally:client.close()
     return reply(path,nonce,result)
 
 @router.post('/run')
 async def run(request:Request):
-    path='/api/internal/triallens82/run';cfg,nonce,body=await signed_request(request,path)
-    return reply(path,nonce,await execute(cfg,nonce,body))
+    path='/api/internal/triallens82/run';cfg,nonce,body,client,database=await signed_request(request,path)
+    try:return reply(path,nonce,await execute(cfg,nonce,body,database))
+    finally:client.close()

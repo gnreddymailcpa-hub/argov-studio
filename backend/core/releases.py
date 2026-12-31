@@ -97,28 +97,28 @@ def pin(aid, pub):
                 skills=models.digest(pub["snapshot"].get("skills", [])))
 
 
-async def published(scope, aid):
-    pub, error = await instructions.published_config(scope, aid)
+async def published(scope, aid, *, database=None):
+    pub, error = await instructions.published_config(scope, aid, database=database)
     return None if error or not pub.get("version") else pin(aid, pub)
 
 
-async def options(scope):
-    boundary = await sovereignty.policy(scope)
+async def options(scope, *, database=None):
+    boundary = await sovereignty.policy(scope, database=database)
     choices = []
     for p in models.catalog(scope).values():
         if not p.get("releaseVersion") or not p["ready"] or not sovereignty.permits(boundary, p):
             continue
         mid = p["provider"]+":"+p["model"]
-        row = await ReleaseStore.registered(mid)
+        row = await ReleaseStore.registered(mid, database=database)
         if not row or row["status"] != "approved":
             continue
         choices.append({k: p[k] for k in ("id", "provider", "model", "region", "releaseVersion", "fingerprint")})
     return choices
 
 
-async def inventory(scope):
+async def inventory(scope, *, database=None):
     agents = []
-    async for agent, snapshot in ReleaseStore.eligible(scope):
+    async for agent, snapshot in ReleaseStore.eligible(scope, database=database):
         if (not agent.get("republish_required") and agent.get("published_version") and isinstance(snapshot, dict)
                 and assets.fingerprint(snapshot) == agent.get("published_hash")):
             proof = pin(agent["asset_id"], dict(snapshot=snapshot, version=agent["published_version"],
@@ -127,30 +127,30 @@ async def inventory(scope):
     return agents
 
 
-async def view(scope, actor):
-    doc = await read(scope)
+async def view(scope, actor, *, database=None):
+    doc = await read(scope, database=database)
     control = doc.get("release", {"revision": 0})
     pending = control.get("pending")
     return dict(control=control, routeRevision=doc.get("value", {}).get("revision", 0),
-                profiles=await options(scope), agents=await inventory(scope),
+                profiles=await options(scope, database=database), agents=await inventory(scope, database=database),
                 independent=bool(pending and pending["requester"] != actor))
 
 
-async def verify(scope, candidate):
+async def verify(scope, candidate, *, database=None):
     profile = candidate["profile"]
-    if profile not in await options(scope):
+    if profile not in await options(scope, database=database):
         raise HTTPException(409, "Model profile unavailable or changed. Review the current provisioned version.")
     mid = profile["provider"]+":"+profile["model"]
     for proof in candidate["pins"]:
-        agent = await assets.get(proof["agent"], scope)
+        agent = await assets.get(proof["agent"], scope, database=database)
         if (not agent or agent["operational_status"] != "active" or agent["risk_class"] == "prohibited"
                 or (agent["approved_model_ids"] != [assets.DEFAULT_MODEL] and mid not in agent["approved_model_ids"])
-                or proof != await published(scope, proof["agent"])):
+                or proof != await published(scope, proof["agent"], database=database)):
             raise HTTPException(409, "Agent no longer eligible or publication changed. Evaluate again.")
 
 
-async def change(scope, actor, body):
-    doc = await read(scope)
+async def change(scope, actor, body, *, database=None):
+    doc = await read(scope, database=database)
     state = doc.get("release", {"revision": 0})
     route = doc.get("value", dict(id="default", revision=0, agents=[], region="unspecified"))
     if body.revision != state["revision"] or body.routeRevision != route["revision"]:
@@ -165,15 +165,15 @@ async def change(scope, actor, body):
             if not candidate:
                 raise HTTPException(409, "No eligible previous release.")
         else:
-            profile = next((p for p in await options(scope) if p["fingerprint"] == body.profile), None)
-            pins = {a["digest"]: a["pin"] for a in await inventory(scope)}
+            profile = next((p for p in await options(scope, database=database) if p["fingerprint"] == body.profile), None)
+            pins = {a["digest"]: a["pin"] for a in await inventory(scope, database=database)}
             if not profile or len(set(body.pins)) != len(body.pins) or not set(body.pins) <= pins.keys():
                 raise HTTPException(409, "Model or publication changed. Refresh and evaluate again.")
             candidate = dict(profile=profile, pins=[pins[k] for k in sorted(body.pins)],
                              **body.model_dump(include={"category", "intendedUse", "evaluator", "cohort",
                                                         "baseline", "threshold"}))
             candidate["id"] = models.digest([scope, candidate, event["revision"]])
-        await verify(scope, candidate)
+        await verify(scope, candidate, database=database)
         state["pending"] = dict(candidate=candidate, requester=actor, reason=body.reason, kind=body.action)
         event["candidate"] = candidate
     elif body.action == "observe":
@@ -197,10 +197,10 @@ async def change(scope, actor, body):
         if body.action == "approve":
             if actor == pending["requester"]:
                 raise HTTPException(403, "Another Owner must approve the release.")
-            member = await Orgs.membership(scope[4:], pending["requester"])
+            member = await Orgs.membership(scope[4:], pending["requester"], database=database)
             if not member or member["role"] != "Owner" or member.get("suspended"):
                 raise HTTPException(409, "The proposing Owner is no longer eligible.")
-            await verify(scope, candidate)
+            await verify(scope, candidate, database=database)
             p = candidate["profile"]
             route = dict(id=p["id"], region=p["region"], fingerprint=p["fingerprint"], actor=actor,
                          revision=body.routeRevision+1, agents=[a["agent"] for a in candidate["pins"]])
@@ -213,15 +213,15 @@ async def change(scope, actor, body):
             state["pending"] = None
     state["revision"] = event["revision"]
     state["history"] = (state.get("history", []) + [event])[-100:]
-    if await ReleaseStore.replace(scope, doc, route, state, body.routeRevision, body.revision):
+    if await ReleaseStore.replace(scope, doc, route, state, body.routeRevision, body.revision, database=database):
         return {"revision": state["revision"]}
     raise HTTPException(409, "Concurrent update. Refresh and review again.")
 
 
-async def check(ctx, route):
+async def check(ctx, route, *, database=None):
     """Revalidate the actual server-built request, including the captured publication."""
     scope = ctx["tenant_id"]
-    doc = await read(scope)
+    doc = await read(scope, database=database)
     state = doc.get("release", {})
     active = state.get("active")
     if not active:
@@ -234,9 +234,9 @@ async def check(ctx, route):
     if (state["blocked"] or ctx.get("mode") != "published" or not proof or proof != ctx.get("request_pin")
             or doc["value"]["revision"] != route["revision"] or route.get("fingerprint") != evidence["profile"]):
         return False
-    agent = await assets.get(proof["agent"], scope)
+    agent = await assets.get(proof["agent"], scope, database=database)
     if not agent or agent["operational_status"] != "active" or agent["risk_class"] == "prohibited":
         return False
     mid = route["provider"]+":"+route["model"]
-    registered = await ReleaseStore.registered(mid)
-    return bool(registered and registered["status"] == "approved" and proof == await published(scope, proof["agent"]))
+    registered = await ReleaseStore.registered(mid, database=database)
+    return bool(registered and registered["status"] == "approved" and proof == await published(scope, proof["agent"], database=database))

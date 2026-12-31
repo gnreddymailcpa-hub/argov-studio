@@ -43,15 +43,16 @@ def run_prompt(cfg, role="") -> tuple[str, str]:
     return (system + "\n" + role if role else system), ref
 
 
-async def published_config(workspace_id, asset_id):
+async def published_config(workspace_id, asset_id, *, database=None):
     """Returns (config, None) for the committed, approved published snapshot, or (None, reason)."""
-    agent = await assets.get(asset_id, workspace_id) if asset_id else None
+    database = db if database is None else database
+    agent = await assets.get(asset_id, workspace_id, database=database) if asset_id else None
     if agent and agent.get("republish_required"):
         return None, "This agent's risk level changed. Publish it again (with any required approval) before users can run it."
     if not agent or agent["lifecycle_status"] != "published" or not agent.get("published_hash"):
         return None, "This agent has no published version. Publish it first, or use the test chat."
-    ws = await db.workspaces.find_one({"workspace_id": workspace_id, "saved": True})
-    row = await db.agents.find_one({"workspace_id": workspace_id, "version": (ws or {}).get("version"), "config.agentId": asset_id}) if ws else None
+    ws = await database.workspaces.find_one({"workspace_id": workspace_id, "saved": True})
+    row = await database.agents.find_one({"workspace_id": workspace_id, "version": (ws or {}).get("version"), "config.agentId": asset_id}) if ws else None
     snap = ((row or {}).get("config") or {}).get("published")
     if not isinstance(snap, dict) or assets.fingerprint(snap) != agent["published_hash"]:
         return None, "The published version no longer matches the approved snapshot. Publish it again."

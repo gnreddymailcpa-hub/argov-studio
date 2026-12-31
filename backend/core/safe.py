@@ -16,13 +16,14 @@ class Busy(Exception):
 
 
 @asynccontextmanager
-async def lease(key: str, ttl: int = 30, wait: float = 15):
+async def lease(key: str, ttl: int = 30, wait: float = 15, *, database=None):
+    database = db if database is None else database
     token, loop = new_id(), asyncio.get_running_loop()
     deadline = loop.time() + wait
     while True:
         now = datetime.now(timezone.utc)
         try:
-            await db.leases.update_one({"key": key, "token": None},
+            await database.leases.update_one({"key": key, "token": None},
                                        {"$set": {"token": token, "worker": owner(), "review_after": now + timedelta(seconds=ttl)}}, upsert=True)
             break
         except DuplicateKeyError:
@@ -32,4 +33,4 @@ async def lease(key: str, ttl: int = 30, wait: float = 15):
     try:
         yield token
     finally:
-        await db.leases.update_one({"key": key, "token": token}, {"$set": {"token": None, "expires_at": datetime.now(timezone.utc)}})
+        await database.leases.update_one({"key": key, "token": token}, {"$set": {"token": None, "expires_at": datetime.now(timezone.utc)}})
