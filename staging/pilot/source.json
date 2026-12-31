@@ -1,8 +1,8 @@
 {
-  "revision": "stage82d1-source-sha256:171a2ad0c313756fc3fb9ed615e195cc455e1bc905f1ce120f6df077f6d684b9",
+  "revision": "stage82d1-password-sha256:b92b8272b3f1cd796c300c7b8538a71a5c75bd324bbce245cefcbe12fbb9e315",
   "files": {
     "STAGE82.md": "1dac5ed78b39e60a25e81baa2c8d1c58f5e800d60ba61bad69cc624fcd5ac579",
-    "STAGE82D.md": "12bb66b3f99606100aab08b9101108f9d42ff39cb302ec3153bb09f73f2ca2aa",
+    "STAGE82D.md": "5760e28fedbbc78fc75dad440dc1e59e41415ad9d4e30820554f965cb5377253",
     "backend/Dockerfile.portable": "1e7835faec4d8174931abfde19a3328fda145299d5a051575931517ea33b74f3",
     "backend/Dockerfile.portable.dockerignore": "ec969ccb0b7c3c9195b3dfb6e3c2ff0c03a60d1564c10bf5021b720a1107f35b",
     "backend/clerk_auth.py": "f65f170716cbb11c4c86f11528e6ee644862e9c0a93b982732a2f0caccc8dd76",
@@ -145,7 +145,7 @@
     "backend/tests/test_stage56.py": "9c146fe3c6bb4b91938821eece0bfc19e5c883824972b8569477cc3a6ac04c19",
     "backend/tests/test_stage57.py": "8098d57e9eca47f5f02d0ba50b742f1245da9e1d30c459f440f041c55666d86c",
     "backend/triallens82/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "backend/triallens82/atlas_scope.py": "e7b2ab8e59f9007e139631e6fea9d896a3c5ab470fa2c0b0a72a2ef821fa7180",
+    "backend/triallens82/atlas_scope.py": "e6893faccf3582840b9f3297843b2c91fd8203c6ca75d32d95ef7a05fbcb3a17",
     "backend/triallens82/protocol.py": "dc76c90d38091e4b218744a7461903f3f6f761138551f9614745d8a1fe408a84",
     "backend/triallens82/stage80_analysis.py": "9021934dc7e490a9aeb00ccaeee740c3bb18a94beb34cf55db7b9d15cd629edf",
     "backend/triallens82/stage80_extended.py": "770203a21f6e95935d57254fe0e6f0f30f0e05d2365f61459acd0db43df72d96",
@@ -237,6 +237,6 @@
     "staging/pilot/validate_triallens.py": "2ddf883e5652fbb62351185b9f61e63cbbf0be62be0645f12bc07ff42f900461",
     "tests/stage82_cpvia_investigations.py": "5c7e4bd50a5bc0932a335fb63d15f6617d6089e6db277a8a4f78e321ff646ca8",
     "tests/stage82_db_binding.py": "0ee92f32eb22f1d7f55a360cdbfa80b16f8d69aa0467af9c289f45a4906221b5",
-    "tests/stage82d_scoping.py": "5b394113ea3150737e1fe2f4eeea94a7ad31e03edb670ce7d1adc7d75816b467"
+    "tests/stage82d_scoping.py": "67e8b69dd4e3f050eaf14649b08e7e4023eba9d32b3a176f763db4aba9380a8c"
   }
 }

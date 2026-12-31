@@ -33,3 +33,8 @@ Preflight is read-only. It verifies TLS connectivity, exact database-restricted 
 
 ## Local evidence
 Run python tests/stage82d_scoping.py and python -m compileall -q backend tests. Pure syntax/configuration/source-call assertions are not live tests. No model, MongoDB, approvals or clinical simulation. Current live certification: HOLD 0/11.
+
+
+## Password-only configuration option
+
+Use STUDIO82_MONGO_AUTH_MODE=password and STUDIO82_ATLAS_DB_PASSWORD as the raw strong Atlas database password (minimum 24 characters). Enter the password only through the secure secret card. The server fixes the username to argov_stage82_runtime, checks the separately configured STUDIO82_MONGO_HOST and STUDIO82_EXPECTED_DB_NAME, percent-encodes the password, and constructs the TLS SRV URI with majority write concern. The old STUDIO82_MONGO_URL is deliberately ignored in password mode; no fallback if the new password is missing or invalid. Remove the obsolete championship URL secret after password-only setup is verified, without touching MONGO_URL. Legacy URI mode remains available if explicitly chosen or no mode is set. Do not enable Stage 82 or redeploy the existing published app for this preflight. The real password must match the Atlas runtime user, and any rotation must be restricted to that user. No model calls, no clinical data, no generated receipts.

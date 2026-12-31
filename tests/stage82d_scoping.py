@@ -2,6 +2,7 @@
 import ast
 import pathlib
 import sys
+from urllib.parse import unquote, urlsplit
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
@@ -34,6 +35,30 @@ for case in cases:
         pass
     else:
         raise AssertionError("unsafe binding accepted")
+
+# Password-only mode uses configuration test strings only, not real credentials or live calls.
+password = "ExampleOnly-Test#@%:/+_Encoded24"
+password_env = {**base, "STUDIO82_MONGO_AUTH_MODE": "password", "STUDIO82_ATLAS_DB_PASSWORD": password}
+config = configuration(password_env)
+parsed = urlsplit(config.uri)
+assert parsed.username == "argov_stage82_runtime"
+assert unquote(parsed.password) == password
+assert parsed.hostname == base["STUDIO82_MONGO_HOST"]
+assert parsed.path == "/argov_stage82_champ"
+assert password not in repr(config)
+for bad in ("", "<db_password>", "shortnine", "a"*32, "abc\x01" + "Z0198#value" * 3):
+    try:
+        configuration({**password_env, "STUDIO82_ATLAS_DB_PASSWORD": bad})
+    except IsolationError as exc:
+        assert str(exc) == "ATLAS_STRONG_PASSWORD_REQUIRED"
+    else:
+        raise AssertionError("invalid raw password accepted or stale URL fallback")
+try:
+    configuration({**password_env, "STUDIO82_MONGO_AUTH_MODE": "unknown"})
+except IsolationError:
+    pass
+else:
+    raise AssertionError("unknown auth mode accepted")
 
 def dot(n):
     if isinstance(n, ast.Name):
@@ -87,4 +112,4 @@ for n in ast.walk(runtime):
         assert any(k.arg == "database" and dot(k.value) == "self.database" for k in n.keywords), call
         runtime_edges += 1
 assert runtime_edges >= 15
-print(f"PASS: 13 config assertions; {len(scoped)} scoped functions, {edges} explicit dependency edges, {runtime_edges} runtime edges. No live infrastructure accessed.")
+print(f"PASS: 24 config assertions; {len(scoped)} scoped functions, {edges} explicit dependency edges, {runtime_edges} runtime edges. No live infrastructure accessed.")

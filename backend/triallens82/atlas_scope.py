@@ -3,7 +3,7 @@ import asyncio
 import os
 import re
 from dataclasses import dataclass
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, quote, urlsplit
 
 
 class IsolationError(RuntimeError):
@@ -35,6 +35,16 @@ def configuration(env):
     require(bool(re.fullmatch(r"argov_stage82_[a-z0-9_]+", name)) and bool(shared)
             and shared != name, "SEPARATE_DATABASE_REQUIRED")
     require(bool(host) and bool(re.fullmatch(r"[a-z0-9.-]+\.mongodb\.net", host)), "ATLAS_HOST_PIN_REQUIRED")
+    mode = env.get("STUDIO82_MONGO_AUTH_MODE", "uri")
+    require(mode in {"uri", "password"}, "ATLAS_AUTH_MODE_INVALID")
+    if mode == "password":
+        # Explicit mode: never fall back to the old URL, even if it is still in a secret store.
+        password = env.get("STUDIO82_ATLAS_DB_PASSWORD", "")
+        require(24 <= len(password) <= 256 and not any(ord(c) < 32 or ord(c) == 127 for c in password)
+                and len(set(password)) >= 8 and password not in {"<db_password>", "<password>"},
+                "ATLAS_STRONG_PASSWORD_REQUIRED")
+        uri = ("mongodb+srv://argov_stage82_runtime:" + quote(password, safe="")
+               + "@" + host + "/" + name + "?retryWrites=true&w=majority&tls=true&authSource=admin")
     try:
         parsed = urlsplit(uri)
         opts = parse_qsl(parsed.query, keep_blank_values=True, strict_parsing=True)
