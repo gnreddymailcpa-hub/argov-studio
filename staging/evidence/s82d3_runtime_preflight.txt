@@ -1,0 +1,5 @@
+commit f46c9b5 | atlas_scope | password mode
+PASS: real Atlas TLS, exact database-scoped readWrite role, cross-database listCollections denial, target access
+Target database: argov_stage82_champ
+No writes performed. Application isolation, provisioning, and hosted certification still pending.
+exit 0
