@@ -29,6 +29,8 @@ async function call(getToken, path, options = {}) {
   return { ok: r.ok, status: r.status, body };
 }
 
+const message = (r) => r.body.error || (typeof r.body.detail === "string" ? r.body.detail : r.body.detail?.[0]?.msg) || `Refused (${r.status})`;
+
 function ActionForm({ busy, onSubmit }) {
   const [action, setAction] = useState("join");
   const [reason, setReason] = useState("");
@@ -60,7 +62,7 @@ export default function Championship82() {
     try {
       const r = await call(getToken, "/state");
       setState(r.body);
-      setStatus(r.ok ? "Connected to championship setup. Live execution off." : (r.body.error || `Setup unavailable (${r.status})`));
+      setStatus(r.ok ? "Connected to championship setup. Live execution off." : message(r));
     } catch (e) { setStatus(e.message || "Connection unavailable"); }
   }, [getToken]);
   useEffect(() => { if (isSignedIn) refresh(); }, [isSignedIn, refresh]);
@@ -69,12 +71,14 @@ export default function Championship82() {
     setBusy(true);
     try {
       const r = await call(getToken, "/command", { method: "POST", body: JSON.stringify(body) });
-      setStatus(r.ok ? `Saved: ${body.action}` : (r.body.error || r.body.detail?.[0]?.msg || `Refused (${r.status})`));
+      const held = r.ok && r.body.status !== "saved";
       if (r.ok) await refresh();
+      setStatus(!r.ok ? message(r) : held ? `Not completed: ${r.body.status} ${JSON.stringify(r.body.decision || {})}` : `Saved: ${body.action}`);
     } catch (e) { setStatus(e.message || "Connection unavailable"); }
     finally { setBusy(false); }
   };
-  if (isLoaded && !isSignedIn) return <Navigate to="/sign-in" replace />;
+  if (!isLoaded) return <p data-testid="c82-loading">Checking sign-in…</p>;
+  if (!isSignedIn) return <Navigate to="/sign-in" replace />;
   return <main className="c82" data-testid="championship-console">
     <style>{`.c82{max-width:850px;margin:auto;padding:24px;font:16px system-ui;color:#201b37}.c82 header{background:#231c3d;color:#fff;padding:20px;border-radius:12px}.c82-card{background:#fff;border:1px solid #ddd8ea;border-radius:12px;padding:18px;margin:16px 0}.c82 label{display:block;font-weight:600;margin-top:12px}.c82 input,.c82 textarea,.c82 select{box-sizing:border-box;width:100%;padding:12px;border:1px solid #aaa3bd;border-radius:6px;font:inherit}.c82 button{background:#5630c5;color:#fff;border:0;padding:12px 18px;border-radius:6px;margin:12px 6px 0 0}.c82 button:disabled{opacity:.5}.c82 pre{white-space:pre-wrap;overflow-wrap:anywhere}`}</style>
     <header><strong>ARGOV STUDIO / TRIALLENS</strong><h1>Championship governance setup</h1><p>Real operator actions only. Live execution is disabled.</p></header>
