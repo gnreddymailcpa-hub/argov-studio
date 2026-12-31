@@ -1,0 +1,329 @@
+{
+ "results": [
+  {
+   "check": "Signed out refused /api/championship82/state",
+   "result": "PASS",
+   "detail": "401"
+  },
+  {
+   "check": "Signed out refused /api/championship82/readiness",
+   "result": "PASS",
+   "detail": "401"
+  },
+  {
+   "check": "Signed out refused /api/championship82/console",
+   "result": "PASS",
+   "detail": "401"
+  },
+  {
+   "check": "Signed out command refused",
+   "result": "PASS",
+   "detail": "401"
+  },
+  {
+   "check": "Unpinned alice: state refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned alice: readiness refused",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Unpinned alice: console refused",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Unpinned alice: join refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned alice: draft refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned alice: policy_propose refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned alice: policy_review refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned alice: approval_review refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned alice: billing refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned alice: model refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned alice: release refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned alice: publish refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned alice: query-param command refused",
+   "result": "PASS",
+   "detail": "retest 403"
+  },
+  {
+   "check": "alice: signed service /status refused (live off)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "alice: signed service /run refused (live off)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Unpinned bob: state refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned bob: readiness refused",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Unpinned bob: console refused",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Unpinned bob: join refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned bob: draft refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned bob: policy_propose refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned bob: policy_review refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned bob: approval_review refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned bob: billing refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned bob: model refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned bob: release refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned bob: publish refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned bob: query-param command refused",
+   "result": "PASS",
+   "detail": "retest 403"
+  },
+  {
+   "check": "bob: signed service /status refused (live off)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "bob: signed service /run refused (live off)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Unpinned carol: state refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned carol: readiness refused",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Unpinned carol: console refused",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Unpinned carol: join refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned carol: draft refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned carol: policy_propose refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned carol: policy_review refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned carol: approval_review refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned carol: billing refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned carol: model refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned carol: release refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned carol: publish refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned carol: query-param command refused",
+   "result": "PASS",
+   "detail": "retest 403"
+  },
+  {
+   "check": "carol: signed service /status refused (live off)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "carol: signed service /run refused (live off)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Unpinned sa-verify: state refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned sa-verify: readiness refused",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Unpinned sa-verify: console refused",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Unpinned sa-verify: join refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned sa-verify: draft refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned sa-verify: policy_propose refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned sa-verify: policy_review refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned sa-verify: approval_review refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned sa-verify: billing refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned sa-verify: model refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned sa-verify: release refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned sa-verify: publish refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Unpinned sa-verify: query-param command refused",
+   "result": "PASS",
+   "detail": "retest 403"
+  },
+  {
+   "check": "sa-verify: signed service /status refused (live off)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "sa-verify: signed service /run refused (live off)",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Shared readiness unaffected",
+   "result": "PASS",
+   "detail": "200"
+  }
+ ]
+}
