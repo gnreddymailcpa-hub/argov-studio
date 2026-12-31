@@ -2,7 +2,7 @@
 No inferred row alignment, no raw cell values in the response.
 """
 from collections import Counter
-from .stage80_analysis import ID, alias, norm, empty, jsonval
+from .stage80_analysis import ID, alias, norm, jsonval
 
 LIMIT=100
 

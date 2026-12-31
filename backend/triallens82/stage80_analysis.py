@@ -3,7 +3,7 @@ from io import BytesIO
 from zipfile import ZipFile, BadZipFile
 from datetime import date, datetime
 from hashlib import sha256
-from collections import defaultdict, Counter
+from collections import Counter
 from openpyxl import load_workbook
 
 MAX_BYTES=2_000_000

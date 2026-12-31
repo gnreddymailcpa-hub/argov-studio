@@ -1,5 +1,5 @@
 """Private TrialLens workload adapter to existing Studio governance; no substitute policy engine."""
-import asyncio, base64, json, os, re, uuid
+import asyncio, base64, json, os, uuid
 from types import SimpleNamespace
 from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Request
@@ -7,7 +7,7 @@ from fastapi.responses import Response
 from pymongo.errors import DuplicateKeyError
 from core import actions, assets, governance as gov, models, meter, releases, instructions, subscriptions, gate
 from core.authz import load_org
-from core.db import db, Users, Orgs, new_id
+from core.db import db, Users, new_id
 from triallens82 import protocol as proto
 from triallens82.stage81_catalog import CATALOG
 from triallens82.stage80_analysis import MAX_BYTES, load_study, quality, safety, population
@@ -23,7 +23,7 @@ def ensure(ok, reason):
 
 def settings():
     ensure(os.getenv('STUDIO82_ENABLED')=='preview' and os.getenv('APP_ENV')=='staging'
-           and re.fullmatch(r'argov_stage82_[a-z0-9_]+',os.getenv('DB_NAME','')), 'ISOLATED_STUDIO_REQUIRED')
+           and proto.isolated_database(os.getenv('DB_NAME',''),db.name,os.getenv('STUDIO82_EXPECTED_DB_NAME',''),os.getenv('STUDIO82_DB_PREFIX','')), 'ISOLATED_STUDIO_REQUIRED')
     ensure(os.getenv('STUDIO82_BILLING_APPROVED')=='yes','MODEL_BUDGET_NOT_APPROVED')
     cfg={k:os.environ['STUDIO82_'+k] for k in ('ORG_ID','SERVICE_USER_ID','AGENT_ID','TRIAL_ORG','MODEL_PROFILE','MODEL_ID','MODEL_LIMIT','PROMPT_SHA256')}
     ensure(str(uuid.UUID(cfg['ORG_ID']))==cfg['ORG_ID'] and str(uuid.UUID(cfg['AGENT_ID']))==cfg['AGENT_ID'],'INVALID_BINDING')

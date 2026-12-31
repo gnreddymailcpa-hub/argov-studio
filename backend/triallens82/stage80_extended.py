@@ -3,7 +3,7 @@ Missing or ambiguous endpoint definitions fail closed; no clinical recommendatio
 """
 from collections import Counter,defaultdict
 from math import isfinite
-from .stage80_analysis import ID,ARM,TERM,alias,norm,empty,yes,numeric,schema,safety,quality
+from .stage80_analysis import ID,ARM,alias,norm,empty,yes,numeric,schema,safety,quality
 
 def hold(reason,**fields):return {'hold':reason,**fields}
 def key(r,idcol):return (norm(r.get('STUDYID')),norm(r.get(idcol)))

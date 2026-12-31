@@ -1,5 +1,5 @@
 """Stage 82 authenticated private service transport. No user-supplied endpoint."""
-import base64, hashlib, hmac, json, os, time, uuid
+import base64, hashlib, hmac, json, os, re, time, uuid
 
 MAX_BODY=5_500_000
 MAX_RESULT=4_000_000
@@ -31,3 +31,17 @@ def verify(key,path,headers,body):
 
 def response_sig(key,path,nonce,body):
     return signature(key,'RESPONSE',path,nonce,'',body)
+
+def isolated_database(configured, actual, expected, prefix=""):
+    """Operator pins the actual dedicated database; never infer isolation from any suffix."""
+    if not isinstance(expected,str) or not expected or configured!=expected or actual!=expected:
+        return False
+    if prefix:
+        if not isinstance(prefix,str) or not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?",prefix):
+            return False
+        if not expected.startswith(prefix+"-"):
+            return False
+        name=expected[len(prefix)+1:]
+    else:
+        name=expected
+    return bool(re.fullmatch(r"argov_stage82_[a-z0-9_]+",name))
