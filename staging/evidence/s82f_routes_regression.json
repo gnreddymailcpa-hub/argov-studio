@@ -1,0 +1,130 @@
+{
+ "results": [
+  {
+   "check": "Durable recovery record ready, version stage82d4",
+   "result": "PASS",
+   "detail": "{\"collections\": 38, \"documents\": 4, \"non_empty\": {\"platform_settings\": 4}, \"recovery\": {\"status\": \"ready\", \"version\": \"stage82d4\", \"generation\": \"e653ae11-69f5-4b57-8c0a-64a7dc11b027\", \"started\": \"2026-12-31 09:00:14.792000\", \"finished\": \"2026-12-31 09:00:14.889000\"}, \"nonce_ttl_index\": true}"
+  },
+  {
+   "check": "Readiness: signed out refused",
+   "result": "PASS",
+   "detail": "401"
+  },
+  {
+   "check": "Service status: signed out refused",
+   "result": "PASS",
+   "detail": "403"
+  },
+  {
+   "check": "Readiness: unpinned alice refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Management state disabled for alice",
+   "result": "PASS",
+   "detail": "503 {\"error\":\"Championship setup disabled\"}"
+  },
+  {
+   "check": "Management command disabled for alice",
+   "result": "PASS",
+   "detail": "503 {\"error\":\"Championship setup disabled\"}"
+  },
+  {
+   "check": "Cross-origin command refused for alice",
+   "result": "PASS",
+   "detail": "422"
+  },
+  {
+   "check": "Console disabled or locked for alice",
+   "result": "PASS",
+   "detail": "503"
+  },
+  {
+   "check": "Signed service status refused for alice (no signature, live off)",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Stage 82 service unavailable or request unauthoriz"
+  },
+  {
+   "check": "Signed service run refused for alice (no signature, live off)",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Stage 82 service unavailable or request unauthoriz"
+  },
+  {
+   "check": "Readiness: unpinned bob refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Management state disabled for bob",
+   "result": "PASS",
+   "detail": "503 {\"error\":\"Championship setup disabled\"}"
+  },
+  {
+   "check": "Management command disabled for bob",
+   "result": "PASS",
+   "detail": "503 {\"error\":\"Championship setup disabled\"}"
+  },
+  {
+   "check": "Cross-origin command refused for bob",
+   "result": "PASS",
+   "detail": "422"
+  },
+  {
+   "check": "Console disabled or locked for bob",
+   "result": "PASS",
+   "detail": "503"
+  },
+  {
+   "check": "Signed service status refused for bob (no signature, live off)",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Stage 82 service unavailable or request unauthoriz"
+  },
+  {
+   "check": "Signed service run refused for bob (no signature, live off)",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Stage 82 service unavailable or request unauthoriz"
+  },
+  {
+   "check": "Readiness: unpinned carol refused",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Championship access refused\"}"
+  },
+  {
+   "check": "Management state disabled for carol",
+   "result": "PASS",
+   "detail": "503 {\"error\":\"Championship setup disabled\"}"
+  },
+  {
+   "check": "Management command disabled for carol",
+   "result": "PASS",
+   "detail": "503 {\"error\":\"Championship setup disabled\"}"
+  },
+  {
+   "check": "Cross-origin command refused for carol",
+   "result": "PASS",
+   "detail": "422"
+  },
+  {
+   "check": "Console disabled or locked for carol",
+   "result": "PASS",
+   "detail": "503"
+  },
+  {
+   "check": "Signed service status refused for carol (no signature, live off)",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Stage 82 service unavailable or request unauthoriz"
+  },
+  {
+   "check": "Signed service run refused for carol (no signature, live off)",
+   "result": "PASS",
+   "detail": "403 {\"error\":\"Stage 82 service unavailable or request unauthoriz"
+  },
+  {
+   "check": "Shared readiness unaffected",
+   "result": "PASS",
+   "detail": "200"
+  }
+ ],
+ "generation_before_restart": "e653ae11-69f5-4b57-8c0a-64a7dc11b027"
+}

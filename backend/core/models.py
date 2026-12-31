@@ -11,6 +11,7 @@ from pymongo.errors import DuplicateKeyError
 
 from core import sovereignty
 from core.db import db, Settings, Audit, ReleaseStore
+from triallens82.managed_model import managed_profile_allowed
 
 
 def digest(value):
@@ -32,7 +33,12 @@ def catalog(scope):
                 or not (u.scheme == "https" or (local and u.scheme == "http" and u.hostname in {"localhost", "127.0.0.1", "::1"}))):
             raise ValueError("Invalid model endpoint")
         key = p.get("keyEnv", "")
-        if p["billing"] not in ("local", "customer", "managed") or ((key or not local) and not re.fullmatch("ARGOV_KEY_[A-Z0-9_]+", key)):
+        if p["billing"] not in ("local", "customer", "managed"):
+            raise ValueError("Invalid model billing")
+        if key == "EMERGENT_LLM_KEY":
+            if not managed_profile_allowed(scope, p, os.environ):
+                raise ValueError("Invalid championship managed model profile")
+        elif (key or not local) and not re.fullmatch("ARGOV_KEY_[A-Z0-9_]+", key):
             raise ValueError("Invalid model secret reference")
         rates = {k: p[k] for k in ("input", "cached", "output")}
         if not all(type(x) in (float, int) and 0 <= x <= 100000 for x in rates.values()) or rates["cached"] > rates["input"]:
@@ -109,6 +115,13 @@ async def configure(scope, actor, body, *, database=None):
 
 async def send(scope, route, messages, tools, *, stage82=False):
     p = next(p for p in json.loads(os.environ["ARGOV_MODELS"]) if p["workspace"] == scope and digest(p)==route["fingerprint"])
+    if p.get("keyEnv") == "EMERGENT_LLM_KEY" and (
+            not stage82 or not managed_profile_allowed(scope, p, os.environ)
+            or os.getenv("STUDIO82_ENABLED") != "preview"
+            or os.getenv("STUDIO82D_RELEASE_APPROVED") != "yes"
+            or os.getenv("STUDIO82D_RECOVERY_VERIFIED") != "yes"
+            or os.getenv("STUDIO82D_MANAGEMENT_ENABLED")):
+        raise ValueError("Championship managed inference refused")
     headers = {"Authorization":"Bearer "+os.environ[p["keyEnv"]]} if p.get("keyEnv") else {}
     payload = dict(model=p["model"], messages=messages, max_tokens=1800)
     if stage82 and p["provider"]=="openai" and p["model"].startswith("gpt-5.4-mini"):

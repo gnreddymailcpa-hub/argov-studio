@@ -1,11 +1,12 @@
 {
-  "revision": "stage82d5-migration-resume-sha256:29658c117bea7be5088b7c03ec893b5c6b9625ba4acce5bc7dff2ba90cd4f2ac",
+  "revision": "stage82f-managed-model-sha256:aad31cfb12b7e9f53a4102f8ac71fb647e5a4ccf0a9c1ab8296a112e3a1426b7",
   "files": {
     "STAGE82.md": "1dac5ed78b39e60a25e81baa2c8d1c58f5e800d60ba61bad69cc624fcd5ac579",
     "STAGE82D.md": "a9e5e16fe810f9a44a997aa88492a49b477afeb173418ec18c68180cbfc1b2b3",
     "STAGE82D3.md": "582a36b2fa22ea24a71781fd24f65f43b3d42ee5af8ca76b1522c62798245c26",
     "STAGE82D4.md": "c7d17c0aa7d13cb22dfa92f997901fd3303c36c89836d15236e006011e620a8b",
     "STAGE82D5.md": "3d8fc96202a6858865637204bf0a2cf57915a660d49078de5bd3052ff8b4e72f",
+    "STAGE82F.md": "af19a954fb4e6455bf56c260e042fc7da9fced05dcd9824764fc62ffa184ee9f",
     "backend/Dockerfile.portable": "1e7835faec4d8174931abfde19a3328fda145299d5a051575931517ea33b74f3",
     "backend/Dockerfile.portable.dockerignore": "ec969ccb0b7c3c9195b3dfb6e3c2ff0c03a60d1564c10bf5021b720a1107f35b",
     "backend/clerk_auth.py": "f65f170716cbb11c4c86f11528e6ee644862e9c0a93b982732a2f0caccc8dd76",
@@ -31,7 +32,7 @@
     "backend/core/knowledge.py": "746152922731d6ce0fd32baa41822713dfc68f917247934859f3450b3a76ac1d",
     "backend/core/library.py": "985570d51ffa74fb3dde17a5f9b5cfaa44fff3048e3aa9c3356e169798cc4863",
     "backend/core/meter.py": "698d6f47b7ab7d0f35532feeb10ee158febddcf9a3a7cdc54ad1f2694cef4bb9",
-    "backend/core/models.py": "46c0ca174aa4e07788797c310ef5ecabdd392bb78202b836d43ff19c015b2f39",
+    "backend/core/models.py": "79b8b56ca005640a89227d3527b0a23b9569537da872f9b267f059d73481399c",
     "backend/core/operations.py": "8e8962ab59a118a32d0740973b16d3830fc84acd61248cd4fb340c556a457dfc",
     "backend/core/planning.py": "5759eb1fde5c47a374b797070efe608fa648f75e2ee09d61bbc2dc483c880784",
     "backend/core/postgres.py": "4ffc6407409ab6a74a5bb828f7cdeaca126054bdc5f3b607a90a3a7660283aa6",
@@ -151,6 +152,7 @@
     "backend/triallens82/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "backend/triallens82/atlas_scope.py": "40f9bfe759327b9a98b38c95aa0e6d32f7a802b2368c69812e87b2eb58fac2c9",
     "backend/triallens82/championship_recovery.py": "dc47282912f316366cf49873a948d7ab6b606439eb4098a0aad234cde3f812a2",
+    "backend/triallens82/managed_model.py": "741125c3acf47adc2554b7e2ac8c2fe889d932b6b1ea06443d70001f88414474",
     "backend/triallens82/migrate_championship.py": "0368c558310aa55b9cb7ebd91618d76418a69b8ca380c176b75fd2667d375d54",
     "backend/triallens82/protocol.py": "dc76c90d38091e4b218744a7461903f3f6f761138551f9614745d8a1fe408a84",
     "backend/triallens82/stage80_analysis.py": "9021934dc7e490a9aeb00ccaeee740c3bb18a94beb34cf55db7b9d15cd629edf",
@@ -247,6 +249,7 @@
     "tests/stage82d4_recovery_atlas.py": "dc9d29d961fff56965c7eeff354709dd778b86778054260debd62b56d3084c5d",
     "tests/stage82d4_recovery_source.py": "299a33595736065d49f07b05cae576a3282989bad8111e9d0208cd7ed0523db2",
     "tests/stage82d5_migration_resume.py": "dea070dee8f5d93eb28aff40cc6fa45bcec9d242de972cde457130a1b31ca482",
-    "tests/stage82d_scoping.py": "986c0659528a0c2f6f81c4e7a63e3b334117dbb127658a0a35d6585677eaabea"
+    "tests/stage82d_scoping.py": "986c0659528a0c2f6f81c4e7a63e3b334117dbb127658a0a35d6585677eaabea",
+    "tests/stage82f_managed_model.py": "59ba7d30a7798a9863c50f9f341d436cbb2d0ff85f11dbedd3933b08bb62bc5d"
   }
 }
