@@ -86,6 +86,17 @@ class Runtime:
         self.database=database
         self.cfg=cfg;self.scope='org-'+cfg['ORG_ID'];self.correlation=correlation;self.trace=[];self.count=0
     async def init(self):
+        ensure(not os.getenv('STUDIO82D_MANAGEMENT_ENABLED'), 'SETUP_MODE_MUST_BE_OFF')
+        ensure(os.getenv('STUDIO82D_RECOVERY_VERIFIED')=='yes','DEDICATED_RECOVERY_NOT_VERIFIED')
+        marker=await self.database.platform_settings.find_one({'key':'stage82d:schema','value.status':'verified','value.version':'stage82d3'})
+        ensure(marker,'CHAMPIONSHIP_SCHEMA_NOT_VERIFIED')
+        owner=os.environ['STUDIO82D_OWNER_USER_ID']; reviewer=os.environ['STUDIO82D_REVIEWER_USER_ID']
+        ensure(len({owner,reviewer,self.cfg['SERVICE_USER_ID']})==3,'INDEPENDENT_REVIEW_REQUIRED')
+        for uid in (owner,reviewer):
+            ensure(await self.database.memberships.find_one({'org_id':self.cfg['ORG_ID'],'user_id':uid,'role':'Owner','suspended':{'$ne':True}}),'OWNER_NOT_ACTIVE')
+        billing=await self.database.platform_settings.find_one({'key':'stage82d:billing','value.approved_by':owner,
+                    'value.cap_usd':float(os.environ['STAGING_AI_BUDGET_USD']),'value.attempt_limit':int(self.cfg['MODEL_LIMIT'])})
+        ensure(billing,'BILLING_APPROVAL_NOT_VERIFIED')
         self.org,self.ident,self.member=await identity(self.cfg, database=self.database)
         self.route=await models.active(self.scope, database=self.database)
         ensure(self.route and self.route['ready'] and self.route['id']!='default'
@@ -100,12 +111,14 @@ class Runtime:
                and proto.digest(self.pub['instructions'].encode())==self.cfg['PROMPT_SHA256'] and len(self.pub['instructions'])<=4000,'APPROVED_STATIC_AGENT_PROMPT_REQUIRED')
         self.pin=releases.pin(self.cfg['AGENT_ID'],self.pub)
         state=(await releases.read(self.scope, database=self.database)).get('release',{})
-        ensure(state.get('active') and not state.get('blocked'),'APPROVED_MODEL_RELEASE_REQUIRED')
+        ensure(state.get('active') and not state.get('blocked')
+               and state.get('activation',{}).get('actor')==reviewer
+               and state.get('activation',{}).get('requester')==owner,'APPROVED_MODEL_RELEASE_REQUIRED')
         # Each capability needs a real owner-created explicit policy, including the denial probe.
         for name in actions.TRIALLENS82_TOOLS:
             expected=['DENY'] if name.endswith('.protected_action') else ['ALLOW','MONITOR']
             ensure(await self.database.governance_policies.find_one({'tenant_id':self.scope,'enabled':True,'conditions.capability':name,
-                        'effect':{'$in':expected}}),'CAPABILITY_POLICY_MISSING')
+                        'effect':{'$in':expected},'conditions.role':'Editor','stage82_requester':owner,'stage82_reviewer':reviewer,'version':{'$gte':2}}),'CAPABILITY_POLICY_MISSING')
     def plan_body(self,tasks,optional):
         return {'input':json.dumps({'required':tasks,'optional':list(optional)}),
                 'instructions':self.pub['instructions']+'\nReturn only JSON object with key plan: include every required ID exactly once, optional IDs only if useful, no others. Order prerequisite checks before dependent analysis.',

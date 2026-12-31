@@ -43,3 +43,9 @@ Use STUDIO82_MONGO_AUTH_MODE=password and STUDIO82_ATLAS_DB_PASSWORD as the raw 
 ## Atlas managed-service denial classification
 
 The operator reported a real TLS connection and exact runtime role on Atlas Free, with cross-database listCollections attempts denied as code 8000. Code 8000 alone is not proof of denial. In addition to standard MongoDB code 13, accept only the exact server errmsg template "user is not allowed to do action [listCollections] on [<probed database>.]" for code 8000. The exact full raw message was not supplied to Codex; this pinned template must be confirmed by the real hosted retest. Do not widen matching to arbitrary 8000 errors or messages without a database namespace. If the retest fails, return the redacted exact errmsg and code only. No credential, URI, records or model output. Password-only mode remains explicit, the old championship URL ignored, live execution disabled.
+
+## D3 management candidate
+See STAGE82D3.md for the narrow scoped setup console, explicit empty-target
+migration with no default model approval, pinned real identities and independent
+review steps. This is a source candidate, not approval to migrate, deploy,
+enable live execution or claim application isolation certification.

@@ -137,7 +137,7 @@ async def _backfill_child_versions(*, database=None):
                 await database[coll].update_many({"workspace_id": wid, "version": {"$exists": False}}, {"$set": {"version": ws["version"]}})
 
 
-async def ensure_schema(*, database=None):
+async def ensure_schema(*, database=None, seed_default_model=True):
     database = db if database is None else database
     existing = set(await database.list_collection_names())
     if "agents" in existing:
@@ -154,8 +154,10 @@ async def ensure_schema(*, database=None):
             await database[name].drop_index("ws_pos")  # replaced by the versioned index
         await database[name].create_indexes(indexes)
     await database.restore_journal.create_index("state", name="state")
-    await database.model_registry.update_one({"model_id": "openai:gpt-4.1-mini"}, {"$setOnInsert": {"model_id": "openai:gpt-4.1-mini", "provider": "openai", "name": "gpt-4.1-mini",
-                                                                                                "status": "approved", "created_at": now_iso()}}, upsert=True)
+    # Championship schemas never implicitly approve the legacy default.
+    if seed_default_model and not database.name.startswith("argov_stage82_"):
+        await database.model_registry.update_one({"model_id": "openai:gpt-4.1-mini"}, {"$setOnInsert": {"model_id": "openai:gpt-4.1-mini", "provider": "openai", "name": "gpt-4.1-mini",
+                                                                                                    "status": "approved", "created_at": now_iso()}}, upsert=True)
 
 
 # ---------- repositories ----------

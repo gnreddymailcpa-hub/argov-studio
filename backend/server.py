@@ -108,6 +108,8 @@ app.include_router(governance_router)
 app.include_router(tenant_router)
 from routes.stage82_service import router as stage82_router  # noqa: E402
 app.include_router(stage82_router)
+from routes.stage82_management import router as stage82_management_router  # noqa: E402
+app.include_router(stage82_management_router)
 app.include_router(studio_router)
 app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=[], allow_methods=["GET", "POST", "PUT"], allow_headers=["*"])
 
@@ -153,3 +155,4 @@ async def shutdown():
         app.state.stop_jobs.set()
         await app.state.jobs
     client.close()
+
