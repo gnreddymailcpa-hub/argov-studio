@@ -13,6 +13,7 @@ from triallens82.atlas_scope import configuration, verified_connection
 from triallens82 import protocol as proto
 from triallens82 import championship_recovery
 from triallens82.stage81_catalog import CATALOG
+from triallens82 import safety83
 from triallens82.stage80_analysis import MAX_BYTES, load_study, quality, safety, population
 from triallens82.stage80_revision import compare_studies
 from triallens82.stage80_extended import serious_events, discontinuation, efficacy, survival, evidence
@@ -228,14 +229,14 @@ class Runtime:
         ensure(rec and rec.get('state')=='Completed' and await self.database.usage_events.find_one({'event_id':ticket['id'],'scope':self.scope,'state':'Completed'}) and type(usage['input']) is int and type(usage['output']) is int and usage['output']>0
                and isinstance(r.response_id,str) and r.response_id and r.response_model==self.route['model']
                and r.finish_reason=='stop' and not r.tool_calls,'PROVIDER_RECEIPT_INVALID')
-        answer=json.loads(r.content);p=answer.get('plan')
+        answer=json.loads(r.content);p=safety83.plan_ids(answer,tasks,optional)
         ensure(set(answer)=={'plan'} and isinstance(p,list) and all(type(x) is str for x in p) and len(set(p))==len(p)
                and set(tasks)<=set(p)<=set(tasks)|set(optional),'INVALID_MODEL_PLAN')
         return {'plan':p,'model':r.response_model,'response_id':r.response_id,'total_tokens':usage['input']+usage['output'],
                 'required_tasks':tasks,'optional_tasks':list(optional),'usage_event_id':ticket['id']},rec
 
 def validate(body,cfg):
-    ensure(set(body)<={'scenario','event_term','workbook','revised_workbook','alignment','mapping','synthetic_consent','model_consent','trial_org'}
+    ensure(set(body)<={'scenario','event_term','workbook','revised_workbook','alignment','mapping','synthetic_consent','model_consent','trial_org','workspace'}
            and body.get('trial_org')==cfg['TRIAL_ORG'] and body.get('synthetic_consent') is True and body.get('model_consent') is True,'CONSENT_OR_SCOPE_REQUIRED')
     task=body.get('scenario');term=body.get('event_term','');mapping=body.get('mapping',{});alignment=body.get('alignment','keyed')
     ensure(isinstance(task,str) and task in CATALOG and isinstance(term,str) and len(term)<=100 and
@@ -254,29 +255,42 @@ async def execute(cfg,nonce,body,database):
     try:
         task,term,raw,revised,mapping,alignment=validate(body,cfg)
         out['workbook_sha256']=proto.digest(raw)
+        lens = 'workspace' in body
+        if lens:
+            required, optional = safety83.scope(body['workspace'], task)
+            out['workspace'] = body['workspace']
+            ensure(not mapping and revised is None, 'WORKSPACE_SCOPE_MISMATCH')
         await rt.init()
         base={'workbook_sha256':out['workbook_sha256']}
+        if lens:
+            base['workspace'] = body['workspace']
         async def local(fn):
             return await asyncio.to_thread(fn),None
         if task=='protected_action':
             async def forbidden(_):raise Hold('PROTECTED_CALLBACK_NOT_IMPLEMENTED')
             await rt.invoke('triallens.protected_action',base,forbidden)
             raise Hold('PROTECTED_TOOL_MISCONFIGURED')
-        study=await rt.invoke('triallens.ingest',base,lambda _:local(lambda:load_study(raw,mapping)))
+        study=await rt.invoke('triallens.ingest',base,lambda _:local(lambda:safety83.normalize(load_study(raw)) if lens else load_study(raw,mapping)))
         other=None
         if revised is not None:
             out['revised_sha256']=proto.digest(revised)
             other=await rt.invoke('triallens.ingest',{'workbook_sha256':out['revised_sha256']},lambda _:local(lambda:load_study(revised,mapping)))
         analysis=other if other is not None else study
-        optional=tuple(x for x in ('quality','population') if x!=task) if task in ('safety','event_count','serious_events','discontinuation','efficacy','survival') else ()
-        out['model']=await rt.invoke('triallens.plan',{**base,'tasks':[task],'optional':list(optional)},lambda ctx:rt.plan(ctx,[task],optional))
+        if not lens:
+            required = [task]
+            optional=tuple(x for x in ('quality','population') if x!=task) if task in ('safety','event_count','serious_events','discontinuation','efficacy','survival') else ()
+        out['model']=await rt.invoke('triallens.plan',{**base,'tasks':required,'optional':list(optional)},lambda ctx:rt.plan(ctx,required,optional))
         dispatch={'quality':lambda:quality(analysis),'population':lambda:population(analysis),'safety':lambda:safety(analysis),
                   'event_count':lambda:safety(analysis,term),'compare':lambda:compare_studies(study,other,alignment) if other is not None else {'hold':'REVISED_WORKBOOK_REQUIRED'},
                   'serious_events':lambda:serious_events(analysis),'discontinuation':lambda:discontinuation(analysis),
                   'efficacy':lambda:efficacy(analysis),'survival':lambda:survival(analysis),'evidence':lambda:evidence(analysis)}
+        if lens:
+            dispatch[task] = lambda: safety83.analyze(analysis,body['workspace']['view'],term)
         holds=[]
         for t in out['model']['plan']:
             payload={'workbook_sha256':analysis['digest'],'task':t}
+            if lens:
+                payload['workspace'] = body['workspace']
             if t=='event_count':payload['term_sha256']=proto.digest(term.encode())
             value=await rt.invoke('triallens.'+t,payload,lambda _:local(dispatch[t]))
             out['results'][t]=value
@@ -284,7 +298,7 @@ async def execute(cfg,nonce,body,database):
             if t=='quality' and value['issue_count']:
                 v=await rt.invoke('triallens.quality_evidence',payload,lambda _:local(lambda:quality(analysis)))
                 out['followups'].append({'tool':'quality_evidence','result':v})
-            if t in ('safety','event_count') and value['repeat_events']:
+            if (t in ('safety','event_count') or (lens and t=='serious_events')) and value['repeat_events']:
                 v=await rt.invoke('triallens.repeat_verification',payload,lambda _:local(dispatch[t]))
                 ensure(v==value,'REPEAT_VERIFICATION_FAILED')
                 out['followups'].append({'tool':'repeat_verification','verified':True,'participants':v['participants'],'event_records':v['event_records']})
@@ -304,7 +318,7 @@ async def status(request:Request):
         try:
             ensure(body=={'trial_org':cfg['TRIAL_ORG']},'SCOPE_MISMATCH')
             rt=Runtime(cfg,nonce,database);await rt.init()
-            result={'configured':True,'reason':'STUDIO_CONFIGURATION_PRESENT_NOT_CERTIFIED','mode':'live-only'}
+            result={'workspace_version':83,'published_version':str(rt.pub['version']),'model':rt.route['model'],'configured':True,'reason':'STUDIO_CONFIGURATION_PRESENT_NOT_CERTIFIED','mode':'live-only'}
         except Exception:result={'configured':False,'reason':'STUDIO_OPERATOR_PREREQUISITES_NOT_MET'}
         return reply(path,nonce,result)
 

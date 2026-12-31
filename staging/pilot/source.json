@@ -1,5 +1,5 @@
 {
-  "revision": "stage82f-managed-model-sha256:aad31cfb12b7e9f53a4102f8ac71fb647e5a4ccf0a9c1ab8296a112e3a1426b7",
+  "revision": "stage83-safety-sha256:6db034b93cb4718a9f4402252f9cfcf2f3a9dc1d0607197f2708299d6c78e460",
   "files": {
     "STAGE82.md": "1dac5ed78b39e60a25e81baa2c8d1c58f5e800d60ba61bad69cc624fcd5ac579",
     "STAGE82D.md": "a9e5e16fe810f9a44a997aa88492a49b477afeb173418ec18c68180cbfc1b2b3",
@@ -60,7 +60,7 @@
     "backend/requirements.txt": "36e2899acb05e966d32c9e67e88661e0c2def71d265bbc1b6d55acce244a3f5e",
     "backend/routes/governance_api.py": "a47dd41057710cb6320349c889d2c65b0c8febc2d2310616334b5b882b198a6d",
     "backend/routes/stage82_management.py": "dd723eb8e3ab2bd9bfbee561c8cd935007dce2ffd61dadf08ee462d7b1471904",
-    "backend/routes/stage82_service.py": "4e97eb90a51c610fb0f7445abe2c240a7a82697a76f244b2e0aae78e1acc8460",
+    "backend/routes/stage82_service.py": "feab63c86011aa09d00e04f3ae0876c3e1ad1de2e93bc3cc5278d44af02268e2",
     "backend/routes/studio.py": "cc762cc33af86b835a2ec46eb090334ff54e6f492973b99fef69b480b79bebd3",
     "backend/routes/tenants.py": "8cb9b6c09f51ff6d3b62c6ae7994c7727f4323957986c56e2abfe0c7d485c9a0",
     "backend/scripts/backup.py": "825e567676451728ad0bb8680f0180c948af06bdc32d2424b2e2d1e849297a73",
@@ -250,6 +250,9 @@
     "tests/stage82d4_recovery_source.py": "299a33595736065d49f07b05cae576a3282989bad8111e9d0208cd7ed0523db2",
     "tests/stage82d5_migration_resume.py": "dea070dee8f5d93eb28aff40cc6fa45bcec9d242de972cde457130a1b31ca482",
     "tests/stage82d_scoping.py": "986c0659528a0c2f6f81c4e7a63e3b334117dbb127658a0a35d6585677eaabea",
-    "tests/stage82f_managed_model.py": "59ba7d30a7798a9863c50f9f341d436cbb2d0ff85f11dbedd3933b08bb62bc5d"
+    "tests/stage82f_managed_model.py": "59ba7d30a7798a9863c50f9f341d436cbb2d0ff85f11dbedd3933b08bb62bc5d",
+    "backend/triallens82/safety83.py": "f769946f857f70ce37652c0349b8ef73134c7f8f1d5ed9cce9f891a77b603459",
+    "tests/stage83.py": "c3e084807a7608291693326a04c126551fba3e2f9dc2ace518fd2ad4c35b4398",
+    "STAGE83.md": "f7e306630c4c500d1302c7a3cb5c8c2967386ad04cd25c8cd363f6aa99da1c75"
   }
 }
