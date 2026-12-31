@@ -13,14 +13,17 @@ from stage80_revision import compare_studies
 from stage80_extended import serious_events,discontinuation,efficacy,survival,evidence
 
 router=APIRouter(prefix='/api/triallens/stage80')
-MODEL='gpt-5-mini'
+MODEL='gpt-5.4-mini-2026-03-17'
+
+def model_approved():
+    return os.getenv('TL80_APPROVED_MODEL')==MODEL and os.getenv('TL80_BILLING_APPROVED')=='yes'
 from stage80_intent import TASKS,scope,event_term_from
 
 def live_plan(tasks,optional=()):
     # Only finite task IDs. No question text, filename, cells, identity, or results.
-    key=os.environ.get('TL80_OPENAI_KEY') if os.getenv('TL80_BILLING_APPROVED')=='yes' else None
+    key=os.environ.get('TL80_OPENAI_KEY') if model_approved() else None
     if not key:raise Unavailable('LIVE_MODEL_NOT_PROVISIONED')
-    payload={'model':MODEL,'store':False,'reasoning_effort':'minimal','max_completion_tokens':256,
+    payload={'model':MODEL,'store':False,'reasoning_effort':'none','max_completion_tokens':256,
         'response_format':{'type':'json_object'},'messages':[
         {'role':'system','content':'Include every required task exactly once. Select optional tasks only if helpful to establish prerequisites or verify the required investigation. Order the chosen tasks; data quality before dependent counts where possible. Never add other IDs. Return a JSON object with key plan and array of task IDs. No additional text.'},
         {'role':'user','content':json.dumps({'required':tasks,'optional':list(optional)})}]}
@@ -29,9 +32,9 @@ def live_plan(tasks,optional=()):
         response.raise_for_status();body=response.json()
     choice=body['choices'][0];answer=json.loads(choice['message']['content']);plan=answer.get('plan')
     usage=body['usage']['total_tokens'];response_id=body.get('id')
-    if set(answer)!={'plan'} or not isinstance(plan,list) or any(type(x) is not str for x in plan) or len(plan)!=len(set(plan)) or not set(tasks)<=set(plan)<=set(tasks)|set(optional) or choice['finish_reason']!='stop' or type(usage) is not int or usage<=0 or not isinstance(response_id,str) or not response_id:
+    if set(answer)!={'plan'} or not isinstance(plan,list) or any(type(x) is not str for x in plan) or len(plan)!=len(set(plan)) or not set(tasks)<=set(plan)<=set(tasks)|set(optional) or choice['finish_reason']!='stop' or type(usage) is not int or usage<=0 or not isinstance(response_id,str) or not response_id or body.get('model')!=MODEL:
         raise Unavailable('INVALID_LIVE_MODEL_PLAN')
-    return {'plan':plan,'model':body.get('model',MODEL),'response_id':response_id,'total_tokens':usage}
+    return {'plan':plan,'model':body['model'],'response_id':response_id,'total_tokens':usage}
 
 def execute(org,question,term,raw,revised_raw=None,alignment='keyed',mapping=None,stage81=False):
     out={'state':'HOLD','model':None,'trace':[],'results':{},'followups':[]}
@@ -99,7 +102,7 @@ def execute(org,question,term,raw,revised_raw=None,alignment='keyed',mapping=Non
 async def status(user=Depends(current_identity)):
     # Does not enable a model, issue a grant, or claim runtime certification.
     if user.role!='Analyst' or user.org!=os.getenv('TL80_ORG'):raise HTTPException(403,'Analyst invitation required')
-    return ai.out({'configured':os.getenv('TL80_ENABLED')=='preview' and eat_mode() and os.getenv('TL80_BILLING_APPROVED')=='yes' and bool(os.getenv('TL80_MODEL_LIMIT')) and bool(os.getenv('TL80_OPENAI_KEY')) and bool(os.getenv('TL80_BROKER_CONFIG')),
+    return ai.out({'configured':os.getenv('TL80_ENABLED')=='preview' and eat_mode() and model_approved() and bool(os.getenv('TL80_MODEL_LIMIT')) and bool(os.getenv('TL80_OPENAI_KEY')) and bool(os.getenv('TL80_BROKER_CONFIG')),
                    'mode':'live-only','certified':False})
 
 @router.post('/run')
@@ -132,7 +135,7 @@ async def run_request(request:Request,user,stage81=False):
     if tasks!=['protected_action']:
         try: limit=int(os.environ['TL80_MODEL_LIMIT'])
         except (KeyError,ValueError):raise HTTPException(409,'Explicit preview model budget missing') from None
-        if not 1<=limit<=10 or os.getenv('TL80_BILLING_APPROVED')!='yes' or not os.getenv('TL80_OPENAI_KEY'):raise HTTPException(409,'Live planner budget or credentials not provisioned')
+        if not 1<=limit<=10 or not model_approved() or not os.getenv('TL80_OPENAI_KEY'):raise HTTPException(409,'Live planner budget or credentials not provisioned')
         if not await ai.reserve('stage80.preview',1,limit):raise HTTPException(429,'Stage 80 preview execution allowance exhausted')
     await Audit.log(user.org,user.email,'stage81 started' if stage81 else 'stage80 started','live-only')
     result=await asyncio.to_thread(execute,user.org,a['question'],a['event_term'],raw,revised_raw,alignment,mapping,stage81)

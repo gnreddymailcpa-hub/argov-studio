@@ -36,3 +36,6 @@ Actual certification: use authorized analyst invitation, upload only CPVIA, sele
 Local code and CPVIA analytical verification: PASS.
 Live signed ARGOV + actual AI provider E2E: HOLD / NOT EXECUTED.
 Deployment and championship release: HOLD until operator provisions real runtime and completes the above gates.
+
+## Stage 81 model compatibility hotfix
+Pinned OpenAI `gpt-5.4-mini-2026-03-17` (Chat Completions, JSON output, reasoning_effort=none). Set `TL80_APPROVED_MODEL=gpt-5.4-mini-2026-03-17` only after operator confirms model access and approves cost. Existing billing approval alone is insufficient. No fallback model; require the actual returned model ID. Live availability and JSON plan behavior have not been verified against the operator project. No credentials or approval included. Preserve the existing preview security.py, triallens66.py and cookie settings pending separate review. The shared preview must not enable the governed workload. If Emergent cannot host PostgreSQL, provision a separately isolated, approved governance workload and canonical PostgreSQL with a trusted deployment design; do not substitute MongoDB for the ARGOV ledger. Lint-only type identity fix mirrored.

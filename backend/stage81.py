@@ -3,7 +3,7 @@ import os,asyncio
 from fastapi import APIRouter,Depends,HTTPException,Request
 from security import current_identity,eat_mode
 from stage80_broker import load_binding,Unavailable
-from stage80 import run_request
+from stage80 import run_request,model_approved
 from stage81_catalog import CATALOG
 import triallens66 as ai
 router=APIRouter(prefix='/api/triallens/stage81')
@@ -14,7 +14,7 @@ def role(user):
 @router.get('/status')
 async def status(user=Depends(current_identity)):
     role(user)
-    configured=(os.getenv('TL81_ENABLED')=='preview' and os.getenv('TL80_ENABLED')=='preview' and eat_mode() and os.getenv('TL80_BILLING_APPROVED')=='yes' and bool(os.getenv('TL80_MODEL_LIMIT')) and bool(os.getenv('TL80_OPENAI_KEY')))
+    configured=(os.getenv('TL81_ENABLED')=='preview' and os.getenv('TL80_ENABLED')=='preview' and eat_mode() and model_approved() and bool(os.getenv('TL80_MODEL_LIMIT')) and bool(os.getenv('TL80_OPENAI_KEY')))
     reason='RUNTIME_NOT_PROVISIONED'
     if configured:
         try:
