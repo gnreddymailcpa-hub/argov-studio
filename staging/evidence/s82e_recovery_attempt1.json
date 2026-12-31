@@ -1,0 +1,102 @@
+{
+ "started": "2026-12-31T08:26:38.823591+00:00",
+ "shared_before": {
+  "orgs": 59,
+  "orgs_sha256": "c7d71e330b544daa",
+  "usage_events": 24,
+  "execution_audit": 2375,
+  "model_registry": 1
+ },
+ "champ_before": {
+  "output": "{\"db\": \"argov_stage82_champ\", \"collections\": 37, \"documents\": 1, \"non_empty\": {\"platform_settings\": 1}, \"marker\": \"verified\"}",
+  "exit": 0
+ },
+ "create_argov_stage82_runtime": 201,
+ "create_argov_stage82_migrator": 201,
+ "users_created": [
+  [
+   "argov_stage82_runtime",
+   [
+    {
+     "databaseName": "argov_stage82_recoverytest_d4",
+     "roleName": "readWrite"
+    }
+   ],
+   [
+    {
+     "name": "argov-recoverytest",
+     "type": "CLUSTER"
+    }
+   ],
+   null
+  ],
+  [
+   "argov_stage82_migrator",
+   [
+    {
+     "databaseName": "argov_stage82_recoverytest_d4",
+     "roleName": "readWrite"
+    },
+    {
+     "databaseName": "argov_stage82_recoverytest_d4",
+     "roleName": "dbAdmin"
+    }
+   ],
+   [
+    {
+     "name": "argov-recoverytest",
+     "type": "CLUSTER"
+    }
+   ],
+   "2026-12-31T10:26:39Z"
+  ]
+ ],
+ "auth_wait_s": {
+  "runtime": 10.4,
+  "migrator": 0.1
+ },
+ "preflight_before_migration": {
+  "output": "PASS: real Atlas TLS, exact database-scoped readWrite role, cross-database listCollections denial, target access\nTarget database: argov_stage82_recoverytest_d4\nNo writes performed. Application isolation, provisioning, and hosted certification still pending.",
+  "exit": 0
+ },
+ "migration_create": {
+  "output": "PASS: isolated schema verified, no default model approval. Revoke migration user now.",
+  "exit": 0
+ },
+ "migrator_revoked": {
+  "delete": 204,
+  "get_after": 404
+ },
+ "harness": {
+  "output": "HARNESS_RESULT EXCEPTION KeyError code None codeName None\n  at ../tests/stage82d4_recovery_atlas.py 108 main\n  at backend/triallens82/championship_recovery.py 59 reconcile_database\n  at backend/core/governance.py 11 <module>\n  at backend/core/authz.py 9 <module>\n  at backend/core/admin_mfa.py 26 <module>\n  at <frozen os> 679 __getitem__",
+  "exit": 3
+ },
+ "testdb_after": {
+  "output": "{\"db\": \"argov_stage82_recoverytest_d4\", \"collections\": 38, \"documents\": 11, \"non_empty\": {\"usage_ledgers\": 1, \"approval_requests\": 1, \"leases\": 2, \"platform_settings\": 2, \"usage_events\": 1, \"stage82_requests\": 2, \"inflight\": 1, \"routing_runs\": 1}, \"marker\": \"verified\"}",
+  "exit": 0
+ },
+ "test_runtime_revoked": {
+  "delete": 204,
+  "get_after": 404
+ },
+ "test_users_left": [],
+ "test_access_list": [
+  "34.16.56.64/32"
+ ],
+ "champ_after": {
+  "output": "{\"db\": \"argov_stage82_champ\", \"collections\": 37, \"documents\": 1, \"non_empty\": {\"platform_settings\": 1}, \"marker\": \"verified\"}",
+  "exit": 0
+ },
+ "champ_preflight_after": {
+  "output": "PASS: real Atlas TLS, exact database-scoped readWrite role, cross-database listCollections denial, target access\nTarget database: argov_stage82_champ\nNo writes performed. Application isolation, provisioning, and hosted certification still pending.",
+  "exit": 0
+ },
+ "shared_after": {
+  "orgs": 59,
+  "orgs_sha256": "c7d71e330b544daa",
+  "usage_events": 24,
+  "execution_audit": 2376,
+  "model_registry": 1
+ },
+ "finished": "2026-12-31T08:26:59.592300+00:00"
+}

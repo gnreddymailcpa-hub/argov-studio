@@ -1,0 +1,45 @@
+{
+ "project": {
+  "id": "6b360c56d89881696d6a1721",
+  "name": "ARGOV Recovery Test",
+  "orgId": "69ac1c8c7f876f98744a9ff1",
+  "clusterCount": 0
+ },
+ "service_accounts": {
+  "status": 200,
+  "accounts": [
+   {
+    "name": "ARGOV Championship Provisioner",
+    "roles": [
+     "GROUP_CLUSTER_CREATOR",
+     "GROUP_DATABASE_ACCESS_ADMIN",
+     "GROUP_NETWORK_ACCESS_MANAGER",
+     "GROUP_READ_ONLY"
+    ]
+   }
+  ]
+ },
+ "existing_clusters": [],
+ "cluster_create": {
+  "status": 201,
+  "error": null,
+  "detail": null
+ },
+ "access_add": 201,
+ "access_list": [
+  "34.16.56.64/32"
+ ],
+ "cluster": {
+  "state": "IDLE",
+  "version": "8.0.40-patch-1d3ae863dea",
+  "tier": [
+   [
+    "TENANT",
+    "GCP",
+    "CENTRAL_US",
+    "M0"
+   ]
+  ],
+  "srv_host": "argov-recoverytest.nctaqxc.mongodb.net"
+ }
+}
