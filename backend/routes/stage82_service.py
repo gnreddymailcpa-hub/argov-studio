@@ -1,0 +1,268 @@
+"""Private TrialLens workload adapter to existing Studio governance; no substitute policy engine."""
+import asyncio, base64, json, os, re, uuid
+from types import SimpleNamespace
+from datetime import datetime, timezone
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import Response
+from pymongo.errors import DuplicateKeyError
+from core import actions, assets, governance as gov, models, meter, releases, instructions, subscriptions, gate
+from core.authz import load_org
+from core.db import db, Users, Orgs, new_id
+from triallens82 import protocol as proto
+from triallens82.stage81_catalog import CATALOG
+from triallens82.stage80_analysis import MAX_BYTES, load_study, quality, safety, population
+from triallens82.stage80_revision import compare_studies
+from triallens82.stage80_extended import serious_events, discontinuation, efficacy, survival, evidence
+
+router=APIRouter(prefix='/api/internal/triallens82')
+class Hold(RuntimeError): pass
+class Block(Hold): pass
+
+def ensure(ok, reason):
+    if not ok: raise Hold(reason)
+
+def settings():
+    ensure(os.getenv('STUDIO82_ENABLED')=='preview' and os.getenv('APP_ENV')=='staging'
+           and re.fullmatch(r'argov_stage82_[a-z0-9_]+',os.getenv('DB_NAME','')), 'ISOLATED_STUDIO_REQUIRED')
+    ensure(os.getenv('STUDIO82_BILLING_APPROVED')=='yes','MODEL_BUDGET_NOT_APPROVED')
+    cfg={k:os.environ['STUDIO82_'+k] for k in ('ORG_ID','SERVICE_USER_ID','AGENT_ID','TRIAL_ORG','MODEL_PROFILE','MODEL_ID','MODEL_LIMIT','PROMPT_SHA256')}
+    ensure(str(uuid.UUID(cfg['ORG_ID']))==cfg['ORG_ID'] and str(uuid.UUID(cfg['AGENT_ID']))==cfg['AGENT_ID'],'INVALID_BINDING')
+    ensure(1<=int(cfg['MODEL_LIMIT'])<=10,'INVALID_MODEL_LIMIT')
+    ensure(proto.secret('STUDIO82_REQUEST_KEY')!=proto.secret('STUDIO82_RESPONSE_KEY'),'SEPARATE_DIRECTIONAL_KEYS_REQUIRED')
+    return cfg
+
+async def identity(cfg):
+    actor=await Users.get(cfg['SERVICE_USER_ID'])
+    ensure(actor and actor.get('env')=='preview' and actor.get('email_verified') is True
+           and actor.get('platform_role','user')=='user','SERVICE_ACCOUNT_NOT_APPROVED')
+    ident=SimpleNamespace(user_id=actor['user_id'],email=actor['email'])
+    org, member, error=await load_org(cfg['ORG_ID'],ident)
+    ensure(not error and member and member['role']=='Editor','SERVICE_MEMBERSHIP_NOT_APPROVED')
+    return org,ident,member
+
+async def signed_request(request,path):
+    try:
+        cfg=settings()
+        ensure(getattr(request.app.state,'reconciled',False) and not await gate.active(db),'STUDIO_NOT_READY')
+        ensure(request.headers.get('content-type','').split(';')[0]=='application/json','INVALID_CONTENT_TYPE')
+        body=bytearray()
+        async for part in request.stream():
+            body.extend(part)
+            if len(body)>proto.MAX_BODY: raise Hold('BODY_TOO_LARGE')
+        raw=bytes(body)
+        nonce=proto.verify(proto.secret('STUDIO82_REQUEST_KEY'),path,request.headers,raw)
+        payload=json.loads(raw)
+        ensure(isinstance(payload,dict),'INVALID_REQUEST')
+        # Mongo unique _id reserves nonce before any model/tool work, even on failure.
+        await db.stage82_requests.insert_one({'_id':nonce,'body_sha256':proto.digest(raw),'received':datetime.now(timezone.utc)})
+        return cfg,nonce,payload
+    except DuplicateKeyError: raise HTTPException(409,'Replay rejected') from None
+    except Exception: raise HTTPException(403,'Stage 82 service unavailable or request unauthorized') from None
+
+def reply(path,nonce,result):
+    body=proto.encode(result)
+    if len(body)>proto.MAX_RESULT:
+        body=proto.encode({'state':'HOLD','reason':'RESPONSE_LIMIT','trace':[],'results':{},'followups':[]})
+    return Response(body,media_type='application/json',headers={'X-TL82-Signature':proto.response_sig(proto.secret('STUDIO82_RESPONSE_KEY'),path,nonce,body),'Cache-Control':'no-store'})
+
+class Runtime:
+    def __init__(self,cfg,correlation):
+        self.cfg=cfg;self.scope='org-'+cfg['ORG_ID'];self.correlation=correlation;self.trace=[];self.count=0
+    async def init(self):
+        self.org,self.ident,self.member=await identity(self.cfg)
+        self.route=await models.active(self.scope)
+        ensure(self.route and self.route['ready'] and self.route['id']!='default'
+               and self.route['id']==self.cfg['MODEL_PROFILE'] and self.route['model']==self.cfg['MODEL_ID'],
+               'APPROVED_STUDIO_MODEL_ROUTE_REQUIRED')
+        self.pub,why=await instructions.published_config(self.scope,self.cfg['AGENT_ID'])
+        ensure(not why and self.pub and self.pub.get('version'),'PUBLISHED_AGENT_REQUIRED')
+        self.agent=await assets.get(self.cfg['AGENT_ID'],self.scope)
+        ensure(self.agent and self.agent.get('tenant_id')==self.scope and self.agent.get('lifecycle_status')=='published'
+               and self.agent.get('operational_status')=='active','ACTIVE_PUBLISHED_ASSET_REQUIRED')
+        ensure(not self.pub.get('reference') and not self.pub['snapshot'].get('knowledgeRefs') and not self.pub['snapshot'].get('datasetRefs')
+               and proto.digest(self.pub['instructions'].encode())==self.cfg['PROMPT_SHA256'] and len(self.pub['instructions'])<=4000,'APPROVED_STATIC_AGENT_PROMPT_REQUIRED')
+        self.pin=releases.pin(self.cfg['AGENT_ID'],self.pub)
+        state=(await releases.read(self.scope)).get('release',{})
+        ensure(state.get('active') and not state.get('blocked'),'APPROVED_MODEL_RELEASE_REQUIRED')
+        # Each capability needs a real owner-created explicit policy, including the denial probe.
+        for name in actions.TRIALLENS82_TOOLS:
+            expected=['DENY'] if name.endswith('.protected_action') else ['ALLOW','MONITOR']
+            ensure(await db.governance_policies.find_one({'tenant_id':self.scope,'enabled':True,'conditions.capability':name,
+                        'effect':{'$in':expected}}),'CAPABILITY_POLICY_MISSING')
+    def plan_body(self,tasks,optional):
+        return {'input':json.dumps({'required':tasks,'optional':list(optional)}),
+                'instructions':self.pub['instructions']+'\nReturn only JSON object with key plan: include every required ID exactly once, optional IDs only if useful, no others. Order prerequisite checks before dependent analysis.',
+                'kind':'Chat','agent':'TrialLens'}
+    async def context(self,name,payload):
+        self.org,self.ident,self.member=await identity(self.cfg)
+        route=await models.active(self.scope)
+        ensure(route==self.route,'MODEL_ROUTE_CHANGED')
+        pub,why=await instructions.published_config(self.scope,self.cfg['AGENT_ID'])
+        ensure(not why and releases.pin(self.cfg['AGENT_ID'],pub)==self.pin,'AGENT_PUBLICATION_CHANGED')
+        ctx={'tenant_id':self.scope,'workspace_id':self.scope,'user_id':self.ident.user_id,'email':self.ident.email,'role':self.member['role'],
+             'asset_id':self.cfg['AGENT_ID'],'kind':'Chat','mode':'published','published_version':pub['version'],
+             'published_hash':pub['hash'],'tool_permissions':pub['tool_permissions'],'tools_offered':[],
+             'model':route['provider']+':'+route['model'],'route_revision':route['revision'],'input_hash':proto.digest(proto.encode(payload)),
+             'estimated_cost_usd':await meter.estimate_usd(self.plan_body(payload.get('tasks',[]),payload.get('optional',[])),route.get('rates')) if name=='triallens.plan' else 0,
+             'inference':True,'request_pin':self.pin,'stage82_correlation':self.correlation,
+             **actions.describe(name,{'payload_sha256':proto.digest(proto.encode(payload)),'workbook_sha256':payload.get('workbook_sha256','')})}
+        return ctx
+    async def verdict(self,ctx,check=False):
+        decision,agent=await gov.evaluate(ctx,consume=False,check_only=check)
+        rows=await db.governance_policies.find({'tenant_id':{'$in':[self.scope,'platform']},'enabled':True,'policy_id':{'$in':decision.policy_ids}},{'_id':0}).to_list(501)
+        ctx['stage82_policy_versions']=[{'id':r['policy_id'],'version':r['version'],'effect':r['effect']} for r in sorted(rows,key=lambda x:x['policy_id'])]
+        # No capability may run solely because the PDP defaults to ALLOW.
+        probe=ctx['capability'].endswith('.protected_action')
+        explicit=any(r['tenant_id']==self.scope and r['conditions'].get('capability')==ctx['capability'] and r['effect'] in (['DENY'] if probe else ['ALLOW','MONITOR']) for r in rows)
+        return decision,agent,explicit
+    async def record(self,eid,ctx,agent,decision,outcome,usage=None):
+        await gov.audit(eid,ctx,agent,'stage82',decision,outcome,usage)
+        row=await db.execution_audit.find_one({'execution_id':eid,'tenant_id':self.scope,'outcome':outcome},
+                                             {'_id':0},sort=[('timestamp',-1)])
+        ensure(row and row.get('event_id') and row.get('stage82_correlation')==self.correlation,'MISSING_DURABLE_AUDIT')
+        self.trace.append({'attempt_id':row['event_id'],'execution_id':row['execution_id'],'tool_id':row['tool_name'],
+                          'policy_version':row.get('stage82_policy_versions',[]),'policy_fingerprint':row.get('policy_fingerprint'),
+                          'status':outcome.upper(),'decision':row['decision']['effect'],'decision_reason':'; '.join(row['decision']['reasons']),
+                          'approval_id':row['decision'].get('approval_id'),'request_hash':row['input_hash'],'created_at':row['timestamp']})
+    async def invoke(self,name,payload,fn):
+        ensure(name in actions.TRIALLENS82_TOOLS and self.count<10,'TOOL_LIMIT')
+        self.count+=1;eid=new_id();ctx=await self.context(name,payload)
+        decision,agent,explicit=await self.verdict(ctx)
+        if not explicit or decision.effect not in ('ALLOW','MONITOR') or decision.approval_id or decision.grant_id:
+            await self.record(eid,ctx,agent,decision,'denied' if decision.effect=='DENY' else 'held')
+            if name.endswith('.protected_action') and explicit and decision.effect=='DENY':raise Block('EXPLICIT_STUDIO_POLICY_DENIAL')
+            raise Hold('STUDIO_POLICY_REVIEW_REQUIRED')
+        if name.endswith('.protected_action'):
+            await self.record(eid,ctx,agent,decision,'held');raise Hold('PROTECTED_TOOL_MISCONFIGURED')
+        await self.record(eid,ctx,agent,decision,'authorized')
+        # Reevaluate canonical state immediately before dispatch, after durable authorization.
+        fresh=await self.context(name,payload);d2,a2,explicit2=await self.verdict(fresh,True)
+        ensure(explicit2 and d2.effect in ('ALLOW','MONITOR') and not d2.approval_id and
+               fresh.get('policy_fingerprint')==ctx.get('policy_fingerprint') and fresh.get('stage82_policy_versions')==ctx.get('stage82_policy_versions'),
+               'AUTHORIZATION_CHANGED')
+        usage=None
+        try:
+            result,usage=await fn(fresh)
+            fresh['result_hash']=gov._hash(result)
+            if name=='triallens.plan':fresh['provider_receipt']=result.get('response_id')
+            final=await self.context(name,payload);d3,a3,explicit3=await self.verdict(final,True)
+            ensure(explicit3 and d3.effect in ('ALLOW','MONITOR') and final.get('policy_fingerprint')==fresh.get('policy_fingerprint')
+                   and final.get('stage82_policy_versions')==fresh.get('stage82_policy_versions'),'AUTHORIZATION_CHANGED_AFTER_DISPATCH')
+            await self.record(eid,fresh,a2,d2,'completed',usage)
+            return result
+        except Exception:
+            await self.record(eid,fresh,a2,d2,'withheld',usage)
+            raise
+    async def plan(self,ctx,tasks,optional):
+        # Existing Studio model route, metering, release and subscription guard; only IDs sent to provider.
+        body=self.plan_body(tasks,optional)
+        budget='stage82:'+self.scope
+        await db.stage82_budget.update_one({'_id':budget},{'$setOnInsert':{'attempts':0}},upsert=True)
+        if not (await db.stage82_budget.update_one({'_id':budget,'attempts':{'$lt':int(self.cfg['MODEL_LIMIT'])}},{'$inc':{'attempts':1}})).modified_count:
+            raise Hold('LIFETIME_MODEL_BUDGET_EXHAUSTED')
+        ticket=await meter.reserve(self.scope,self.org['name'],body,30,round(float(os.environ['STAGING_AI_BUDGET_USD'])*1e9),
+                                  self.route.get('rates'),ctx['model'])
+        ensure(not ticket.get('error'),'STUDIO_USAGE_BUDGET_DENIED')
+        reserved=False;dispatched=False
+        try:
+            reserved=await subscriptions.reserve_call(self.cfg['ORG_ID'])
+            ensure(reserved,'ORGANIZATION_QUOTA_DENIED')
+            ensure(await models.active(self.scope)==self.route and await releases.check(ctx,self.route),'MODEL_RELEASE_CHANGED')
+            dispatched=await meter.mark_dispatch(ticket)
+            ensure(dispatched,'METER_DISPATCH_UNAVAILABLE')
+            r=await models.send(self.scope,self.route,[{'role':'system','content':body['instructions']},{'role':'user','content':body['input']}],[],stage82=True)
+        except Exception as exc:
+            if reserved and not dispatched:await subscriptions.refund_call(self.cfg['ORG_ID'],self.org['month'])
+            code=getattr(getattr(exc,'response',None),'status_code',None)
+            await meter.settle(ticket,None,'cancelled' if not dispatched else 'Failed' if code in (400,401,403,404,422,429) else 'Unconfirmed')
+            raise Hold('LIVE_STUDIO_MODEL_UNAVAILABLE') from exc
+        u=r.usage
+        usage={'input':u.input_tokens,'output':u.output_tokens,'cached':r.raw.usage.prompt_tokens_details.cached_tokens}
+        rec=await meter.settle(ticket,usage,'Completed')
+        ensure(rec and rec.get('state')=='Completed' and await db.usage_events.find_one({'event_id':ticket['id'],'scope':self.scope,'state':'Completed'}) and type(usage['input']) is int and type(usage['output']) is int and usage['output']>0
+               and isinstance(r.response_id,str) and r.response_id and r.response_model==self.route['model']
+               and r.finish_reason=='stop' and not r.tool_calls,'PROVIDER_RECEIPT_INVALID')
+        answer=json.loads(r.content);p=answer.get('plan')
+        ensure(set(answer)=={'plan'} and isinstance(p,list) and all(type(x) is str for x in p) and len(set(p))==len(p)
+               and set(tasks)<=set(p)<=set(tasks)|set(optional),'INVALID_MODEL_PLAN')
+        return {'plan':p,'model':r.response_model,'response_id':r.response_id,'total_tokens':usage['input']+usage['output'],
+                'required_tasks':tasks,'optional_tasks':list(optional),'usage_event_id':ticket['id']},rec
+
+def validate(body,cfg):
+    ensure(set(body)<={'scenario','event_term','workbook','revised_workbook','alignment','mapping','synthetic_consent','model_consent','trial_org'}
+           and body.get('trial_org')==cfg['TRIAL_ORG'] and body.get('synthetic_consent') is True and body.get('model_consent') is True,'CONSENT_OR_SCOPE_REQUIRED')
+    task=body.get('scenario');term=body.get('event_term','');mapping=body.get('mapping',{});alignment=body.get('alignment','keyed')
+    ensure(isinstance(task,str) and task in CATALOG and isinstance(term,str) and len(term)<=100 and
+           bool(term.strip())==(task=='event_count'),'UNSUPPORTED_INVESTIGATION')
+    ensure(isinstance(mapping,dict) and not set(mapping)-{'roster','events'} and all(isinstance(v,str) and 0<len(v)<=31 for v in mapping.values())
+           and alignment in ('keyed','confirmed_rows'),'INVALID_MAPPING')
+    raw=base64.b64decode(body['workbook'],validate=True)
+    revised=base64.b64decode(body['revised_workbook'],validate=True) if 'revised_workbook' in body else None
+    ensure(0<len(raw)<=MAX_BYTES and (revised is None or (task=='compare' and 0<len(revised)<=MAX_BYTES)),'INVALID_WORKBOOK')
+    return task,term.strip(),raw,revised,mapping,alignment
+
+async def execute(cfg,nonce,body):
+    out={'state':'HOLD','reason':'RUNTIME_UNAVAILABLE','scenario':body.get('scenario'),'correlation_id':nonce,'model':None,'trace':[],'results':{},'followups':[],
+         'governance_engine':'ARGOV Studio','certification':'LIVE_RECEIPTS_REQUIRE_REVIEW'}
+    rt=Runtime(cfg,nonce);out['trace']=rt.trace
+    try:
+        task,term,raw,revised,mapping,alignment=validate(body,cfg)
+        out['workbook_sha256']=proto.digest(raw)
+        await rt.init()
+        base={'workbook_sha256':out['workbook_sha256']}
+        async def local(fn):
+            return await asyncio.to_thread(fn),None
+        if task=='protected_action':
+            async def forbidden(_):raise Hold('PROTECTED_CALLBACK_NOT_IMPLEMENTED')
+            await rt.invoke('triallens.protected_action',base,forbidden)
+            raise Hold('PROTECTED_TOOL_MISCONFIGURED')
+        study=await rt.invoke('triallens.ingest',base,lambda _:local(lambda:load_study(raw,mapping)))
+        other=None
+        if revised is not None:
+            out['revised_sha256']=proto.digest(revised)
+            other=await rt.invoke('triallens.ingest',{'workbook_sha256':out['revised_sha256']},lambda _:local(lambda:load_study(revised,mapping)))
+        analysis=other if other is not None else study
+        optional=tuple(x for x in ('quality','population') if x!=task) if task in ('safety','event_count','serious_events','discontinuation','efficacy','survival') else ()
+        out['model']=await rt.invoke('triallens.plan',{**base,'tasks':[task],'optional':list(optional)},lambda ctx:rt.plan(ctx,[task],optional))
+        dispatch={'quality':lambda:quality(analysis),'population':lambda:population(analysis),'safety':lambda:safety(analysis),
+                  'event_count':lambda:safety(analysis,term),'compare':lambda:compare_studies(study,other,alignment) if other is not None else {'hold':'REVISED_WORKBOOK_REQUIRED'},
+                  'serious_events':lambda:serious_events(analysis),'discontinuation':lambda:discontinuation(analysis),
+                  'efficacy':lambda:efficacy(analysis),'survival':lambda:survival(analysis),'evidence':lambda:evidence(analysis)}
+        holds=[]
+        for t in out['model']['plan']:
+            payload={'workbook_sha256':analysis['digest'],'task':t}
+            if t=='event_count':payload['term_sha256']=proto.digest(term.encode())
+            value=await rt.invoke('triallens.'+t,payload,lambda _:local(dispatch[t]))
+            out['results'][t]=value
+            if value.get('hold'):holds.append(value['hold']);continue
+            if t=='quality' and value['issue_count']:
+                v=await rt.invoke('triallens.quality_evidence',payload,lambda _:local(lambda:quality(analysis)))
+                out['followups'].append({'tool':'quality_evidence','result':v})
+            if t in ('safety','event_count') and value['repeat_events']:
+                v=await rt.invoke('triallens.repeat_verification',payload,lambda _:local(dispatch[t]))
+                ensure(v==value,'REPEAT_VERIFICATION_FAILED')
+                out['followups'].append({'tool':'repeat_verification','verified':True,'participants':v['participants'],'event_records':v['event_records']})
+        if holds or out['results'].get('quality',{}).get('issue_count'):
+            out.update(state='HOLD',reason='; '.join(holds) if holds else 'QUALITY_REVIEW_REQUIRED')
+        else:out.update(state='DRAFT_READY',reason='INDEPENDENT_REVIEW_REQUIRED')
+        return out
+    except Block as exc:out.update(state='BLOCK',reason=str(exc))
+    except Hold as exc:out['reason']=str(exc)
+    except Exception:out['reason']='RUNTIME_OR_INPUT_UNAVAILABLE'
+    out['results']={};out['followups']=[];return out
+
+@router.post('/status')
+async def status(request:Request):
+    path='/api/internal/triallens82/status'
+    cfg,nonce,body=await signed_request(request,path)
+    try:
+        ensure(body=={'trial_org':cfg['TRIAL_ORG']},'SCOPE_MISMATCH')
+        rt=Runtime(cfg,nonce);await rt.init()
+        result={'configured':True,'reason':'STUDIO_CONFIGURATION_PRESENT_NOT_CERTIFIED','mode':'live-only'}
+    except Exception:result={'configured':False,'reason':'STUDIO_OPERATOR_PREREQUISITES_NOT_MET'}
+    return reply(path,nonce,result)
+
+@router.post('/run')
+async def run(request:Request):
+    path='/api/internal/triallens82/run';cfg,nonce,body=await signed_request(request,path)
+    return reply(path,nonce,await execute(cfg,nonce,body))

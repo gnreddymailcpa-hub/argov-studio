@@ -106,10 +106,13 @@ async def configure(scope, actor, body):
     return True
 
 
-async def send(scope, route, messages, tools):
+async def send(scope, route, messages, tools, *, stage82=False):
     p = next(p for p in json.loads(os.environ["ARGOV_MODELS"]) if p["workspace"] == scope and digest(p)==route["fingerprint"])
     headers = {"Authorization":"Bearer "+os.environ[p["keyEnv"]]} if p.get("keyEnv") else {}
     payload = dict(model=p["model"], messages=messages, max_tokens=1800)
+    if stage82 and p["provider"]=="openai" and p["model"].startswith("gpt-5.4-mini"):
+        payload.pop("max_tokens")
+        payload.update(max_completion_tokens=1800,reasoning_effort="none",store=False,response_format={"type":"json_object"})
     if tools:
         payload["tools"] = tools
     async with httpx.AsyncClient(timeout=60, trust_env=False, follow_redirects=False) as client:
@@ -122,5 +125,6 @@ async def send(scope, route, messages, tools):
     calls = [Obj(id=t["id"], name=t["function"]["name"], raw_arguments=t["function"]["arguments"])
              for t in message.get("tool_calls") or []]
     return Obj(content=message.get("content"), tool_calls=calls,
+               response_id=data.get("id"), response_model=data.get("model"), finish_reason=data["choices"][0].get("finish_reason"),
                usage=Obj(input_tokens=usage.get("prompt_tokens"), output_tokens=usage.get("completion_tokens")),
                raw=Obj(usage=Obj(prompt_tokens_details=details)))
