@@ -1,0 +1,11 @@
+ping 1
+users [{'user': 'argov_stage82_runtime', 'db': 'admin'}]
+roles [{'role': 'readWrite', 'db': 'argov_stage82_champ'}]
+privileges [{"resource": {"db": "argov_stage82_champ", "collection": ""}, "n_actions": 24, "has_find": true, "has_listCollections": true}, {"resource": {"db": "argov_stage82_champ", "collection": "system.js"}, "n_actions": 24, "has_find": true, "has_listCollections": true}]
+test_database denied code 8000 codeName AtlasError msg user is not allowed to do action [listCollections] on [test_database.]
+admin denied code 8000 codeName AtlasError msg user is not allowed to do action [listCollections] on [admin.]
+argov_stage82_unrelated denied code 8000 codeName AtlasError msg user is not allowed to do action [listCollections] on [argov_stage82_unrelated.]
+test_database find denied code 8000 AtlasError
+argov_stage82_unrelated find denied code 8000 AtlasError
+own listCollections []
+tls True

@@ -1,0 +1,78 @@
+{
+ "projectId": "6b35f21bd89881696d2e1756",
+ "cluster": "argov-championship",
+ "log": [
+  {
+   "step": "oauth_token",
+   "status": 200,
+   "expires_in": 3600
+  },
+  {
+   "step": "project",
+   "action": "exists",
+   "id": "6b35f21bd89881696d2e1756",
+   "orgId": "69ac1c8c7f876f98744a9ff1"
+  },
+  {
+   "step": "cluster",
+   "action": "create",
+   "status": 201,
+   "state": "CREATING",
+   "error": null,
+   "detail": null
+  },
+  {
+   "step": "access_list",
+   "action": "add",
+   "status": 201,
+   "error": null,
+   "detail": null
+  },
+  {
+   "step": "access_list",
+   "entries": [
+    [
+     "34.16.56.64",
+     "34.16.56.64/32"
+    ]
+   ]
+  },
+  {
+   "step": "db_user",
+   "action": "create",
+   "status": 201,
+   "error": null,
+   "detail": null
+  },
+  {
+   "step": "db_user",
+   "roles": [
+    {
+     "databaseName": "argov_stage82_champ",
+     "roleName": "readWrite"
+    }
+   ],
+   "scopes": [
+    {
+     "name": "argov-championship",
+     "type": "CLUSTER"
+    }
+   ],
+   "authDb": "admin"
+  },
+  {
+   "step": "cluster",
+   "state": "IDLE",
+   "version": "8.0.40-patch-1d3ae863dea",
+   "provider": [
+    [
+     "TENANT",
+     "GCP",
+     "CENTRAL_US",
+     "M0"
+    ]
+   ],
+   "srv_host": "argov-championship.malk54w.mongodb.net"
+  }
+ ]
+}
