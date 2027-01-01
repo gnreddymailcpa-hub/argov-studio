@@ -21,7 +21,7 @@ def plan_ids(reply, required, optional):
     if not isinstance(reply, dict) or set(reply) != {'plan'}:
         raise ValueError('INVALID_MODEL_PLAN')
     plan = reply['plan']
-    if (type(plan) != list or not all(type(x) is str for x in plan)
+    if (type(plan) is not list or not all(type(x) is str for x in plan)
             or len(plan) != len(set(plan)) or not set(required) <= set(plan) <= set(required+list(optional))):
         raise ValueError('INVALID_MODEL_PLAN')
     return plan

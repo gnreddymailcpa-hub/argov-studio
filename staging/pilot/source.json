@@ -1,5 +1,5 @@
 {
-  "revision": "stage83c-sha256:d1eb7bfe58034d5ca59b9f32dc6fb5c1f83e336f14b10d2516756e9dde6ae4c3",
+  "revision": "stage83c-sha256:3f46dc3e65e67f2ef1d6d5650a590369761a3152ae025462159d2a5ddde9bc9a",
   "files": {
     "STAGE82.md": "1dac5ed78b39e60a25e81baa2c8d1c58f5e800d60ba61bad69cc624fcd5ac579",
     "STAGE82D.md": "a9e5e16fe810f9a44a997aa88492a49b477afeb173418ec18c68180cbfc1b2b3",
@@ -157,7 +157,7 @@
     "backend/triallens82/managed_model.py": "741125c3acf47adc2554b7e2ac8c2fe889d932b6b1ea06443d70001f88414474",
     "backend/triallens82/migrate_championship.py": "0368c558310aa55b9cb7ebd91618d76418a69b8ca380c176b75fd2667d375d54",
     "backend/triallens82/protocol.py": "dc76c90d38091e4b218744a7461903f3f6f761138551f9614745d8a1fe408a84",
-    "backend/triallens82/safety83.py": "f769946f857f70ce37652c0349b8ef73134c7f8f1d5ed9cce9f891a77b603459",
+    "backend/triallens82/safety83.py": "990bd8fd33be42d1d826bdee107019b0b3cb401e72f5d9c7fb2e086fc1c1cedb",
     "backend/triallens82/stage80_analysis.py": "9021934dc7e490a9aeb00ccaeee740c3bb18a94beb34cf55db7b9d15cd629edf",
     "backend/triallens82/stage80_extended.py": "770203a21f6e95935d57254fe0e6f0f30f0e05d2365f61459acd0db43df72d96",
     "backend/triallens82/stage80_intent.py": "a49f0ce918ffddf08c3fd3ceba6f8eb000b18cfb39851157f03bcf15574a3a1c",
