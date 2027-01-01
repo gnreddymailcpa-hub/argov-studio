@@ -160,10 +160,15 @@ async def command(body: Command, request: Request, ident: Identity = Depends(cur
             if action == "draft":
                 require(role == "OWNER" and not data)
                 ws, existing = await Workspaces.load(scope, database=database)
-                require(ws and not (existing or {}).get("agents"), "Agent already saved", 409)
+                require(ws, "Workspace changed", 409)
                 draft = dict(PROMPT, agentId=aid)
-                require(await Workspaces.save(scope, ws["version"], {"agents": [draft]}, "org",
-                                               org_id=oid, database=database), "Workspace changed", 409)
+                saved = (existing or {}).get("agents") or []
+                if saved:
+                    # Retry after an interrupted save: only the exact fixed draft is accepted; registry re-sync is idempotent.
+                    require(saved == [draft], "Agent already saved", 409)
+                else:
+                    require(await Workspaces.save(scope, ws["version"], {"agents": [draft]}, "org",
+                                                   org_id=oid, database=database), "Workspace changed", 409)
                 await assets.sync_agents(scope, scope, [draft], ident.email, database=database)
             elif action == "model":
                 require(role == "OWNER" and set(data) == {"profile"} and isinstance(data["profile"], str))

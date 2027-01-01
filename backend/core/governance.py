@@ -235,6 +235,12 @@ async def _approval_gate(d: Decision, ctx, agent, consume=True, *, database=None
 async def audit(execution_id, ctx, agent, step, decision: Decision, outcome, usage=None, *, database=None):
     database = db if database is None else database
     u = usage or {}
+    planner = step == "stage82" and ctx.get("capability") == "triallens.plan"
+    model = ctx["model"] if planner or not ctx.get("capability") else "local:dataset"
+    metering = {}
+    if planner and u.get("event_id"):
+        metering = {"usage_event_id": u["event_id"], "meter_state": u.get("state"),
+                    "charge_nanousd": u.get("charge")}
     await database.execution_audit.insert_one({
         **actions.evidence(ctx),
         **{key: ctx[key] for key in ("result_hash","artifact_hash","release_evidence","policy_fingerprint","stage82_correlation","stage82_policy_versions","provider_receipt") if key in ctx},
@@ -242,7 +248,7 @@ async def audit(execution_id, ctx, agent, step, decision: Decision, outcome, usa
         "agent_id": (agent or {}).get("asset_id"),
         "agent_version": ctx.get("published_version") if ctx.get("mode") == "published" else (agent or {}).get("version"), "agent_name": (agent or {}).get("name"), "kind": ctx["kind"], "mode": ctx.get("mode", "draft"),
         "published_version": ctx.get("published_version"),
-        "model": "local:dataset" if ctx.get("capability") else ctx["model"], "tool_name": ctx.get("capability") or ctx.get("tool"), "decision": decision.as_dict(), "outcome": outcome, "input_hash": ctx["input_hash"],
+        **metering, "model": model, "tool_name": ctx.get("capability") or ctx.get("tool"), "decision": decision.as_dict(), "outcome": outcome, "input_hash": ctx["input_hash"],
         "input_tokens": int(u.get("input", 0)), "output_tokens": int(u.get("output", 0)), "cached_tokens": int(u.get("cached", 0)), "cost_nanousd": int(u.get("cost", 0)),
         "timestamp": now_iso()})
 

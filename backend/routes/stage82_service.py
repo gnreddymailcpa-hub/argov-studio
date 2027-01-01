@@ -89,7 +89,25 @@ async def signed_request(request,path):
     finally:
         if client is not None:client.close()
 
+def safe_outcome(result):
+    """Only release analytical payloads for a verified draft. Keep decision evidence."""
+    if result.get('state') == 'DRAFT_READY':
+        return result
+    allowed = ('state','scenario','correlation_id','workbook_sha256','revised_sha256',
+               'workspace','governance_engine','certification','reason')
+    metadata = {key:result[key] for key in allowed if key in result}
+    fields = ('attempt_id','execution_id','tool_id','policy_version','policy_fingerprint',
+              'status','decision','approval_id','request_hash','created_at')
+    trace = [{k:t[k] for k in fields if k in t} for t in result.get('trace',[])]
+    model = result.get('model')
+    if model:
+        model = {k:model[k] for k in ('model','response_id','usage_event_id','total_tokens',
+                                      'plan','required_tasks','optional_tasks') if k in model}
+    return dict(metadata, trace=trace, model=model, results={}, followups=[])
+
 def reply(path,nonce,result):
+    if path.endswith('/run'):
+        result=safe_outcome(result)
     body=proto.encode(result)
     if len(body)>proto.MAX_RESULT:
         body=proto.encode({'state':'HOLD','reason':'RESPONSE_LIMIT','trace':[],'results':{},'followups':[]})
@@ -198,6 +216,9 @@ class Runtime:
             await self.record(eid,fresh,a2,d2,'completed',usage)
             return result
         except Exception:
+            # A provider response can be metered even when its proposed plan is rejected.
+            if name=='triallens.plan' and usage is None:
+                usage=fresh.get('_settled_plan')
             await self.record(eid,fresh,a2,d2,'withheld',usage)
             raise
     async def plan(self,ctx,tasks,optional):
@@ -226,6 +247,10 @@ class Runtime:
         u=r.usage
         usage={'input':u.input_tokens,'output':u.output_tokens,'cached':r.raw.usage.prompt_tokens_details.cached_tokens}
         rec=await meter.settle(ticket,usage,'Completed', database=self.database)
+        if rec and rec.get('state')=='Completed':
+            ctx['_settled_plan']=rec
+            if isinstance(r.response_id,str) and r.response_id:
+                ctx['provider_receipt']=r.response_id
         ensure(rec and rec.get('state')=='Completed' and await self.database.usage_events.find_one({'event_id':ticket['id'],'scope':self.scope,'state':'Completed'}) and type(usage['input']) is int and type(usage['output']) is int and usage['output']>0
                and isinstance(r.response_id,str) and r.response_id and r.response_model==self.route['model']
                and r.finish_reason=='stop' and not r.tool_calls,'PROVIDER_RECEIPT_INVALID')
@@ -305,11 +330,11 @@ async def execute(cfg,nonce,body,database):
         if holds or out['results'].get('quality',{}).get('issue_count'):
             out.update(state='HOLD',reason='; '.join(holds) if holds else 'QUALITY_REVIEW_REQUIRED')
         else:out.update(state='DRAFT_READY',reason='INDEPENDENT_REVIEW_REQUIRED')
-        return out
+        return safe_outcome(out)
     except Block as exc:out.update(state='BLOCK',reason=str(exc))
     except Hold as exc:out['reason']=str(exc)
     except Exception:out['reason']='RUNTIME_OR_INPUT_UNAVAILABLE'
-    out['results']={};out['followups']=[];return out
+    return safe_outcome(out)
 
 @router.post('/status')
 async def status(request:Request):
