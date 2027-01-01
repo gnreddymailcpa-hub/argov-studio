@@ -5,7 +5,7 @@ from collections import Counter
 from playwright.sync_api import sync_playwright
 from openpyxl import Workbook,load_workbook
 assert len(sys.argv)==3
-html=Path(__file__).resolve().parents[1]/'frontend/build/workspace/index.html'
+html=Path(__file__).resolve().parents[1]/'frontend/build/study-tools/index.html'
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('chromium'))
     p=browser.new_page()
@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     requests=[]
     def route(r):
         u=r.request.url
-        if u=='https://local.test/workspace':
+        if u=='https://local.test/study-tools':
             return r.fulfill(path=html,content_type='text/html')
         if u=='https://local.test/api/me':
             return r.fulfill(json={'email':'qa@example.invalid','role':'Analyst','org':'synthetic'})
@@ -22,7 +22,7 @@ with sync_playwright() as pw:
         r.fulfill(json={'cloud':False,'enabled':False})
     p.route('**/*',route)
     p.on('pageerror',lambda e:errors.append(str(e)))
-    p.goto('https://local.test/workspace')
+    p.goto('https://local.test/study-tools')
     def upload(b):
         st=io.BytesIO()
         b.save(st)

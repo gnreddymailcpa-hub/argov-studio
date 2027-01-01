@@ -18,7 +18,7 @@ try:
             break
         except OSError:
             time.sleep(.05)
-    for path in ['/','/workspace','/admin','/trust','/demo']:
+    for path in ['/','/workspace','/admin','/trust','/demo','/judges','/advanced','/study-tools']:
         for dest in ['iframe','document']:
             with urlopen(Request(base+path,headers={'Sec-Fetch-Dest':dest})) as r:
                 csp=r.headers['Content-Security-Policy']
@@ -32,6 +32,8 @@ try:
         page=br.new_page()
         preview='https://preview.test'
         def route(r):
+            if r.request.url==preview+'/api/me':
+                return r.fulfill(status=401,json={})
             if r.request.url==preview+'/api/access-mode':
                 return r.fulfill(json={})
             if r.request.url.startswith(preview+'/'):
@@ -51,13 +53,15 @@ try:
             assert frame.locator('body').evaluate('e=>e.scrollWidth<=innerWidth')
             if os.getenv('TL_SCREENSHOT') and w==1152:
                 page.screenshot(path=os.environ['TL_SCREENSHOT'])
+        assert link.get_attribute('href')=='/workspace'
         with page.expect_popup() as pop:
             link.click()
         pop.value.locator('#login').wait_for(timeout=4000)
+        assert pop.value.url==preview+'/login'
         page.goto('https://untrusted.test/')
         assert frame.get_by_text('Open TrialLens').count()==0
         br.close()
-    print('PASS embedded welcome, separate login, protected routes, untrusted parent, 3 widths')
+    print('PASS embedded welcome, workspace sign-in, protected routes, untrusted parent, 3 widths')
 finally:
     proc.terminate()
     proc.wait()

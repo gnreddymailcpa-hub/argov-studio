@@ -10,19 +10,19 @@ parser.add_argument('revision',type=Path)
 parser.add_argument('--shots',type=Path)
 args=parser.parse_args()
 assert os.environ.get('TL67_KILL_SWITCH')=='on'
-html=Path('frontend/build/workspace/index.html')
-assert html.read_bytes()==Path('frontend/workspace.html').read_bytes()
+html=Path('frontend/build/study-tools/index.html')
+assert html.read_bytes()==Path('frontend/study-tools.html').read_bytes()
 bad=[]
 def route(r):
     q=r.request
     if q.method=='GET':
-        if q.url=='https://local.test/workspace':return r.fulfill(path=html,content_type='text/html')
+        if q.url=='https://local.test/study-tools':return r.fulfill(path=html,content_type='text/html')
         if q.url=='https://local.test/api/me':return r.fulfill(json=dict(email='qa@example.invalid',org='championship',role='Analyst'))
         if q.url=='https://local.test/api/triallens/config':return r.fulfill(json=dict(cloud=False,examples=[],browser=False))
     bad.append('Unexpected request')
     r.abort()
 def load(file):
-    p.goto('https://local.test/workspace')
+    p.goto('https://local.test/study-tools')
     p.set_input_files('#file',file)
     p.wait_for_selector('#board77')
     assert p.is_disabled('#play77') and p.is_disabled('#model76')

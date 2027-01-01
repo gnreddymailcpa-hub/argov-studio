@@ -1,7 +1,7 @@
 // Extract the exact embedded policy runner for reuse without the clinical UI.
 import {readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-const html=readFileSync(new URL('../frontend/workspace.html',import.meta.url),'utf8')
+const html=readFileSync(new URL('../frontend/study-tools.html',import.meta.url),'utf8')
 const core=html.slice(html.indexOf('function argovKernel74('),html.indexOf('function reconcile74('))
 assert.ok(core.startsWith('function argovKernel74('))
 const source=core+'\nexport {argovKernel74,result74}\n'

@@ -11,7 +11,7 @@ def planner(path):
     return propose
 if __name__=='__main__':
     propose=planner(sys.argv[1])
-    html=Path('frontend/workspace.html').read_text()
+    html=Path('frontend/study-tools.html').read_text()
     code=html[html.index('// Stage 76.'):html.index('function scope76')]
     groups=[('quality',['check missing values','investigate data quality','find gaps','look for duplicates','check outliers']),
             ('changes',['compare versions','check the revised file','what changed','compare the original and revised data','review changed cells']),

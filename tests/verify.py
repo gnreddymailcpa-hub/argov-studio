@@ -64,13 +64,13 @@ async def main():
         p.on('pageerror',lambda e:errors.append(str(e)))
         async def route(r):
             req=r.request
-            if req.url==url+'/workspace':return await r.fulfill(path='frontend/workspace.html',content_type='text/html')
+            if req.url==url+'/study-tools':return await r.fulfill(path='frontend/study-tools.html',content_type='text/html')
             assert req.url.startswith(url+'/api/')
             if req.post_data:assert 'ZZPRIVATE' not in req.post_data
             res=await a.request(req.method,req.url,content=req.post_data,headers={'Content-Type':'application/json'})
             return await r.fulfill(status=res.status_code,body=res.text,content_type='application/json')
         await p.route('**/*',route)
-        await p.goto(url+'/workspace')
+        await p.goto(url+'/study-tools')
         try:
             await p.locator('#consent66').wait_for()
             await p.fill('textarea','Why is survival withheld? ZZPRIVATE')

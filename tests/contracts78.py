@@ -14,7 +14,7 @@ spec=importlib.util.spec_from_file_location('gov',sys.argv[1])
 gov=importlib.util.module_from_spec(spec)
 sys.modules['gov']=gov
 spec.loader.exec_module(gov)
-src=Path('frontend/workspace.html').read_text().split('const policy78=')[1].split('const sequences78')[0]
+src=Path('frontend/study-tools.html').read_text().split('const policy78=')[1].split('const sequences78')[0]
 cases=[{'request.data_classification':c,'request.tool_id':t,'agent.risk_level':r}
        for c,t,r in itertools.product(['synthetic','sensitive',None],['changes','safety','term','quality','blanks','exceptions','repeats','approve',None],['normal','unaligned',None])]+[{},None]
 policy,results=json.loads(subprocess.check_output(['node','-e','const policy78='+src+';console.log(JSON.stringify([policy78,'+json.dumps(cases)+'.map(gate78)]))']))

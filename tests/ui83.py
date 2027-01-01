@@ -83,8 +83,10 @@ async def main():
         page.set_default_timeout(18000)
         async def handler(route):
             req=route.request
-            if req.url=='https://trial.invalid/judges':
-                return await route.fulfill(content_type='text/html',body=(trial/'frontend/build/judges.html').read_text())
+            if req.url=='https://trial.invalid/workspace':
+                return await route.fulfill(content_type='text/html',body=(trial/'frontend/build/workspace.html').read_text())
+            if req.url=='https://trial.invalid/api/me':
+                return await route.fulfill(json={'org':'test','role':'Analyst','email':'test@example.invalid'})
             if req.url=='https://trial.invalid/api/triallens/stage82/status':
                 return await route.fulfill(json={'configured':True,'workspace_version':83,'published_version':'TEST','model':'TEST LAB'})
             if req.url=='https://trial.invalid/api/triallens/stage82/run':
@@ -97,7 +99,7 @@ async def main():
             errors.append('unexpected network request')
             await route.abort()
         await page.route('**/*',handler)
-        await page.goto('https://trial.invalid/judges')
+        await page.goto('https://trial.invalid/workspace')
         await page.get_by_text('Studio connected',exact=False).first.wait_for()
         async def click(s):await page.locator(s).first.click()
         async def run(expected):

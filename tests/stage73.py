@@ -14,8 +14,8 @@ with sync_playwright() as pw:
     p.on('pageerror', lambda e: errors.append(str(e)))
     def route(r):
         u = r.request.url
-        if u=='https://test.invalid/workspace':
-            return r.fulfill(path=root/'frontend/build/workspace/index.html',content_type='text/html')
+        if u=='https://test.invalid/study-tools':
+            return r.fulfill(path=root/'frontend/build/study-tools/index.html',content_type='text/html')
         if u=='https://test.invalid/api/me':
             return r.fulfill(json=dict(role='Analyst',org='test',email='tester@example.invalid'))
         if u.startswith('https://test.invalid/api/'):
@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         r.abort()
     p.route('**/*',route)
     p.set_default_timeout(4000)
-    p.goto('https://test.invalid/workspace')
+    p.goto('https://test.invalid/study-tools')
     def ask(q, expected):
         p.fill('#goal',q)
         p.click('#run')

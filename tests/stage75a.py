@@ -12,8 +12,14 @@ assert os.getenv('TL67_KILL_SWITCH')=='on', 'Set the offline kill switch to on'
 out=Path(os.getenv('SHOTS','/tmp/tl75a'))
 out.mkdir(parents=True,exist_ok=True)
 root=Path('frontend/build')
-assert (root/'login/index.html').read_bytes()==(root/'index.html').read_bytes()
-assert (root/'workspace/index.html').read_bytes()==Path('frontend/workspace.html').read_bytes()
+# The static builder inserts CSP and referrer tags after the charset.
+import re
+for route,source in [('login/','index.html'),('','landing81.html'),('workspace/','workspace.html')]:
+    html=(root/(route+'index.html')).read_text()
+    assert "connect-src 'self'" in html
+    plain=re.sub(r'<meta http-equiv="Content-Security-Policy" content="[^"]*"><meta name="referrer" content="no-referrer">','',html,count=1)
+    assert plain==Path('frontend',source).read_text()
+assert (root/'study-tools/index.html').read_bytes()==Path('frontend/study-tools.html').read_bytes()
 with socket.socket() as sock:
     sock.bind(('127.0.0.1',0))
     port=sock.getsockname()[1]
@@ -25,7 +31,7 @@ try:
             break
         except OSError:
             time.sleep(.05)
-    for path,expected in [('/login',200),('/login/',200),('/login?next=workspace',200),('/login-extra',404),('/workspace',200),('/admin',200),('/demo',302)]:
+    for path,expected in [('/login',200),('/login/',200),('/login?next=workspace',200),('/login-extra',404),('/workspace',200),('/study-tools',200),('/admin',200),('/demo',302)]:
         c=HTTPConnection('127.0.0.1',port,timeout=4)
         c.request('GET',path)
         res=c.getresponse()
@@ -65,8 +71,8 @@ def intercept(route):
         bad.append('unexpected request')
         return route.abort()
     requests[u.path]+=1
-    if u.path=='/workspace':
-        return route.fulfill(path=root/'workspace/index.html',content_type='text/html')
+    if u.path=='/study-tools':
+        return route.fulfill(path=root/'study-tools/index.html',content_type='text/html')
     if u.path=='/api/me':
         return route.fulfill(json={'email':'qa@example.invalid','role':'Analyst','org':org})
     if u.path=='/api/triallens/config':
@@ -82,7 +88,7 @@ with sync_playwright() as pw:
     p.on('pageerror',lambda e:bad.append('page error'))
     p.on('websocket',lambda ws:bad.append('websocket'))
     def initial():
-        p.goto('https://local.test/workspace')
+        p.goto('https://local.test/study-tools')
         p.locator('#orgName').filter(has_text=org).wait_for()
     timed('workspace',initial)
     def upload(name,data,revision=False):

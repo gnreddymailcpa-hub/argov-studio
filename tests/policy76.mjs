@@ -1,7 +1,7 @@
 // Replay CPU proposals against the shipped scope policy; no model calls.
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-const html=readFileSync('frontend/workspace.html','utf8')
+const html=readFileSync('frontend/study-tools.html','utf8')
 const src=html.slice(html.indexOf('// Stage 76.'),html.indexOf('function aligned76'))
 const {scope76,plans76}=await import('data:text/javascript;base64,'+Buffer.from(src+'\nexport {scope76,plans76}').toString('base64'))
 const rows=JSON.parse(readFileSync('tests/qwen76-results.json','utf8'))

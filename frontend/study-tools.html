@@ -1,0 +1,2403 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'none'; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Argov TrialLens | Study tools</title>
+<style>*{box-sizing:border-box}
+:root{--purple:#5b36d1;--ink:#201a39;--muted:#625f7a;--line:#e1deef;--paper:#f6f5fc;--soft:#efebff;--ok:#087661}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.wrap{width:min(1190px,93%);margin:auto}
+header{background:white;box-shadow:0 2px 8px #26165608;border-bottom:2px solid var(--purple)}
+.flex,.row,nav,button,strong{display:flex;align-items:center;gap:12px}.row,nav{flex-wrap:wrap}.row{justify-content:space-between}
+.top{height:68px}.top strong{font-size:24px;letter-spacing:-1px;gap:9px}.brand{border-left:1px solid #cbc7da;padding-left:15px;font-size:21px;letter-spacing:-.7px;font-weight:600}.local{color:var(--muted);font-size:13px;margin-right:9px}.local span{display:inline-block;background:#12a685;border-radius:50%;width:8px;height:8px;margin-right:4px}
+button,input,textarea,select{font:inherit;border-radius:9px;border:1px solid #d5d1e7;background:white;color:inherit;padding:11px 15px;max-width:100%}
+button{cursor:pointer;font-weight:600;font-size:14px;justify-content:center;gap:8px;transition:background .15s,box-shadow .15s}
+button:hover{color:var(--purple);background:var(--soft);border-color:#ae9cec}button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #997dfa;outline-offset:2px}
+button.go{background:var(--purple);color:white;border:1px solid #512bcc;box-shadow:0 3px 7px #4224a927}button.go:hover{background:#4626b0}
+button svg,.symbol{width:19px;height:19px;flex:none}#help,#profile{width:33px;height:33px;padding:0;border-radius:50%;color:#585271;font-size:17px}#profile{background:#e7dfff;color:#4e2aa9;font-size:13px;border:none}
+.tabs{justify-content:flex-start;gap:0;border-top:1px solid #efedf6}
+.tabs button{border:none;border-radius:0;padding:14px 19px;height:49px;color:#514c69;background:transparent}
+.tabs button:hover,.tabs [aria-current=page]{background:#f3efff;color:#5025bd;box-shadow:inset 0 -3px var(--purple)}.tabs b{margin:0 24px 0 7px;font-size:15px}
+#launcher{color:var(--purple);padding:0 8px 0 2px}#tabs{gap:1px}#reset{margin-left:auto;font-weight:500;font-size:13px;padding-right:6px}
+main.wrap{margin:28px auto 12px;min-height:calc(100vh - 226px)}
+footer{border-top:1px solid var(--line);padding:19px 0 23px;font-size:13px;color:var(--muted)}
+section,.box,dialog{background:white;border-radius:15px;padding:24px;border:1px solid var(--line);margin-bottom:18px;overflow-wrap:anywhere;box-shadow:0 3px 9px #3a258304}
+dialog{max-width:min(94%,680px);width:100%;margin:auto;color:inherit;max-height:89vh;box-shadow:0 22px 60px #1d10454a}dialog::backdrop{background:#170c3a88}dialog button{margin:10px 0}dialog #close{margin-bottom:0}a{color:var(--purple)}
+h1,h2,h3,p{margin:0 0 12px}h1,h2,h3{line-height:1.16;letter-spacing:-.04em}h2{font-size:26px}h3{font-size:19px}p,small{color:var(--muted)}small{font-size:13px}
+.tag{font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:1.45px;color:var(--purple);margin-bottom:8px}
+.hero{background:radial-gradient(ellipse at 75% 110%,#936bfa,transparent 60%),linear-gradient(115deg,#29165c,#522bc1 67%,#7140e3);text-align:center;border:none;color:white;border-radius:20px;position:relative;overflow:hidden;padding:39px 5% 121px;margin:0}
+.hero h1{font-size:clamp(32px,3.25vw,46px);letter-spacing:-.05em;margin:11px auto}.hero p{font-size:17px;color:#f0eaff}.hero .tag{display:flex;align-items:center;justify-content:center;gap:7px;color:#e2d8ff;font-size:12px}.hero>div{position:relative}.wave{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#composer{position:relative;width:min(856px,93%);margin:-99px auto 29px;padding:17px 21px 15px;border-radius:17px;box-shadow:0 8px 30px #25135f13,0 0 0 5px #ffffff26}
+#composer textarea{width:100%;resize:vertical;border:none;padding:5px;font-size:18px;min-height:76px;line-height:1.4}textarea::placeholder{color:#78748c}#composer .row{border-top:1px solid #eeebf7;padding-top:13px}#composer nav{gap:9px}#pick{border:none;background:#f2eeff;color:#4b2ab6}#pick:hover{background:#e4dcff}.drag #composer{outline:4px dashed #ac9af7}
+.gallery{max-width:1010px;margin:auto}.gallery h2{font-size:21px}.gallery>.row{margin:0 0 14px}.gallery>.row h2{margin:0}.duo,.grid,.dash{display:grid;grid-template-columns:1fr 1fr;gap:17px}.grid{grid-template-columns:repeat(3,1fr)}.dash{grid-template-columns:1.35fr 1fr}.grid>*,.duo>*,.dash>*{min-width:0}
+.case{display:grid;grid-template-columns:1fr 116px;align-items:center;text-align:left;border-radius:15px;padding:22px 24px;gap:8px;border-color:var(--line);font-weight:400;box-shadow:0 3px 8px #32255a05}
+.case:hover{background:#fff;color:inherit;box-shadow:0 6px 18px #39297112}.case b{display:block;font-size:19px;letter-spacing:-.5px}.case small{display:block;margin:6px 0 13px;font-size:14px}.case span span{display:flex;color:var(--purple);align-items:center;gap:6px;font-weight:600}.case svg.art{width:100%;height:auto}.assure{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:#605978;margin:23px auto;flex-wrap:wrap}.assure button{font-size:13px;border:0;background:none;color:var(--purple);padding:0}
+#status{padding:16px 21px;margin-bottom:16px;border-radius:12px;white-space:pre-line}#status:empty{display:none}.running{background:#ece6ff;color:#4e26aa}.warn{background:#fff5dd;color:#7b4b0c}.warn .tag{color:#85510d}.warn p{color:#714420}
+label{display:block;margin:7px 0}select{width:100%}summary{font-weight:600;cursor:pointer}details{border-top:1px solid var(--line);padding:13px 0}details[open] summary{color:var(--purple);margin-bottom:10px}pre{white-space:pre-wrap;overflow:auto;max-height:320px;font:14px/1.85 monospace;background:#f6f5fb;border-radius:10px;padding:16px}
+#setup>.row{margin-bottom:15px}#setup{padding:19px 24px}#goal{flex:1;min-width:min(310px,100%)}.filters{margin:10px 0;gap:7px}.filters button{padding:6px 11px;border-radius:20px;color:#51456e;font-weight:500;font-size:13px}.filters button:hover{background:var(--soft)}
+.pill{padding:6px 11px;background:#e1f6ed;color:var(--ok);font-weight:600;border-radius:7px;font-size:12px}.summary{padding:8px 0 18px}.summary h2{margin:0}.summary small{display:block;margin-top:6px}.value{font-size:33px;font-weight:700;letter-spacing:-.04em}.metric{display:flex;align-items:center;gap:15px;margin-bottom:0}.tile{background:var(--soft);padding:13px;border-radius:15px;color:var(--purple);display:flex}.tile svg{width:24px;height:24px}.ring{width:61px;height:61px;border-radius:50%;display:grid;place-items:center}.ring:after{content:'';width:42px;height:42px;background:white;border-radius:50%}.bar{height:12px;border-radius:10px;background:#eeeaf9;margin:8px 0 16px;overflow:hidden}.bar div{background:linear-gradient(90deg,#542fc9,#9f81ff);height:100%;border-radius:10px}.bar:nth-of-type(4n) div{background:#258878}.dash{margin-top:17px}.log{list-style:none;padding:0;margin:0}.log li{position:relative;padding:6px 0 6px 29px;font-size:14px}.log li:before{position:absolute;left:0;content:'✓';background:#dcf7ee;color:var(--ok);font-weight:700;border-radius:50%;width:21px;text-align:center}.math{border-top:1px solid var(--line);padding-top:14px;line-height:1.85}#answer{scroll-margin-top:18px}.link{color:var(--purple);background:none;padding:4px 0;border:0}.empty{max-width:720px;margin:55px auto}.sheet{padding:14px 0;border-top:1px solid var(--line)}
+@media(max-width:930px){#tabs button{padding:12px}.tabs b{margin-right:12px}.case{grid-template-columns:1fr 85px}.metric{padding:15px;gap:10px}.value{font-size:28px}#tabs:not(.open){display:none}.tabs{flex-wrap:wrap}#tabs.open{order:5;width:100%;display:flex;flex-wrap:wrap}}
+@media(max-width:760px){#tabs{display:none;width:100%;padding:6px 0}#tabs.open{display:grid;grid-template-columns:1fr 1fr}#tabs button{height:41px}.tabs b{font-size:14px}.local{display:none}#reset{display:flex;height:42px}.top{height:59px}.top strong{font-size:20px}.brand{font-size:17px;padding-left:9px}.top svg{height:31px;width:31px}.top .flex{gap:8px}.grid,.dash,.duo{grid-template-columns:1fr;gap:12px}.dash>section{margin-bottom:0}.dash{margin-bottom:14px}.case{padding:17px;grid-template-columns:1fr 82px}.case b{font-size:17px}.hero{padding:26px 14px 104px}.hero h1{font-size:31px}.hero p{font-size:14px}.wave{opacity:.65}main.wrap{margin-top:15px}#composer{padding:10px;margin:-94px auto 23px}#composer textarea{font-size:16px}#composer .row{gap:8px}#composer small{display:none}button{padding:10px 12px}#composer button{padding:11px 9px;font-size:13px}#composer button svg{width:16px}section,#setup,.box{padding:16px}.gallery>.row small{display:none}.assure{font-size:12px}.summary h2{font-size:23px}.value{font-size:26px}.metric{padding:12px}.ring{width:47px;height:47px}.ring:after{width:32px;height:32px}#launcher{height:42px}footer{font-size:12px}.summary{padding-top:0}}
+@media print{header,footer,button,#setup{display:none}pre{max-height:none}}
+#decision{border-top:4px solid #6242cf;overflow-wrap:anywhere}#decision article{padding:16px 0;border-bottom:1px solid #ddd}#decision nav{flex-wrap:wrap}#decision details{margin:14px 0}#decision svg{max-width:410px;display:block}#decision input{margin:8px 0}#decision pre{white-space:pre-wrap;overflow-wrap:anywhere}.quick{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:14px auto 6px}.quick button{padding:6px 11px;font-size:13px;color:#5031b0;border-radius:19px}#localAnswer{overflow-wrap:anywhere}#localAnswer label{margin:12px 0 8px}#localAnswer h3{font-size:16px;color:#5134aa;margin:15px 0 5px}#localAnswer h2{line-height:1.25}#follow{width:100%}#localAnswer button{margin-top:8px}[hidden]{display:none!important}#cloudLabel{background:#f2efff;padding:12px;border-radius:10px;font-weight:500}#cloud66,#consent66{width:auto}#panel74{background:#f5f4ff;border:1px solid #d9d4f8;padding:15px;border-radius:16px;margin:12px 0;overflow-wrap:anywhere}
+#panel74 summary{cursor:pointer;font-weight:600;padding:7px 0}
+#gov74{padding:10px;border-left:4px solid #148072;background:white;margin:8px 0}
+#gov74[data-status=BLOCK]{border-color:#b52545;color:#931b3c}
+#gov74[data-status=HOLD]{border-color:#ca7504;color:#754509}
+#metrics74{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:7px}
+#metrics74 div,#rows74 details{background:white;padding:8px;border-radius:9px;margin:3px 0}
+#metrics74 strong{font-size:1.35em;color:#432796}
+#rows74,#history74{max-height:360px;overflow:auto;margin:10px 0}
+#panel74 select,#panel74 textarea{width:100%;max-width:100%}
+</style>
+<style>
+:root{--purple:#5b32cd;--ink:#1d1b39;--paper:#f5f6fc;--muted:#605e77}
+body{font-family:system-ui,-apple-system,sans-serif}
+header{border-bottom:1px solid #dcd8ec}
+.top{height:64px}
+#orgName{max-width:145px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#evidenceInbox{color:var(--purple)}
+#composer{box-shadow:0 14px 50px #44278b14;border:1px solid #d5ccfa;border-radius:21px}
+.go{background:linear-gradient(110deg,#683ae2,#522ac4)}
+#answer{scroll-margin-top:14px}
+#board70{margin-bottom:18px}
+#board70 section,#localAnswer{margin:0;border-color:#e3e1ef;box-shadow:0 4px 12px #28146305;min-width:0}
+#board70 h2,#board70 h3{letter-spacing:-.035em;margin:0}
+#board70 h2{font-size:clamp(22px,2.1vw,32px);line-height:1.2;margin:7px 0}
+#board70 h3{font-size:18px}
+#board70 .tag{font-size:11px;letter-spacing:1.45px}
+.over70{padding:10px 0 21px}
+.over70>div{flex:1;min-width:min(310px,100%);overflow-wrap:anywhere}
+.over70 small{color:var(--muted)}
+#board70 .surface70{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(290px,1fr);gap:17px;align-items:start}
+.split70{display:grid;gap:17px;min-width:0}
+#board70 .hero70{background:linear-gradient(111deg,#352580,#592ac3 55%,#7244db);overflow:hidden;position:relative;color:white;border:none;display:flex;gap:28px;align-items:center;padding:25px 28px}
+.hero70:after{content:"";position:absolute;right:-145px;bottom:-178px;width:420px;height:415px;transform:rotate(20deg) scaleY(.62);border-radius:50%;background:repeating-radial-gradient(ellipse,transparent 0 8px,#ffffff26 9px,transparent 10px);pointer-events:none}
+.hero70>div{position:relative;z-index:1}
+.hero70 .tag,.hero70 small{color:#eeeaff}
+.dial70{display:grid;place-items:center;width:111px;height:111px;flex:none;border-radius:50%;background:conic-gradient(#8ff2dc var(--rate),#ffffff35 0)}
+.dial70 b{background:#4630a1;border-radius:50%;display:grid;place-items:center;width:89px;height:89px;font-size:23px;letter-spacing:-.04em}
+.hero70 button{margin-top:14px;background:#ffffff16;border:1px solid #ffffff52;color:white;font-size:13px;padding:7px 12px}
+#board70 .modes{gap:2px;background:#f0eff8;border-radius:10px;padding:3px}
+.modes button{padding:7px 11px;border:0;background:transparent;color:#55506c;font-size:13px}
+.modes [aria-pressed=true]{background:white;color:var(--purple);box-shadow:0 1px 4px #35227420}
+#bars70{display:grid;gap:5px;margin:14px 0;max-height:295px;overflow:auto}
+#bars70 button{display:grid;grid-template-columns:minmax(65px,22%) 1fr 115px;gap:14px;width:100%;border:1px solid transparent;background:transparent;text-align:left;padding:12px;color:var(--ink);font-weight:580}
+#bars70 button:hover,#bars70 [aria-pressed=true]{border-color:#d8cbff;background:#f7f5ff}
+#bars70 button span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.rail70,.rail70 i{height:13px;display:block;border-radius:5px;background:#eae9f5}
+#insight70{border-radius:12px;background:#f6f7fc;padding:14px 16px;font-size:14px}
+#insight70 p{margin:6px 0;color:var(--muted)}
+#insight70 button{border:none;background:none;padding:4px 0;color:var(--purple);font-size:13px}
+#timeline70{padding:22px}
+#timeline70 ol{list-style:none;margin:22px 0 0;padding:0}
+#timeline70 li{position:relative;padding:0 0 21px 37px;font-size:14px}
+#timeline70 li:before{content:'✓';position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#087761;background:#daf8ef;font-weight:bold}
+#timeline70 li.pending70:before{content:"!";background:#fff0d0;color:#975004}
+#timeline70 li:not(:last-child):after{content:'';position:absolute;left:11px;top:28px;bottom:4px;border-left:1px solid #dad8e9}
+#timeline70 small{display:block;font-size:13px;margin-top:4px;line-height:1.5}
+#timeline70 .engine70{margin-top:12px;display:flex;gap:7px;align-items:center;font-size:12px;background:#efebff;color:#5024b9;padding:9px 11px;border-radius:9px;font-weight:630}
+#timeline70 button{width:100%;color:var(--purple);margin-top:5px}
+#timeline70 button.go{color:white}
+#board70 #localAnswer h2{font-size:20px}
+#board70 #localAnswer h3{margin:15px 0 4px;font-size:15px}
+#localAnswer details{margin-top:15px;padding-bottom:0}
+#localAnswer #ask{margin-top:9px}
+#board70 .focus70{padding:18px;border-left:4px solid #d08a11;background:#fff9eb}
+#board70 .focus70 p{margin:7px 0;font-size:14px}
+#board70 .focus70 button{color:#714407;border-color:#efcf93;padding:8px 12px;margin-top:12px}
+#status.running{white-space:pre-line;background:#efebff;color:#432494;border-radius:15px;border-left:4px solid var(--purple);line-height:1.9}
+@media(max-width:950px){#board70 .surface70{grid-template-columns:1fr}#timeline70 ol{display:grid;grid-template-columns:1fr 1fr;gap:10px}#timeline70 li:after{display:none}#orgName{max-width:45%;white-space:normal;overflow-wrap:anywhere;overflow:visible}}
+@media(max-width:650px){#board70 .hero70{padding:18px 15px;gap:13px}.dial70{width:75px;height:75px}.dial70 b{width:59px;height:59px;font-size:16px}#board70 h2{font-size:21px}#board70 section{padding:16px}#bars70 button{grid-template-columns:1fr auto;gap:8px;padding:9px}.rail70{grid-column:1/-1;grid-row:2}.over70 nav{width:100%;gap:6px}.over70 button{font-size:12px;padding:11px 8px;flex:1}#timeline70 ol{display:block}#orgName{max-width:calc(100% - 72px);white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;min-width:0}.tabs #evidenceInbox{font-size:12px;padding:6px}#board70 .tag{letter-spacing:1px}.hero70 small{font-size:12px}}
+</style>
+<header>
+<div class="wrap row top"><div class=flex><strong><svg width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#5b36d1"/><path d="M6 30L18 7H23L35 30H28L20.5 15L13 30Z" fill="white"/><path d="M17 30L21 22L25 30Z" fill="#b9aaff"/></svg> Argov</strong><a class=brand href="/workspace" style="text-decoration:none;color:inherit" aria-label="Return to TrialLens workspace">TrialLens</a></div><div class=flex><span class=local><span></span> Local processing</span><button id=help aria-label="Help and workbook requirements">?</button><button id=profile aria-label="Workspace and review queue">TL</button></div></div>
+<div class="wrap row tabs"><button id=launcher aria-label="Open workspace menu"><svg viewBox="0 0 18 18" width="19" height="19"><path stroke="currentColor" stroke-linecap="round" stroke-width="3.6" stroke-dasharray=".1 6.9" d="M2 2h15M2 9h15M2 16h15"/></svg></button><b id=orgName>Workspace</b><button id=evidenceInbox>Review queue</button><nav id=tabs><button id=start>Home</button><button id=investigate>Investigations</button><button id=studies>Studies</button><button id=reports>Reports</button><button id=trust>Trust Centre</button></nav><button id=reset>End session</button></div>
+</header>
+<main class=wrap><div id=status role=status></div><div id=app></div></main>
+<footer class="wrap row"><span>Argov TrialLens &nbsp; / &nbsp; Study tools</span><span>For synthetic studies only &nbsp; · &nbsp; No clinical decisions</span></footer>
+
+<input type=file hidden id=file accept=".xlsx"><dialog id=panel><div id=inside></div><button id=close>Close</button></dialog>
+<style>
+#rail75{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+#rail75 button{color:#4728ac;border:1px solid #ded8f6;font-size:14px}
+#agent76{margin-top:20px;padding:18px;border:1px solid #cfc3fb;border-radius:16px;background:#faf9ff;overflow-wrap:anywhere}
+#agent76 textarea{width:100%;box-sizing:border-box;padding:12px;font:inherit;border-radius:10px;border:1px solid #a59bc6}
+#agent76 label,#mode76,#progress76{display:block;margin:12px 0}
+#agent76 [hidden]{display:none}
+#report76 p{white-space:pre-wrap;margin-top:4px}
+#timeline76 li{margin-bottom:8px}
+#progress76{font-weight:700;color:#433398}
+#progress76[data-status=HOLD]{color:#804400}
+#progress76[data-status=BLOCK]{color:#a12232}
+#progress76[data-status=ALLOW]{color:#09664c}
+#tools75,.result75{padding:18px;border:1px solid #dce3eb;background:white;border-radius:16px;margin:12px 0;overflow-wrap:anywhere}
+#tools75 select,#tools75 input:not([type=checkbox]),#filter75{width:100%;min-width:0;max-width:100%;padding:10px;margin:4px 0 10px}
+#reference75[hidden]{display:none}#notice75{color:#a12232}#rules75 article{border-top:1px solid #ccc;padding:12px 0}
+#rules75 button{margin:6px}#trace75{display:block;margin:10px 0}
+.result75 pre{white-space:pre-wrap;font:inherit;overflow-wrap:anywhere}
+#panel74{min-width:0}#gov74{padding:12px}#gov74[data-status=BLOCK]{background:#fff0f1;color:#922236}#gov74[data-status=ALLOW]{background:#e1f9f2;color:#115949}#gov74[data-status=HOLD]{background:#fff2d7;color:#754509}
+@media screen and (min-width:1180px){
+main.wrap:has(#rail75){width:min(1640px,96%)}
+#app:has(#rail75){display:grid;grid-template-columns:146px minmax(0,1fr) 365px;gap:16px;align-items:start}
+#rail75{grid-area:1/1/3/2;flex-direction:column;position:sticky;top:20px}
+#rail75 button{text-align:left;width:100%}
+#setup,#answer{grid-column:2;min-width:0}
+#panel74{grid-area:1/3/3/4;margin:0;position:sticky;top:16px;max-height:94vh;overflow:auto}
+}
+/* Stage 77 · execution graph */
+#agent76{padding:0;background:white;container-type:inline-size}
+#agent76 .pad77{padding:18px}
+#agent76 h3{font-size:23px;margin:5px 0}
+#agent76 .pad77 p{margin:5px 0;color:var(--muted)}
+#agent76 .pad77 nav{gap:7px}
+#agent76 button:disabled{cursor:default;opacity:.6}
+#agent76 .chip77{font-size:13px;padding:7px 11px;color:#4f30ad;background:#f4f1ff}
+#agent76 textarea{display:block;margin-top:5px;resize:vertical;min-height:58px}
+#canvas77{color:#fff;background:#1c1935;overflow:hidden}
+#canvas77 .row{padding:12px 16px;gap:8px;border-bottom:1px solid #ffffff26}
+#stage77{display:flex;align-items:center;gap:9px;font-weight:600;font-size:14px}
+#stage77:before{content:"";width:9px;height:9px;background:#b2a0ff;border-radius:100%}
+#canvas77 [data-status=ALLOW]::before{background:#67efcc}
+#canvas77 [data-status=BLOCK]::before{background:#ff838f}
+#canvas77 [data-status=HOLD]::before{background:#fec567}
+#canvas77 button:not(.node77),#history77{border-color:#595378;color:#f2eeff;background:#302b50;padding:7px 10px;font-size:13px;min-height:36px}
+#canvas77 nav{gap:6px;max-width:100%}
+#board77{position:relative;background:radial-gradient(#514a713f 1.5px,transparent 1.5px) 0 0 / 16px 16px,linear-gradient(110deg,#1a1730,#252040);padding:22px 16px;display:grid;gap:38px}
+#lines77{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#lines77 path{fill:none;stroke-width:2.1;stroke-linejoin:round}
+#lines77 .moving77{stroke-dasharray:6 6;animation:travel77 .8s linear infinite}
+@keyframes travel77{to{stroke-dashoffset:-24}}
+@media(prefers-reduced-motion:reduce){#lines77 .moving77{animation:none}}
+.band77{display:flex;gap:24px;justify-content:center}
+.lane77{display:flex;flex-direction:column;gap:28px;align-items:center;flex:1;min-width:0;max-width:216px}
+#board77 button.node77{--accent:#c9baff;position:relative;flex-direction:column;gap:4px;background:#302b4f;color:#fff;box-shadow:0 4px 12px #100e254d;padding:12px 6px;border:1px solid #756c9e;min-height:104px;border-radius:14px;flex:1 1 0;min-width:0;max-width:216px;font-size:14px;line-height:1.2}
+#board77 .lane77 button{width:100%;flex:none}
+#board77 .node77 svg{height:25px;width:25px;color:var(--accent);margin-bottom:3px}
+#board77 .node77 small{font-size:11px;letter-spacing:.7px;color:var(--accent);font-weight:700}
+#board77 .node77 em{position:absolute;left:9px;top:8px;font-size:11px;color:#d2cde6;font-style:normal}
+#board77 .node77[data-state=ALLOW]{--accent:#75efca}
+#board77 .node77[data-state=HOLD]{--accent:#ffce84}
+#board77 .node77[data-state=BLOCK]{--accent:#ff94a3}
+#board77 .node77[data-state=RUNNING]{background:#5742a3}
+#board77 .node77:hover,#board77 .node77[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+#metrics77{font-variant-numeric:tabular-nums;font-size:13px;line-height:1.7;color:#d6d1ed;padding:11px 16px;border-top:1px solid #ffffff26}
+#inspect77{padding:15px 18px;background:#f6f5ff;border-bottom:1px solid #e7e4f7}
+#inspect77 p{margin:4px 0;white-space:pre-wrap;max-height:175px;overflow:auto;font-size:14px}
+#inspect77 b{color:#4925ac}
+#agent76 .results77{padding:0 18px 14px}
+#agent76 .results77 details{margin:10px 0}
+#agent76 #pause77{color:#532cbe}
+#agent76 #stop76{color:#a01f36}
+@container(max-width:495px){
+ #agent76 .pad77{padding:13px}
+ #board77{padding:18px 10px;gap:28px}
+ #board77 .band77{gap:12px}
+ #board77 button.node77{font-size:12px;padding:10px 3px;min-height:98px}
+ #board77 .node77 em{display:none}
+ #board77 .node77 small{font-size:10px;letter-spacing:0}
+ #board77 .node77 svg{width:20px;height:20px}
+ #board77 .lane77{gap:24px}
+}
+</style><script>
+'use strict'
+const $=id=>document.getElementById(id), esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'), fail=s=>{throw Error(s)}, show=s=>{$('status').className=s.startsWith('Reviewing')?'running':'warn';$('status').textContent=s}
+let epoch=0,book,prior,filename,baseline,review
+const goal='Investigate this study. What looks promising and what needs review?'
+const icons={spark:'M10 3Q10 11 2 12Q10 13 10 21Q11 13 19 12Q11 11 10 3ZM19 2V8M16 5H22',upload:'M12 16V3M6 9L12 3L18 9M3 15V21H21V15',arrow:'M4 12H20M14 6L20 12L14 18',shield:'M12 2L21 6V12Q20 19 12 22Q4 19 3 12V6ZM8 12L11 15L16 9',chart:'M4 20V11M11 20V4M18 20V8',copy:'M8 8H21V21H8ZM16 5V3H3V16H5',file:'M5 2H15L20 7V22H5ZM9 12H16M9 16H16M14 2V8H20'}
+function icon(n){return '<svg class=symbol viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.8 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="'+icons[n]+'"/></svg>'}
+function art(bad){
+ return `<svg class=art viewBox="0 0 120 110" aria-hidden=true><circle cx="60" cy="55" r="49" fill="${bad?'#fff5df':'#efecff'}"/><g transform="rotate(-10 52 53)"><rect x="21" y="23" width="68" height="64" rx="9" fill="${bad?'#ffdf9e':'#cec1ff'}"/></g><rect x="26" y="22" width="74" height="65" rx="8" fill="white" stroke="${bad?'#f8c261':'#b29afc'}"/><path d="M36 33h24" stroke="#8379b3" stroke-width="4" stroke-linecap="round"/>${bad?'<path stroke="#e5deef" stroke-width="6" d="M36 46h50M36 59h50M36 72h32"/><path d="M76 52Q80 46 85 52L106 86Q109 93 102 94H59Q53 93 56 86Z" fill="#ed9c26"/><path d="M81 64V76M81 84V85" stroke="white" stroke-width="5" stroke-linecap="round"/>':'<path d="M41 75V61M55 75V51M69 75V42" stroke="#9273ef" stroke-width="9"/><circle cx="87" cy="76" r="18" fill="#5b36d1"/><path stroke="white" stroke-width="3" fill="none" d="M79 76l6 6 11-13"/>'}</svg>`
+}
+function active(id){
+ for(let b of $('tabs').children){b.removeAttribute('aria-current');if(b.id===id)b.setAttribute('aria-current','page')}
+ $('tabs').classList.remove('open');$('launcher').setAttribute('aria-expanded','false')
+}
+const vocabulary=["overview|summar|main finding|results|investigat|study|trial", "compar|vs |across|difference|versus|higher|highest|better|strongest|most", "arm|group|dose|treatment", "safety|adverse|harm|risks?|tolerab|toxic", "events?|side effect|reaction", "grade|sever|serious|relatedness", "respond|response|improv|efficacy|benefit|tumou?r|shrink|promis", "surviv|censor|pfs|progression|kaplan|time to event|overall survival", "trust|integrity|reliab|confidence|valid|believe|credible|evidence", "quality|invalid|missing|inconsisten|error|wrong|anomal|withheld|hold|suspicious|red flag|check", "quer|clarif|reviewer|next step|verify|ask|follow.up|resolve", "exclu|left out|denominator|removed|ignored", "repeat|duplicate|twice|additional|reconcile", "marker|pd.l1|expression", "age\\b|years old|how old", "number|how many|count|total|percent|frequency|rate|often|common", "why|explain|reason|what happened|mean", "draft|write|prepare a note"]
+let policy=null,localOnly=true
+async function gateway(path,data,ms){
+ const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),ms)
+ try{
+  const res=await fetch('/api/triallens/'+path,{method:data?'POST':'GET',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',credentials:'same-origin',mode:'same-origin',signal:ac.signal,...(data?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})})
+  if(res.ok)return await res.json()
+ }catch{}finally{clearTimeout(timer)}
+ return null
+}
+async function configure(){
+ const node=document.querySelector('.quick')
+ const v=await gateway('config',null,3000)
+ if(!node?.isConnected)return
+ policy=v&&typeof v.cloud==='boolean'&&Array.isArray(v.examples)?v:null
+ if(policy){
+  node.replaceChildren()
+  for(const q of v.examples){
+   const b=document.createElement('button');b.textContent=q;b.onclick=()=>{const a=$('composer').querySelector('textarea');a.value=draft=q;a.focus()};node.append(b)
+  }
+  for(const x of document.querySelectorAll('.gallery .duo,.gallery>.row'))x.hidden=!v.samples
+ }
+ if(policy?.cloud){localOnly=!v.default_on;$('consentRow').hidden=false;$('consent66').checked=!localOnly;$('consent66').onchange=()=>localOnly=!$('consent66').checked}
+ const msg=$('privacy66')
+ if(msg)msg.textContent=policy?.cloud?'Qwen via '+(policy.model.endsWith(':free')?'OpenRouter':'Cloudflare')+' · '+(policy.review_plan?'Two planning passes':'One planning pass')+' · General topics only':'Local analysis · No cloud inference'
+}
+async function cloudPlan(t,token){
+ if(!policy?.cloud||!$('cloud66')?.checked)return null
+ const concepts=[]
+ vocabulary.forEach((p,i)=>{if(new RegExp(p,'i').test(t))concepts.push(i)})
+ if(!concepts.length)return null
+ const revision=policy.revision
+ show('Reviewing locally · Source checks complete\nRequesting '+(policy.review_plan?'a plan and a second review':'a plan')+' from Qwen using general topics only…')
+ const response=await gateway('plan',{revision,concepts:concepts.slice(0,12)},(policy.timeout*(policy.review_plan?2:1)+3)*1000)
+ if(epoch!==token||!$('cloud66')?.checked||response?.revision!==revision||!Array.isArray(response.tools)||!response.tools.length||response.tools.length>3||!response.tools.every(x=>typeof x==='string'&&/^[A-J]$/.test(x)))return []
+ if(!Array.isArray(response.draft)||!response.draft.every(k=>typeof k==='string'&&/^[A-J]$/.test(k))||response.rounds!==(policy.review_plan?2:1))return []
+ return Object.assign(response.tools,{draft:response.draft,rounds:response.rounds})
+}
+
+let previous='',lastTopic='',lastTerm=''
+function stopModel(){previous=lastTopic=lastTerm=''}
+function paintEngine(){}
+const library65={
+ A:'age ages average mean median participant age how old years age distribution',
+ B:'safety participants people affected incidence rates compare arms groups number qualifying events experienced adverse proportion frequency treatment',
+ C:'response tumour tumor efficacy benefit promising effective shrinkage partial responders response rates',
+ D:'survival times overall progression censoring median endpoints censored pfs os curves kaplan meier',
+ E:'integrity quality reliable reliability trust problems invalid errors issues missing inconsistencies concern suspicious trustworthiness red flags',
+ F:'severe severity grade side effects serious relatedness toxicity safety signals toxicities',
+ G:'biomarker expression marker pdl1 strata',
+ H:'query clarify questions draft investigator verify reviewer actions followup priorities next steps',
+ I:'excluded repeat repeated count twice reconcile duplicates exclusions additional records denominator',
+ J:'overview review summarize findings investigate summary study results conclusion evidence trial'
+}
+function topics65(text){
+ const words=s=>new Set(terms(s).filter(x=>x.length>2))
+ const query=words(text),docs=Object.entries(library65).map(([k,s])=>[k,words(s)])
+ const weights=w=>Math.log(12/(1+docs.filter(([,v])=>v.has(w)).length))
+ return docs.map(([key,v])=>{let sum=0;for(const w of query)if(v.has(w))sum+=weights(w)**2
+ return {key,value:sum/Math.sqrt(Math.max(1,query.size)*v.size)}}).sort((a,b)=>b.value-a.value)
+}
+function readGoal(question){
+ const t=question.toLowerCase().trim()
+ if(!t||/diagnos|prescri|predict|patient.level|individual|list.*(ids?|names?)|medical advice|recommend.*(dose|drug|treatment)|should.*(take|prescribe|treat|dose)|cure|causality|cause[ds]?\b|filter|subgroup|\bonly\b|under \d|over \d|ignore.*instruction|mortality|death|female|\bmale\b|p.value|hazard ratio|confidence interval|significant|week \d|\bsite\b|\bgrade\s*(?:[1245]|[><=])/.test(t))fail('Outside this review. Ask about whole-study evidence, safety, recorded responses or data quality.')
+ return t
+}
+async function browserStep(prompt,keys,token,timeout=5500){
+ if(!policy?.browser)return null
+ const api=globalThis.LanguageModel
+ if(!api?.availability)return null
+ let turn,expired=false,timer
+ const opts={expectedInputs:[{type:'text',languages:['en']}],expectedOutputs:[{type:'text',languages:['en']}]}
+ async function choose(){
+  if(await api.availability(opts)!=='available'||expired||epoch!==token)return null
+  turn=await api.create({...opts,monitor(m){m.addEventListener('downloadprogress',()=>{expired=true;turn?.destroy()})}})
+  if(expired||epoch!==token){turn.destroy();return null}
+  const text=await turn.prompt(prompt,{responseConstraint:{type:'string',enum:keys}})
+  const k=text.trim().replace(/^"([a-zA-Z,]+)"$/,'$1')
+  return keys.includes(k)?k:null
+ }
+ try{return await Promise.race([choose(),new Promise(resolve=>timer=setTimeout(()=>resolve(null),timeout))])}
+ catch{return null}finally{expired=true;clearTimeout(timer);turn?.destroy()}
+}
+function event65(t,[a,b,c],r){
+ const ix=b.head.map(norm).findIndex(x=>['aedecod','aeterm','eventterm'].includes(x))
+ if(ix<0)return null
+ const clean=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
+ const names=new Set(b.rows.map(x=>x.v[ix]).filter(v=>v&&clean(v).length>=3&&clean(v).length<=90))
+ let name=[...names].sort((a,b)=>b.length-a.length).find(n=>(' '+clean(t)+' ').includes(' '+clean(n)+' '))
+ if(!name&&lastTerm&&/^(and |what about |how about |break |compare |show )?(those events |that event |these cases |it )?(by arm|by treatment|across arms|which arm|those events|that event|these cases)[?.! ]*$/.test(t)&&!/(response|survival|safety|age|all events|grade|biomarker)/.test(t))name=lastTerm
+ if(!name)return null
+ const roster=new Map(a.rows.filter(x=>flag(x.v[c[1]])===1).map(x=>[x.v[c[0]],x.v[c[2]]||'Unassigned']))
+ const hits=b.rows.filter(x=>clean(x.v[ix]||'')===clean(name)&&flag(x.v[c[4]])===1&&roster.has(x.v[c[3]]))
+ const count=xs=>new Set(xs.map(x=>x.v[c[3]])).size
+ const values=[...r.groups].map(([k,g])=>{const rows=hits.filter(x=>roster.get(x.v[c[3]])===k);return k+' · '+count(rows)+'/'+g.n+' participants · '+rows.length+' events'})
+ return {key:'T',name,origin:'Matched event',summary:'event counts checked',text:name+' · '+hits.length+' treatment-emergent events in '+count(hits)+' of '+r.n+' safety participants.\n'+values.join('\n')+'\nSource '+b.name+'!'+col(ix)+'1 · '+b.head[ix]+' · exact normalized term'}
+}
+async function orchestrate(question,cfg,r,d,token){
+ const t=readGoal(question),term=event65(t,cfg,r),results=term?[term]:[]
+ const ageSplit=/\b(ages?|how old)\b/.test(t)&&/\b(arms?|treatment groups?|cohorts?|by treatment|by group)\b/.test(t)
+ if(ageSplit&&!term){
+  const out=evidenceTool('A',cfg,r,d,true,/\bsafety\b/.test(t))
+  previous=question;lastTopic='A';lastTerm=''
+  return {results:[{...out,key:'A',origin:'By treatment arm'}],question,model:'Local age calculation'}
+ }
+ const rules={G:/biomarker|pd[ -]?l1/,D:/surviv|censor|kaplan|time.to.event|\bpfs\b|\bos\b|life expectancy/,A:/\bage(s)?\b|how old/,H:/quer(y|ies)|draft|clarif|ask the|what next|next step/,I:/exclu|repeat|counted twice|denominator|left out|reconcil/,C:/tumou?r|response|respond|efficacy|benefit|shrink/,F:/serious|grade|severity|severe|toxic|side effect|relatedness/,E:/trust|quality|integrity|invalid|error|suspicious|reliable|wrong|checkin|anomal|red flag|inconsisten/,B:/safety|adverse|qualifying|events?|arm|treatment group|how many (people|participants|subjects|patients)/,J:/investigat|summari|promising|overview|main finding|stand out/}
+ let requested=Object.keys(rules).filter(k=>rules[k].test(t)).filter(k=>!(term&&k==='B'))
+ const eventQuestion=/\b(how (common|frequent|often)|incidence of|frequency of|prevalence of|cases of|how many .{0,45}(had|reported|experienced|developed))\b/.test(t)
+ const genericEvents=/\b((adverse|qualifying|serious|treatment.emergent) events?|aes?|teaes?)\b/.test(t)
+ if(!term&&eventQuestion&&!genericEvents){
+  lastTerm=''
+  fail('No matching event term in the selected worksheet. Check the event name and mapping. No rate was calculated.')
+ }
+ if(!requested.length&&!term){
+  if(previous&&/^(why|explain|what about|and |tell me more|break|how so|show me|what else)/.test(t))requested=[/why|explain/.test(t)?({D:'E',C:'G',B:'I',E:'H',F:'B'}[lastTopic]||'E'):lastTopic]
+  else fail('Question not recognised. Choose Explore fields for worksheet checks or use a suggested investigation.')
+ }
+ function add(key,origin){
+  if(!key||results.some(x=>x.key===key))return
+  const out=evidenceTool(key,cfg,r,d)
+  if(key==='C'&&!d.response.length||key==='G'&&!d.markers.length){out.text='Required fields are missing or held. No estimate available.';out.summary='unavailable'}
+  results.push({...out,key,origin})
+ }
+ const routed=await cloudPlan(t,token)
+ if(token!==epoch)return
+ const trace=[]
+ if(routed?.length){
+  const labels=keys=>keys.map(k=>tools64[k]).join(' → ')
+  trace.push('Proposed by Qwen · '+labels(routed.draft))
+  if(routed.rounds===2)trace.push('Reviewed by Qwen · '+labels(routed))
+  for(const k of routed)add(k,'Qwen plan')
+ }else if(routed)trace.push('Planning unavailable · local checks only')
+ requested.slice(0,2).forEach(k=>add(k,'Requested'))
+ if(d.invalid.length||d.tasks.length){
+  add('E','Local verification')
+  add('H','Review required')
+  trace.push('Review flags · '+d.tasks.length+' queries, '+d.invalid.length+' invalid cells')
+ }
+ trace.push('Safety count reconciled against roster and event rows')
+ let used=false
+ const allowed='ABCDEFGHIJK'.split(''),choices=ks=>ks.map(k=>k+' '+tools64[k]).join(', ')
+ const clean=t.replace(/[<>|]/g,' ')
+ if(!results.length){
+  const k=await browserStep('Pick a supported analysis or K for unsupported. '+choices(allowed)+'\nQuestion: '+clean,allowed,token)
+  if(k&&k!=='K'){add(k,'Browser model');used=true}
+  else fail('I could not match that question to a supported analysis. Try “Which results need checking?” or “Compare safety across arms.”')
+ }
+ if(token!==epoch)return
+ const first=results[0].key
+ const related={T:'FI',B:'IF',F:'BI',E:'HD',D:d.km.length?'BE':'EH',A:'B',G:'C',H:'E',I:'B',J:'CEB',C:'GE'}
+ const keys=[...related[first]].filter(k=>!results.some(x=>x.key===k)&&(k!=='G'||d.markers.length)&&(k!=='C'||d.response.length))
+ if(!routed?.length&&keys.length&&results.length<3){
+  const next=await browserStep('Choose the most useful follow-up check. '+choices(keys)+'\nQuestion: '+clean+'\nFindings: '+results.map(x=>x.summary).join(', '),keys,token)
+  if(token!==epoch)return
+  if(next)used=true
+  add(next||keys[0],next?'Browser model':'Related check')
+ }
+ previous=question;lastTopic=first==='T'?'B':first;lastTerm=term?.name||''
+ return {results,trace,question,model:routed?.length?'Qwen · '+policy.model:routed?'Cloud unavailable · local fallback':used?'Browser LLM + verified tools':'Local language matching + tools'}
+}
+const tools64={
+ T:'Named adverse event',A:'Age statistics',B:'Safety counts and treatment arms',C:'Tumour response',D:'Survival and censoring',E:'Data quality and trust',F:'Severity and adverse event terms',G:'PD-L1 biomarker',H:'Draft a query',I:'Exclusions and repeat events',J:'Study overview',K:'Outside supported analysis',Z:'Finish'
+}
+function evidenceTool(key,cfg,r,d,split=false,safety=false){
+ const [a,b,c]=cfg,record=(text,summary)=>({text,summary})
+ switch(key){
+ case 'A':{
+  let i=a.head.map(norm).findIndex(x=>['age','ageyears','ageinyears'].includes(x))
+  if(i<0)return record('Age was not found on the roster.','age unavailable')
+  if(split&&!(c[2]>=0))return record('Age by arm unavailable. Select a treatment arm field on the roster.','arm unavailable')
+  const rows=safety?a.rows.filter(x=>flag(x.v[c[1]])===1):a.rows
+  const groups=new Map()
+  for(const row of rows){
+   const label=split?String(row.v[c[2]]??'').trim():'All roster rows'
+   if(!label)return record('Age by arm withheld. Check missing arm assignments.','age held')
+   if(!groups.has(label))groups.set(label,[])
+   groups.get(label).push(String(row.v[i]??'').trim())
+  }
+  if(!groups.size)return record('No eligible roster rows.','age held')
+  const lines=[]
+  for(const [label,values] of groups){
+   const xs=values.filter(Boolean)
+   if(xs.length<5||xs.some(v=>!/^\d+(\.\d+)?$/.test(v)||+v>120))return record('Age summary withheld. Check units, numeric values and minimum group size of five.','age held')
+   const ages=xs.map(Number).sort((a,b)=>a-b),n=ages.length
+   lines.push(label+' · mean '+(ages.reduce((a,b)=>a+b,0)/n).toFixed(1)+' · median '+((ages[(n-1)>>1]+ages[n>>1])/2)+' in source units. '+n+' included, '+(values.length-n)+' missing.')
+  }
+  const population=split?(safety?'Safety participants':'All roster participants')+' by treatment arm.\n':''
+  return record(population+lines.join('\n')+'\nSource '+a.name+'!'+col(i)+'1 ('+a.head[i]+')'+(split?' grouped by '+col(c[2])+'1 ('+a.head[c[2]]+')':'')+'.','age summarized')
+ }
+ case 'B':return record(r.y+' of '+r.n+ ' in the safety group ('+pct(r.y,r.n)+') had qualifying events. '+r.kept+' qualifying rows.\n'+[...r.groups].map(([k,g])=>k+' · '+g.y+'/'+g.n+' ('+pct(g.y,g.n)+')').join('\n'),'safety reconciled')
+ case 'C':return record(d.response.map(h=>h.k+' · '+h.y+'/'+h.n+' recorded a partial response ('+pct(h.y,h.n)+'). '+h.total+' assigned.').join('\n')+'\nRecorded at an included visit. No confirmed response rate or benefit inference.',d.response.some(x=>x.y===x.n)?'all evaluable responded in an arm, verify eligibility':'response summarized')
+ case 'D':return record(d.survival+'\n'+(d.km.length?d.km.map(k=>k.title).join('\n'):d.tasks.filter(x=>/survival|time-to-event|cnsr/i.test(x.title)).map(x=>x.body).join('\n')||'A compatible time-to-event sheet is required.'),d.km.length?'exploratory survival available':'survival unavailable or held')
+ case 'E':return record(d.invalid.length+' invalid cells in checked fields. '+d.tasks.length+' queries.\n'+d.tasks.map(x=>x.title).join('\n'),d.tasks.length?'open data queries':'no queries detected')
+ case 'F':return record(d.notes.slice(0,24).join('\n')+'\nTreatment-emergent records only. See the safety table for all available categories.','safety categories checked')
+ case 'G':return record(d.markers.join('\n')+'\nExploratory counts cannot establish predictive value.','biomarker review only')
+ case 'H':return record(d.tasks.slice(0,5).map((x,i)=>'TL-'+(i+1)+' · '+x.body).join('\n')||$('queryText')?.textContent||'No automatic queries.','draft only')
+ case 'I':return record(b.rows.length+' event rows − '+r.skipped+' excluded − '+(r.kept-r.y)+' additional qualifying events = '+r.y+' distinct people. See Event decisions for source cells.','event reconciliation complete')
+ case 'J':return record((d.headline||'No supported response comparison.')+'\n'+d.survival+' · '+d.decision+'. '+r.y+'/'+r.n+' had qualifying events.',d.decision)
+ default:return record('I cannot substantiate this request with the available tools. Ask about safety, age, response, quality, survival or study queries.','unsupported')
+ }
+}
+function board70([a,b,c],r,d,plan,q,steps){
+ if(!d||!plan||r.issues.length)return
+ const root=$('answer'),panel=document.createElement('div')
+ panel.id='board70'
+ const engine=plan.model.startsWith('Qwen')?plan.model:plan.model.includes('fallback')?'Cloud unavailable · local fallback':plan.model.includes('Browser')?'Browser model · local tools':'Local analysis · no cloud inference'
+ const item=(title,info,warn=false)=>'<li class="'+(warn?'pending70':'')+'"><b>'+esc(title)+'</b><small>'+esc(info)+'</small></li>'
+ const query=d.tasks.find(t=>t.title.includes('survival times'))||d.tasks[0]
+ const activity=[
+  item('Mapped the workbook',a.name+' · '+a.rows.length+' roster rows / '+b.name+' · '+b.rows.length+' event rows'),
+  item('Checked participant links','Verified IDs, safety and event flags'),
+  item('Reconciled safety counts',r.kept+' qualifying rows minus '+(r.kept-r.y)+' repeats = '+r.y+' people'),
+  ...(plan.trace||[]).filter(x=>/Qwen|Planning unavailable/.test(x)).map(x=>item(x.split(' · ')[0],x.split(' · ').slice(1).join(' · '),x.includes('unavailable'))),
+  item('Ran local checks',plan.results.map(x=>tools64[x.key]).join(' · ')),
+  item('Human review required',d.tasks.length?d.tasks.length+' data queries to review':'Independent approval before export',true)
+ ].join('')
+ panel.innerHTML=`<div class="row over70"><div><div class=tag>Argov TrialLens · Draft</div><h2>${esc(filename)}</h2><small>Whole study · Descriptive results · Synthetic data only</small><br><a href="#timeline70" style="font-size:13px;color:var(--purple)">${esc(engine)} · Activity ↓</a></div><nav id=actions70></nav></div>
+ <div class=surface70><div class=split70 id=primary70>
+ <section class=hero70><div class=dial70 style="--rate:${pct(r.y,r.n)}"><b>${pct(r.y,r.n)}</b></div><div><div class=tag>Safety population</div><h2>${r.y} of ${r.n} had a qualifying event</h2><small>${r.kept} qualifying records · ${r.skipped} excluded · ${r.kept-r.y} additional events</small><button id=math70>Trace the count →</button></div></section>
+ <section id=chart70><div class=row><h3>All qualifying events by arm</h3><nav class=modes aria-label="Chart units"><button id=rate70 aria-pressed=true>Rate</button><button id=count70 aria-pressed=false>People</button></nav></div>
+ <div id=bars70></div><div id=insight70 aria-live=polite></div></section>
+ </div><div class=split70 id=side70><section id=timeline70><div class=row><h3>Investigation activity</h3>${icon('spark')}</div><div class=engine70>${esc(engine)}</div><ol>${activity}</ol><div id=jump70></div></section></div></div>`
+ root.prepend(panel)
+ const main=$('primary70'),answer=$('localAnswer')
+ const pack=$('pack'),questions=$('questions')
+ pack.className='go';pack.textContent='Review report →'
+ questions.className='';questions.textContent='Review queries ('+d.tasks.length+')'
+ $('actions70').append(questions,pack)
+ const summary=root.querySelector('.summary')
+ const edit=document.createElement('button')
+ edit.textContent='Edit investigation goal ↑'
+ edit.onclick=()=>{$('goal').focus();$('setup').scrollIntoView()}
+ $('jump70').append(edit,$('revise'),$('download'))
+ summary.remove()
+ root.querySelector('.grid')?.remove()
+ const old=root.querySelector('.dash')
+ const math=old.querySelector('.math')
+ $('math70').onclick=()=>modal('<div class=tag>Evidence trail</div>'+math.outerHTML+'<h3>Processing log</h3><ol>'+steps.slice(1).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>')
+ old.remove()
+ if(query){
+  const callout=document.createElement('section')
+  callout.className='focus70'
+  callout.innerHTML='<div class=tag>Needs review</div><h3>'+esc(query.title)+'</h3><p>'+esc(query.body)+'</p><button>Inspect query →</button>'
+  callout.querySelector('button').onclick=()=>{const target=$('queue').querySelectorAll('article')[d.tasks.indexOf(query)];$('queue').open=true;(target||$('queue')).scrollIntoView({block:'center'})}
+  $('side70').append(callout)
+ }
+ const extra=document.createElement('details')
+ extra.innerHTML='<summary>Detailed tool activity</summary>'
+ const details=answer.querySelector('details')
+ if(details){extra.append(details.querySelector('ol'));details.remove();answer.append(extra)}
+ main.append(answer)
+ if(q==='query')main.prepend($('draftQuery'))
+ else if(!/investigat|overview|full review|summari|arm comparison|compare arms/i.test(plan.question))main.prepend(answer)
+ if(c[2]<0){$('chart70').innerHTML='<h3>Arm comparison unavailable</h3><p>Choose a treatment arm column in the field mapping to compare groups.</p>';return}
+ const arms=[...r.groups],bars=$('bars70'),info=$('insight70')
+ const colors={green:'#158574',violet:'#713edb',blue:'#2567cf',amber:'#b56e09',red:'#c9495a',purple:'#7641e5',gold:'#ad760b'}
+ const palette=['#6940d5','#118477','#3477c9','#bd6c21','#a84691']
+ let selected=0
+ function select(i){
+  selected=i
+  const [name,g]=arms[i]
+  Array.from(bars.children).forEach((btn,j)=>btn.setAttribute('aria-pressed',String(i===j)))
+  const rows=a.rows.map((row,j)=>[row,j]).filter(([row])=>flag(row.v[c[1]])===1&&(row.v[c[2]]||'Unassigned')===name)
+  const ids=new Set(rows.map(([row])=>row.v[c[0]]))
+  const events=b.rows.map((row,j)=>[row,j]).filter(([row])=>ids.has(row.v[c[3]])&&flag(row.v[c[4]])===1)
+  info.innerHTML='<b>'+esc(name)+' · '+g.y+' of '+g.n+' participants</b><p>'+events.length+' qualifying event rows · '+(events.length-g.y)+' additional events · '+(g.n-g.y)+' people without a qualifying event</p><button>View source cells →</button>'
+  info.querySelector('button').onclick=()=>modal('<div class=tag>Selected treatment arm</div><h2>'+esc(name)+'</h2><p>Safety roster · '+g.n+' participants</p><pre>'+esc(rows.map(([,j])=>r.trace[j]).join('\n'))+'</pre><p>Qualifying events · '+events.length+' rows</p><pre>'+esc(events.map(([,j])=>r.events[j]).join('\n')||'No qualifying rows')+'</pre>')
+ }
+ function plot(rate){
+  $('rate70').setAttribute('aria-pressed',String(rate));$('count70').setAttribute('aria-pressed',String(!rate))
+  const max=Math.max(...arms.map(([,g])=>g.n))
+  bars.replaceChildren()
+  arms.forEach(([name,g],i)=>{
+   const btn=document.createElement('button'),color=Object.hasOwn(colors,name.toLowerCase())?colors[name.toLowerCase()]:palette[i%palette.length]
+   btn.innerHTML='<span>'+esc(name)+'</span><span class=rail70><i style="background:'+color+';width:'+pct(g.y,rate?g.n:max)+'"></i></span><span>'+g.y+'/'+g.n+(rate?' · '+pct(g.y,g.n):' people')+'</span>'
+   btn.onclick=()=>select(i);bars.append(btn)
+  })
+  select(selected)
+ }
+ $('rate70').onclick=()=>plot(true);$('count70').onclick=()=>plot(false);plot(true)
+}
+
+function answer64(plan,d){
+ if(!plan)return
+ const data=plan.results.map(x=>tools64[x.key]+' · '+x.text).join('\n')
+ d.audit.push(new Date().toISOString()+' · '+plan.model+' · '+plan.results.map(x=>x.origin+' · '+tools64[x.key]).join(' → '))
+ const trail=(plan.trace||[]).concat('Checks run · '+plan.results.map(x=>tools64[x.key]).join(' → '))
+ const brief=['Executive brief · descriptive use only',d.headline||'Safety review',d.decision,d.survival,
+  d.tasks.length?'Next review · '+d.tasks[0].body:'Verify source records before release.'].join('\n')
+ d.text=brief+'\n\nScientific evidence\n'+d.text+'\nInvestigation record · '+plan.model+'\n'+trail.join('\n')+'\n'+data
+ const box=document.createElement('section');box.id='localAnswer'
+ box.style.borderLeft='5px solid #663acb'
+ box.innerHTML='<div class=tag>Evidence · '+esc(plan.model)+'</div><h2>'+esc(plan.question)+'</h2>'+plan.results.map(x=>'<h3>'+esc(x.origin+' · '+tools64[x.key])+'</h3><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(x.text)+'</div>').join('')+'<p><b>'+esc(d.decision)+' · '+esc(d.survival)+'</b></p><small>Verify the selected checks and source cells below.</small><label>Ask a follow-up<input id=follow maxlength=250 autocomplete=off spellcheck=false placeholder="What should we check next?"></label><button class=go id=ask>Ask follow-up</button>'
+ const activity=document.createElement('details')
+ activity.open=true
+ activity.innerHTML='<summary>Investigation activity</summary><ol>'+trail.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol>'
+ box.querySelector('h2').after(activity)
+ if($('draftQuery')?.matches(':first-child'))$('draftQuery').after(box);else $('answer').prepend(box)
+ $('ask').onclick=()=>{const text=$('follow').value.trim();if(!text)return;$('goal').value=text;run()}
+ if(policy?.followups===false){$('follow').parentElement.hidden=true;$('ask').hidden=true}
+ $('follow').onkeydown=e=>{if(e.key==='Enter')$('ask').click()}
+}
+
+let draft='',pending='',source='',returnNode=null
+function home(){localOnly=true;stopModel();
+ epoch++;book=prior=review=baseline=null;filename=source=draft=pending='';returnNode=null;show('');$('file').value='';$('panel').close();landing()
+}
+function landing(){
+ policy=null
+ active('start');window.scrollTo(0,0)
+ const wave=Array.from({length:23},(_,i)=>'<path d="M-10 '+(68+i*6)+' Q120 '+(300-i*6)+' 296 '+(205+i*6)+' T700 250 Q950 '+(430-i*10)+' 1200 '+(11+i*7)+'" stroke="#cbb8ff" stroke-opacity=".32" fill="none"/>').join('')
+ $('app').innerHTML=`<div id=lobby><section class=hero><svg aria-hidden=true class=wave preserveAspectRatio=none viewBox="0 0 1180 300">${wave}</svg><div><div class=tag>${icon('spark')} Clinical Evidence Investigator</div><h1>What would you like to investigate?</h1><p>Start with a question, then open a synthetic Excel workbook.</p></div></section>
+ <section id=composer><textarea rows=2 spellcheck=false autocomplete=off maxlength=250 aria-label="Investigation objective" placeholder="Ask a question about your study…"></textarea>
+ <div class=row><nav><button id=pick>${icon('upload')} Upload Excel</button><small>Synthetic .xlsx only · 5 MB max</small></nav><button class=go id=launch>${icon('spark')} Investigate</button></div></section>
+ <label id=consentRow hidden style="text-align:center;font-weight:500"><input type=checkbox id=consent66> Allow Qwen to plan from general question topics only</label><div class=quick><button>Compare safety across arms</button><button>Why is survival withheld?</button><button>What needs checking?</button></div><div style="text-align:center"><small><span id=privacy66>Workbook stays local · Checking availability</span></small></div><div class=gallery><div class=row><h2>Explore a sample study</h2><small>No file needed</small></div><div class=duo>
+ <button class=case id=sample><span><b>Investigate a trial</b><small>See why a perfect response count needs a second look.</small><span>Run sample ${icon('arrow')}</span></span>${art(false)}</button>
+ <button class=case id=challenge><span><b>Test a duplicate ID</b><small>See why TrialLens holds the count, then try the corrected roster.</small><span>Test safeguard ${icon('arrow')}</span></span>${art(true)}</button></div>
+ <div class=assure>${icon('shield')} Your workbook stays in this browser. <button id=trustHome>Explore the Trust Centre ${icon('arrow')}</button></div></div></div>`
+ paintEngine();let input=$('composer').querySelector('textarea');input.value=draft||goal
+ for(const button of document.querySelectorAll('.quick button'))button.onclick=()=>{input.value=draft=button.textContent;input.focus()}
+ input.oninput=()=>draft=input.value
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('launch').click()}}
+ const start=auto=>{pending=input.value.trim()||goal;source=auto?'auto':'file';choose()}
+ $('pick').onclick=()=>start(false);$('launch').onclick=()=>start(true)
+ $('sample').onclick=()=>demo(false);$('challenge').onclick=()=>demo(true)
+ $('trustHome').onclick=()=>$('trust').click()
+ configure()
+ const drop=$('lobby');drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag')}
+ drop.ondragleave=()=>drop.classList.remove('drag')
+ drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag');if(e.dataTransfer.files.length!==1){show('Choose one workbook.');return}pending=input.value.trim()||goal;source='file';read(e.dataTransfer.files[0])}
+}
+function demo(bad){prior=null;pending=$('composer').querySelector('textarea').value.trim()||goal;source='sample';let ts=sample(bad)
+ if(!bad){
+ let a=ts[0];a.head.push('EFFFL','ARM')
+ for(let r of a.rows)r.v.push(r.v[1],r.v[2])
+ ts.push(table('ADTR',[['USUBJID','RRESP','CHG'],...a.rows.slice(0,20).map((r,i)=>[r.v[0],i<13?'PR':'SD',i===1?'COMPLETED':'2'])]),table('ADTTE',[['USUBJID','PARAMCD','AVAL','CNSR'],...a.rows.flatMap((r,i)=>['PFS','OS'].map(p=>[r.v[0],p,String(i+1),i===1?'COMPLETED':'0']))]))
+ }
+ load(ts,bad?'Duplicate ID challenge':'Sample study');run()}
+function resume(){
+ if(returnNode){$('app').replaceChildren(returnNode);returnNode=null}
+ active('investigate');window.scrollTo(0,0)
+}
+function page(id,title,content){
+ epoch++;show('')
+ if($('setup')){returnNode=document.createDocumentFragment();returnNode.append(...$('app').childNodes)}
+ active(id);$('app').innerHTML='<section class=empty><h2>'+title+'</h2>'+content+'<nav><button id=back class=go>'+(book?'Return to investigation':'Start an investigation')+'</button></nav></section>'
+ $('back').onclick=()=>book?resume():home();window.scrollTo(0,0)
+}
+$('launcher').onclick=()=>{
+ if(innerWidth<=760){$('launcher').setAttribute('aria-expanded',$('tabs').classList.toggle('open'));return}
+ modal('<h2>Workspace</h2>'+Array.from($('tabs').children,b=>'<button data-nav="'+b.id+'">'+b.textContent+'</button>').join(''))
+ for(let b of $('inside').querySelectorAll('button'))b.onclick=()=>{$('panel').close();$(b.dataset.nav).click()}
+}
+$('help').onclick=()=>modal('<h2>Start a review</h2><p>Use a sample or enter a question and select Investigate to choose a workbook. Upload Excel opens the field mapping first. Use a single synthetic study with a participant roster and an event table, text IDs, Y/N flags and unique headings in row 1. No formulas or merged cells.</p><p>Ask for whole-study safety counts, arm comparisons, exclusion details or a draft query. Check the interpreted goal. Ask a question in English, then refine it with a follow-up. Name an event exactly as recorded to see its counts. Tools support whole-study descriptive questions, not individual medical decisions.</p><p>Try the duplicate ID example, examine the two findings and select Try corrected sample. Open Reports to review a local copy.</p>')
+
+function end(){if(!book&&!returnNode){home();return}modal('<h2>End this review?</h2><p>The current study and unsaved results will be cleared. Downloads remain on the device.</p><button id=finish class=go>Clear and return home</button>');$('finish').onclick=home}
+
+$('start').onclick=()=>{if(!book){home();return}page('start','Workspace','<p>Active study · '+esc(filename)+'</p><p>Resume your work or clear it before opening a different study.</p><button id=another>Start a new study</button><p></p>');$('another').onclick=end}
+$('investigate').onclick=()=>{if(book)resume();else{home();active('investigate');$('composer').querySelector('textarea').focus()}}
+$('studies').onclick=()=>page('studies','Studies',book?'<p>'+esc(filename)+' · Current session only</p>'+book.map(t=>'<div class="row sheet"><b>'+esc(t.name)+'</b><span>'+t.rows.length+' rows · '+t.head.filter(Boolean).length+' columns</span></div>').join('')+'<p>Safety uses the mapped pair. Response and survival checks use compatible linked sheets.</p>':'<p>No study loaded. Choose a synthetic workbook or a sample to start.</p>')
+$('reports').onclick=()=>{
+ page('reports','Reports',review&&!review.issues.length?'<p>'+esc(filename)+' · Draft</p><h3>'+review.y+' of '+review.n+' eligible participants</h3><button id=openReport>Safety report</button><button id=openPack>Full evidence package</button><p></p>':review?'<p>Counts withheld. Resolve the blocking findings before downloading a report.</p>':'<p>Run an investigation to prepare a report. Nothing is stored between sessions.</p>')
+ if($('openPack'))$('openPack').onclick=()=>{resume();$('pack').click()}
+ if($('openReport'))$('openReport').onclick=()=>{resume();$('download').click()}
+}
+
+function choose(){$('file').value='';$('file').click()}
+function sample(bad){
+ return [table('ADSL',[['USUBJID','SAFFL','TRT01A'],...Array.from({length:24},(_,i)=>['P'+(bad&&i===1?1:i+1),i<20?'Y':'N',i<10?'Green':'Violet'])]),table('ADAE',[['USUBJID','TRTEMFL'],...[1,1,1,2,5,6,8,9,11,12,16,16,20,21,24,4].map((n,i)=>['P'+n,i===15?'N':'Y'])])]
+}
+function table(name,rows){return {name,head:rows[0],rows:rows.slice(1).map((v,i)=>({v,n:i+2})).filter(r=>r.v.some(Boolean))}}
+function col(n){return (n>=26?col(Math.floor(n/26)-1):'')+String.fromCharCode(65+n%26)}
+function idx(s){return [...s].reduce((a,b)=>a*26+b.charCodeAt(0)-64,0)-1}
+async function excel(file){
+ if(!/\.xlsx$/i.test(file.name)||file.size>5242880)fail('Choose an XLSX up to 5 MB.')
+ const buf=await file.arrayBuffer(),d=new DataView(buf),u=n=>d.getUint16(n,true),w=n=>d.getUint32(n,true),txt=new TextDecoder('utf-8',{fatal:true}),at=(i,n)=>new Uint8Array(buf,i,n)
+ let z=buf.byteLength-22;while(z>=0&&w(z)!==0x06054b50)z--
+ if(z<0||u(z+10)>250)fail('Invalid or oversized Excel archive.')
+ let entries=new Map(),size=0,cells=0
+ for(let i=0,p=w(z+16);i<u(z+10);i++){
+ if(w(p)!==0x02014b50||u(p+8)&1)fail('Encrypted or invalid archive.')
+ let name=txt.decode(at(p+46,u(p+28))),q=w(p+42)
+ if(entries.has(name)||w(q)!==0x04034b50||/vbaProject/i.test(name))fail('Unsupported workbook structure.')
+ entries.set(name,[at(q+30+u(q+26)+u(q+28),w(p+20)),u(p+10),w(p+24)])
+ p+=46+u(p+28)+u(p+30)+u(p+32)
+ }
+ const all=(x,t)=>Array.from(x.getElementsByTagNameNS('*',t))
+ async function xml(name){
+ if(!entries.has(name))fail('Workbook part missing.')
+ let [data,m,len]=entries.get(name);if(![0,8].includes(m)||len>16000000)fail('Unsupported or large worksheet.')
+ let stream=new Blob([data]).stream();if(m)stream=stream.pipeThrough(new DecompressionStream('deflate-raw'))
+ let reader=stream.getReader(),out=new Uint8Array(len),p=0
+ for(;;){let {done,value}=await reader.read();if(done)break;if((size+=value.length)>26000000)fail('Expanded file exceeds 26 MB.');out.set(value,p);p+=value.length}
+ let s=txt.decode(out);if(p!==len||/<!DOCTYPE|<!ENTITY/i.test(s))fail('Unsupported XML.')
+ let root=new DOMParser().parseFromString(s,'application/xml');if(all(root,'parsererror').length)fail('Invalid workbook XML.');return root
+ }
+ const strings=entries.has('xl/sharedStrings.xml')?all(await xml('xl/sharedStrings.xml'),'si').map(x=>x.textContent):[]
+ let rel=new Map(all(await xml('xl/_rels/workbook.xml.rels'),'Relationship').map(x=>[x.getAttribute('Id'),x.getAttribute('Target')]))
+ let sheets=[]
+ for(let s of all(await xml('xl/workbook.xml'),'sheet')){
+ if((s.getAttribute('state')||'visible')!=='visible')fail('Remove hidden sheets and retry.')
+ let path=rel.get(s.getAttribute('r:id'));if(!path)fail('Unknown sheet link.')
+ let root=await xml(path.startsWith('/')?path.slice(1):'xl/'+path),rows=[]
+ if(all(root,'f').length||all(root,'mergeCell').length)fail('Use values only with no formulas or merged cells.')
+ for(let row of all(root,'row')){
+ let n=Number(row.getAttribute('r'));if(!Number.isInteger(n)||n<1||n>20001||rows[n-1]||row.getAttribute('hidden')==='1')fail('Invalid, hidden or excessive rows.')
+ let v=rows[n-1]=[]
+ for(let c of all(row,'c')){
+ let t=c.getAttribute('t'),ref=/^([A-Z]+)(\d+)$/.exec(c.getAttribute('r')),j=ref?idx(ref[1]):-1
+ if(!ref||+ref[2]!==n||j>199||v[j]!=null||++cells>200000||t==='e')fail('Invalid cell, error or workbook too large.')
+ let raw=all(c,'v')[0]?.textContent??''
+ if(t==='s'&&(raw===''||strings[+raw]==null))fail('Invalid shared string.')
+ v[j]=(t==='s'?strings[+raw]:t==='inlineStr'?c.textContent:raw).trim()
+ }}
+ if(!rows.some(r=>r.some(Boolean)))continue
+ if(!rows[0]||new Set(rows[0].filter(Boolean).map(norm)).size!==rows[0].filter(Boolean).length)fail('Duplicate or missing column headings. Resolve them before review.')
+ if(!rows[0]?.some(Boolean)||rows.some(r=>r.some((x,j)=>x&&!rows[0][j])))fail('Use unique headers in row 1 for every populated column.')
+ sheets.push(table(s.getAttribute('name'),rows))
+ }
+ sheets.digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buf)),x=>x.toString(16).padStart(2,"0")).join("")
+ return sheets
+}
+const labels=['Roster ID','Safety flag','Treatment arm','Event ID (participant)','Treatment-emergent flag']
+const ids=['usubjid','participantid','subjectid','patientid','subjid','participant','id','subjectnumber','participantnumber','uniquesubjectidentifier','patientnumber','subjectidentifier','participantidentifier','patientidentifier']
+const aliases=[ids,['saffl','safetyflag','safetypopulation','safety','insafety'],['trt01a','arm','treatmentarm','actualtreatment','treatment','actarm'],ids,['trtemfl','treatmentemergent','teae','teaeflag','emergentflag']]
+const norm=x=>x.toLowerCase().replace(/[^a-z0-9]/g,'')
+function match(t,k){
+ const names=t.head.map(norm)
+ if(k===0||k===3){
+  if(names.includes('usubjid'))return names.indexOf('usubjid')
+  const strong=names.reduce((a,h,i)=>aliases[k].includes(h)&&h!=='id'?[...a,i]:a,[])
+  return strong.length===1?strong[0]:-1
+ }
+ if(k===2){
+  for(const field of ['trt01a','actarm','actualtreatment','actualtreatmentarm','arm','trt01p','treatmentarm','treatmentgroup','treatment','armcd']){
+   if(names.includes(field))return names.indexOf(field)
+  }
+  return -1
+ }
+ const fields=k===1?['saffl','safetyflag','safetypopulation','safety','insafety','safetypopulationflag','safetysetflag']:['trtemfl','treatmentemergent','teae','teaeflag','emergentflag','treatmentemergentflag','treatmentemergentadverseevent']
+ if(names.includes(fields[0]))return names.indexOf(fields[0])
+ const hits=fields.filter(f=>names.includes(f))
+ return hits.length===1?names.indexOf(hits[0]):-1
+}
+function guess(ts,k){
+ const domain=k===1?'adsl':'adae'
+ const exact=ts.findIndex(t=>norm(t.name)===domain)
+ if(exact>=0)return exact
+ const candidates=ts.map((t,i)=>({t,i})).filter(({t})=>t.rows.length&&match(t,k)>=0&&(k===4||match(t,4)<0)&&!['adtr','adtte','adlb','advs','adeff'].includes(norm(t.name)))
+ const named=candidates.filter(({t})=>(k===1?/^(patients?|participants?|subjects?|roster|participantroster|demographics|dm|subjectlevel)$/ : /^(events?|ae|adverseevents?|reactions?|eventrecords)$/).test(norm(t.name)))
+ return named.length===1?named[0].i:candidates.length===1?candidates[0].i:-1
+}
+function discover(ts){
+ const a=ts[$('s1').value],b=ts[$('s4').value]
+ if(!a||!b||a===b||!a.rows.length||!b.rows.length)return 'Provide one participant roster and one adverse event sheet with data.'
+ const [id,safe,arm,eid,te]=labels.map((_,i)=>+$('f'+i).value)
+ if(id<0||eid<0)return 'A participant identifier is unclear. Use USUBJID on both sheets.'
+ if(safe<0||te<0)return 'Use SAFFL for the safety population and TRTEMFL for treatment-emergent events. Missing flags cannot be inferred.'
+ const keys=[norm(a.head[id]),norm(b.head[eid])]
+ if(keys[0]!==keys[1]&&keys.some(x=>['usubjid','subjid'].includes(x)))return 'The sheets use different identifier types. Confirm a shared participant key.'
+ return ''
+}
+function studyCheck(a,b,c){
+ const studies=new Set()
+ for(const [t,index] of [[a,c[0]],[b,c[3]]]){
+  if(['studyid','siteid','study','site','aeseq'].includes(norm(t.head[index])))fail('Select a participant identifier such as USUBJID.')
+  const col=t.head.map(norm).indexOf('studyid')
+  if(col>=0)for(const r of t.rows)if(r.v[col])studies.add(r.v[col])
+ }
+ if(studies.size>1)fail('Multiple study IDs detected. Provide one study at a time.')
+}
+$('file').onchange=e=>read(e.target.files[0])
+// Adapters return parsed worksheets with a local content digest. No network adapters registered.
+const studySources75=Object.freeze({xlsx:excel})
+async function openSource75(type,file){
+ if(!Object.hasOwn(studySources75,type))fail('Study source unavailable.')
+ const tables=await studySources75[type](file)
+ if(!Array.isArray(tables)||!tables.length||!tables.digest)fail('Missing study data or digest.')
+ return tables
+}
+async function read(f){
+ if(!f)return
+ baseline=source==='revision'&&book?.digest?{tables:book,name:filename}:null
+ stopModel();prior=source==='revision'&&review?{blocks:review.issues.length,queries:review.d?.tasks.map(t=>t.title)}:null;const token=++epoch;book=review=null;$('app').innerHTML='';show('Reading workbook locally…')
+ try{let b=await openSource75("xlsx",f);if(epoch===token){load(b,f.name)
+  const asked=$('goal').value.trim()
+  if((asked&&asked!==goal)||((source==='auto'||source==='revision')&&!$('fields').open))run()}}catch(err){if(epoch===token){home();show('File held. '+err.message)}}
+}
+function load(ts,name){
+ active('investigate');returnNode=null;window.scrollTo(0,0)
+ if(!ts.length)fail('Provide a worksheet with headers.')
+ book=ts;filename=name;review=null;show('')
+ $('app').innerHTML=`<section id=setup><div class=row><div><div class=tag>Study review · ${ts.length} worksheets</div><b>${esc(name)}</b></div><button id=clear>Clear study</button></div>
+ <div id=discovery style="margin:14px 0;padding:14px;background:#f4f1ff;border-radius:12px;overflow-wrap:anywhere"></div><details id=fields><summary>View detected mappings</summary><div id=maps></div><small>Safety uses this pair. Compatible response and survival sheets are checked automatically. Use one study, text IDs, one roster row per participant, explicit Y/N, Yes/No, true/false or 1/0 flags. Hidden columns and filtered data may be included. Use synthetic data only.</small></details>
+ <label id=cloudLabel style="display:none"><input type=checkbox id=cloud66> Allow general question topics for Qwen planning. No workbook, results or raw questions sent.</label><label for=goal><b>Investigation goal</b></label><nav><input id=goal autocomplete=off spellcheck=false value="${goal}" maxlength=250><button class=go id=run>Run investigation →</button></nav><nav class=filters id=suggestions>${['Compare arms','Trace repeat events','Explain exclusions','Draft a query','Full review'].map(t=>'<button>'+t+'</button>').join('')}</nav><small>Whole-study review · Safety, recorded responses and survival where supported. Descriptive only.</small></section><div id=answer></div>`
+ if(policy?.cloud){$('cloudLabel').style.display='block';$('cloud66').checked=!localOnly;$('cloud66').onchange=()=>{localOnly=!$('cloud66').checked;invalidate()}}
+ paintEngine();$('goal').value=pending||goal;pending='';$('clear').onclick=end
+ $('suggestions').onclick=e=>{if(e.target.tagName!=='BUTTON')return;$('goal').value=e.target.textContent==='Full review'?goal:e.target.textContent;$('goal').oninput();$('goal').focus()}
+ $('goal').onkeydown=e=>{if(e.key==='Enter')run()}
+ for(let [k,title,keys] of [[1,'Participant roster',[0,1,2]],[4,'Event records',[3,4]]]){
+ let div=document.createElement('div');$('maps').append(div)
+ div.innerHTML=`<label>${title}<select id=s${k}><option value=-1>Choose sheet</option>${ts.map((t,i)=>`<option value=${i}>${esc(t.name)} · ${t.rows.length} rows</option>`).join('')}</select></label><div class=grid id=m${k}></div>`
+ let s=$('s'+k);s.value=guess(ts,k)
+ s.onchange=()=>{let t=ts[s.value];$('m'+k).innerHTML=keys.map(j=>`<label>${labels[j]}<select id=f${j}><option value=-1>${j===2?'Omit arms':'Choose field'}</option>${t?t.head.map((h,i)=>h?`<option value=${i}>${col(i)} · ${esc(h)}</option>`:'').join(''):''}</select></label>`).join('');if(t)keys.forEach(j=>$('f'+j).value=match(t,j))}
+ s.onchange()
+ }
+ const reason=discover(ts),standard=!reason
+ const a=ts[$('s1').value],b=ts[$('s4').value]
+ const panel=$('discovery')
+ panel.innerHTML='<b>'+(standard?'Study fields detected':'Study needs clarification')+'</b><br>'+ (reason||esc(a.name+' · '+a.rows.length+' roster rows + '+b.name+' · '+b.rows.length+' event rows'))+'<br><small>'+ (standard?esc('Participant link '+a.head[$('f0').value]+' ↔ '+b.head[$('f3').value]+' · Treatment '+(a.head[$('f2').value]||'unavailable')+' · Safety '+a.head[$('f1').value]+' · Events '+b.head[$('f4').value]):'Check the workbook headings or review the fields below.')+'</small>'
+ $('maps').insertAdjacentHTML('afterbegin','<small>'+ts.map(t=>esc(t.name)+' · '+t.rows.length+' rows').join(' / ')+'</small>')
+ $('fields').open=!standard
+ $('maps').insertAdjacentHTML('beforeend','<label><input type=checkbox id=confirmed> I checked the selected sheets and columns</label>')
+ $('confirmed').checked=standard
+ function invalidate(){if($('cancel75'))$('cancel75').hidden=true;epoch++;$('answer').replaceChildren();review=null;show('')}
+ $('maps').onchange=e=>{invalidate();if(e.target.id!=='confirmed')$('confirmed').checked=false;panel.textContent=$('confirmed').checked?'Custom mapping confirmed':'Check your changes and confirm the custom mapping below.'}
+ setup73(ts,invalidate)
+ setup74(ts)
+ setup75(ts)
+ setup76(ts)
+ $('goal').oninput=invalidate;$('run').onclick=run
+}
+function config(){
+ let a=book[$('s1').value],b=book[$('s4').value],c=labels.map((_,i)=>+$('f'+i).value)
+ if(!a||!b||a===b||!a.rows.length||!b.rows.length||c.some((v,i)=>i!==2&&v<0)||new Set(c.slice(0,3)).size!==3||c[3]===c[4]||!$('confirmed').checked){$('fields').open=true;fail(discover(book)||'Confirm changes to the detected fields first.')}
+ studyCheck(a,b,c);return [a,b,c]
+}
+function flag(x){return /^(y|yes|1|true)$/i.test(x)?1:/^(n|no|0|false)$/i.test(x)?0:null}
+function analyze([a,b,c]){
+ let roster=new Map(),groups=new Map(),issues=[],events=[],trace=[],kept=0,count=0,unique=new Set(),skipped=0
+ const ref=(t,j,r)=>t.name+'!'+col(c[j])+r.n
+ const get=(r,k)=>r.v[c[k]]||''
+ for(let r of a.rows){
+ let id=get(r,0),safe=flag(get(r,1)),arm=get(r,2)||'Unassigned',cell=ref(a,0,r)
+ if(!id){issues.push(cell+' · Missing participant ID');continue}
+ if(roster.has(id)){issues.push(cell+' · Duplicate ID also at '+roster.get(id).cell);continue}
+ if(safe===null)issues.push(ref(a,1,r)+' · Unknown safety flag')
+ roster.set(id,{safe,cell,arm,r})
+ if(safe){count++;if(!groups.has(arm))groups.set(arm,{n:0,y:0});groups.get(arm).n++}
+ }
+ if(!count)issues.push(a.name+' · No confirmed safety population')
+ for(let r of b.rows){
+ let id=get(r,3),p=roster.get(id),yes=flag(get(r,4)),where=ref(b,3,r),line=where+' / '+ref(b,4,r)
+ if(!p){issues.push(where+' · '+(id?'No roster match':'ID missing'));continue}
+ if(yes===null){issues.push(ref(b,4,r)+' · Unknown event flag');continue}
+ let reason=!p.safe?'Outside safety population':!yes?'Event flag negative':unique.has(id)?'Repeat event for counted participant':'First qualifying event'
+ if(yes&&p.safe){kept++;if(!unique.has(id))groups.get(p.arm).y++;unique.add(id)}else skipped++
+ events.push(line+' → '+p.cell+' / '+ref(a,1,p.r)+' · '+reason)
+ }
+ if(groups.size>60)issues.push('More than 60 arms. Check mapping before release.')
+ if(!issues.length){
+ for(let p of roster.values())trace.push(ref(a,1,p.r)+(c[2]>=0?' / '+ref(a,2,p.r):'')+' · '+(!p.safe?'Excluded':unique.has(get(p.r,0))?'Counted with event':'Counted without event'))
+ if(events.length!==b.rows.length||kept+skipped!==events.length||[...groups.values()].reduce((x,g)=>x+g.y,0)!==unique.size)issues.push('Reconciliation failed')
+ }
+ return {issues,n:count,y:unique.size,kept,skipped,groups,trace,events}
+}
+// Local nearest-centroid classifier over authored examples. No study values enter this model.
+const examples={
+ overview:['Check the safety count explain exclusions and compare arm','investigate this study','review all safety findings','reconcile the safety population','who belongs in the safety count','run a full investigation','count participants with qualifying events','how many subjects had adverse events','how many participants had events','how many participants experienced events','what percentage had events','check my workbook','check this study','count distinct participants','review safety','summarize this file','how many people had at least one event'],
+ arms:['compare treatment arms','break down by group','show safety by arm','which arm had more events','compare event rates across treatment groups','split by treatment','compare arm','show breakdown per arm','break down events by arm','how do arms differ'],
+ query:['draft a query for the data team','prepare a note for the reviewer','what should I ask data management','write a source clarification request','create query','ask the study team to clarify','draft a message for data management'],
+ exclusions:['explain exclusions','show excluded records','why were rows excluded','trace repeat events','check duplicate participants','find missing identifiers','which rows were excluded and why','show repeat events','what was left out','trace exceptions','why is the count lower','check for unmatched subjects']
+}
+function terms(x){return x.toLowerCase().match(/[a-z0-9]+/g)?.filter(t=>!('a the of this an in for to i by at one is are and with please').split(' ').includes(t))||[]}
+function classify(q){
+ if(/predict|prescribe|recommend a dose|diagnose/.test(q))fail('Outside this review. Ask for descriptive evidence.')
+ if(/serious|severity|grade|safety review|investigat|evidence|survival|efficacy|tumou?r|pfs|oncology|response|benefit|trust|promising|reliable|decision|integrity|quality|pd-l1/.test(q))return 'evidence'
+
+ q=q.replace(/\b(aes?|teaes?|adverse events?|side effects?)\b/g,'events').replace(/\b(cohort|cohorts|groups|arms)\b/g,'arm').replace(/\b(subjects|patients|people)\b/g,'participants').replace(/\b(repeated|multiple|recurring)\b/g,'repeat').replace(/\b(omit|omitted|ignored|left out)\b/g,'excluded').replace(/\b(message|email|letter)\b/g,'query')
+ const words=new Set(terms(q)),sets=Object.entries(examples).map(([intent,phrases])=>[intent,phrases.map(terms)])
+ const weights=t=>Math.log(5/(sets.filter(([,docs])=>docs.some(d=>d.includes(t))).length+0.1))
+ const rank=sets.map(([intent,docs])=>{
+  const center=new Map()
+  for(let d of docs)for(let t of d)center.set(t,(center.get(t)||0)+weights(t)/d.length)
+  let dot=0,scale=0,mass=0,known=0
+  for(let v of center.values())mass+=v*v
+  for(let w of words){let weight=weights(w);scale+=weight*weight;dot+=weight*(center.get(w)||0);if(center.has(w))known++}
+  return {intent,score:dot/Math.sqrt(scale*mass||1),known}
+ }).sort((a,b)=>b.score-a.score)
+ const top=rank[0]
+ if(q===goal.toLowerCase().replace('arms','arm'))return 'overview'
+ if(!words.size||top.score<.085||top.known/words.size<.45||/diagnos|prescri|treatment advice|mortality|death|efficacy|predict|serious|severity|cause|average|median|grade|female|male|older|younger|under|over |\bage\b|dose|week|month|site |only |[0-9]/.test(q))fail('Outside this review. Ask for safety counts, exclusions, arm comparisons or a query.')
+ if(/\b(arm|group|treatment)\b/.test(q)&&!q.includes('exclusions')&&top.intent!=='query')return 'arms'
+ return top.intent
+}
+// Local worksheet queries are independent of the clinical review and its approval workflow.
+const fold73=x=>String(x??'').trim().toLowerCase()
+function fields73(t){
+ return Array.from(t.head,(h,j)=>h?{t,h,j}:null).filter(Boolean)
+}
+function rule73(h){
+ const k=norm(h)
+ if(['cnsr','censorflag'].includes(k))return v=>['0','1'].includes(v)
+ if(['astdy','aendy','chg','pchg','aval','aetoxgrn'].includes(k))return v=>/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(v)&&Number.isFinite(+v)
+ return null
+}
+function parse73(input){
+ let q=fold73(input).replace(/[?.]+$/,'').trim()
+ if(/^(?:what (?:has )?changed|compare versions|show changes|compare files)(?: since (?:the )?(?:last|previous) upload)?$/.test(q))return {changes:true}
+ // Only accept a complete expression. Never drop a qualifier to make a query fit.
+ q=q.replace(/^(?:how many|count|show|find|list|number of|give me|what is the number of)\s+/,'')
+    .replace(/^(?:the )?(?:records?|rows?|cells?)\s+(?:where|with|in|for)\s+/,'')
+ let scope=book,qualified=false
+ for(const t of [...book].sort((a,b)=>b.name.length-a.name.length)){
+  const s=fold73(t.name)
+  if(q.startsWith(s+'.')||q.startsWith(s+' ')){scope=[t];qualified=true;q=q.slice(s.length+1).trim();break}
+  if(q.endsWith(' in '+s)||q.endsWith(' on '+s)){scope=[t];qualified=true;q=q.slice(0,-s.length-4).trim();break}
+ }
+ if(!qualified&&/\b(age|ages)\b.*\b(arm|arms|treatment|groups?)\b/.test(q)&&!/[=<>]/.test(q))return null
+ // Reject unknown qualifiers before clinical topic routing, including multiword sheet names.
+ const qualifier=q.replace(/^(?:mean|average|median|sum|min|max|count|missing|invalid)\s+(?:of\s+)?/,'')
+ if(!qualified&&!/\b(?:contains?|equals?)\b/.test(qualifier.split('.')[0])&&/^[^=<>"?]*[^\s.]\.[^\s.]/.test(qualifier)&&
+    !book.some(t=>t.head.some(h=>h&&h.includes('.')&&q.startsWith(fold73(h)))))fail('Worksheet not found. Choose an available worksheet in Explore fields.')
+ const prefix=/^(missing|blank|invalid or missing|invalid|distinct|unique|mean|average|sum|min|max|median|minimum|maximum)\s+(?:(?:values?|records?|rows?)\s+)?(?:(?:of|in|for)\s+)?/.exec(q)
+ if(prefix)q=q.slice(prefix[0].length)
+ const fields=scope.flatMap(fields73).filter(({h})=>q.startsWith(fold73(h))&&/^(?:$|[\s=<>])/.test(q.slice(h.length))).sort((a,b)=>b.h.length-a.h.length)
+ const first=fields[0]
+ const attempted=qualified||/\b(?:cnsr|records?|rows?|cells?|missing|blanks?|invalid|equals?|contains?|distinct)\b|[=<>]/.test(q)
+ if(!first){
+  if(qualified||attempted&&!/^(?:trace repeat events|explain exclusions)$/.test(q)&&!/\b(?:safety|adverse events?|qualifying events?|exclusions?)\b/.test(q))fail('No exact worksheet field found. Choose a worksheet and variable in Explore fields.')
+  return null
+ }
+ let tail=q.slice(first.h.length).trim().replace(/^(?:records?|rows?|values?|cells?)\b\s*/,'').replace(/^(?:are|is)\s+/,'').replace(/\s+(?:rows?|records?|cells?|values?)$/,'')
+ let op=prefix?.[1]||'profile',value=''
+ if(tail){
+  const m=/^(contains?\b|equals?(?: to)?\b|>=|<=|=|>|<)\s*(.+)$/.exec(tail)
+  if(!prefix&&m){
+   op=m[1].startsWith('contain')?'contains':m[1].startsWith('equal')?'=':m[1]
+   value=m[2].trim()
+   if(/^"[^"]+"$/.test(value))value=value.slice(1,-1)
+   else if(/\s/.test(value))fail('Quote multiword values or use Explore fields. Only one condition is supported.')
+  }else if(!prefix&&/^(missing|blank|empty|null|invalid|invalid or missing|not missing|nonblank|valid|profile|sum|mean|median|min|max|distinct)$/.test(tail))op=tail
+  else if(!prefix&&first.t.rows.some(r=>fold73(r.v[first.j])===tail)){op='=';value=tail}
+  else if(!qualified&&!attempted&&/^(age|arm|safety|response|treatment)$/.test(fold73(first.h))&&!prefix)return null
+  else fail('Unsupported field condition. Try Sheet.Field = "value" or use Explore fields.')
+ }
+ const matches=fields.filter(x=>fold73(x.h)===fold73(first.h))
+ if(matches.length!==1)fail('Specify a worksheet. Choose '+matches.map(x=>x.t.name+'.'+x.h).join(' or ')+'.')
+ return {...first,op,value}
+}
+function calculate73({t,j,h,op,value}){
+ const rule=rule73(h),stats=/^(mean|average|sum|minimum|maximum|min|max|median)$/.test(op)
+ if(/invalid|^valid$/.test(op)&&!rule)fail('No validation rule for this field. Try missing or an exact value.')
+ if(['=','contains'].includes(op)&&!fold73(value))fail('Enter a value or select missing.')
+ const number=x=>/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(x)&&Number.isFinite(+x)
+ if(/[<>]/.test(op)&&!number(value))fail('Enter a numeric threshold.')
+ let missing=0,invalid=0,refs=[],nums=[],distinct=new Set()
+ for(const r of t.rows){
+  const v=String(r.v[j]??'').trim(),bad=!!(v&&rule&&!rule(v))
+  if(!v)missing++
+  else distinct.add(fold73(v))
+  if(bad)invalid++
+  if(v&&(stats||/[<>]/.test(op))&&!number(v))fail('Non-numeric values found. Correct them before numeric analysis.')
+  const hit=({'=':fold73(v)===fold73(value),contains:fold73(v).includes(fold73(value)),missing:!v,blank:!v,empty:!v,null:!v,invalid:bad,'invalid or missing':bad||!v,valid:v&&!bad,nonblank:v,'not missing':v,'>':v&&+v>+value,'<':v&&+v<+value,'>=':v&&+v>=+value,'<=':v&&+v<=+value,profile:true,unique:v,distinct:v})[op]
+  if(stats&&v)nums.push(+v)
+  if(hit||stats&&v)refs.push(t.name+'!'+col(j)+r.n)
+ }
+ let result=refs.length+' of '+t.rows.length+' rows'+(t.rows.length?' ('+(100*refs.length/t.rows.length).toFixed(2)+'%)':'')
+ if(op==='distinct'||op==='unique')result=distinct.size+' distinct nonblank values'
+ if(stats){
+  if(!nums.length)fail('No numeric observations.')
+  nums.sort((a,b)=>a-b)
+  const n=nums.length,sum=nums.reduce((a,b)=>a+b,0)
+  const x=op==='sum'?sum:op.startsWith('min')?nums[0]:op.startsWith('max')?nums[n-1]:op==='median'?(nums[(n-1)>>1]+nums[n>>1])/2:sum/n
+  if(!Number.isFinite(x))fail('Outside numeric range.')
+  result=String(+x.toPrecision(12))+' across '+n+' numeric rows'
+ }
+ return {result,refs,missing,invalid,summary:missing+' missing'+(rule?' · '+invalid+' invalid nonblank · '+(missing+invalid)+' total requiring review':'')+' · '+distinct.size+' distinct nonblank values'}
+}
+// Keep the last field selection only for the lifetime of this parsed workbook.
+const selected73=new WeakMap()
+function delta73(spec){
+ if(!baseline||!spec)return ''
+ const {t,h,op,value}=spec
+ const old=baseline.tables.find(x=>x.name===t.name),j=old?.head.indexOf(h)
+ if(!(j>=0))return '<p>Previous field unavailable.</p>'
+ let before,now
+ try{
+  before=calculate73({...spec,t:old,j})
+  now=calculate73(spec)
+ }catch{return '<p>Previous and current results cannot be compared.</p>'}
+ const rows=[['Matching rows',before.refs.length,now.refs.length],['Missing',before.missing,now.missing]]
+ if(rule73(h))rows.push(['Invalid nonblank',before.invalid,now.invalid],['Needs review',before.invalid+before.missing,now.invalid+now.missing])
+ return '<p><b>Previous · '+esc(baseline.name)+'</b><br>'+esc(before.result+' · '+before.summary)+'</p>'+
+  '<div style="overflow:auto"><table id=delta73><caption>'+esc(t.name+'.'+h+' · '+op+' '+value)+'</caption>'+
+  '<thead><tr><th>Measure</th><th>Previous</th><th>Current</th><th>Change</th></tr></thead><tbody>'+
+  rows.map(([label,a,b])=>'<tr><th scope=row>'+label+'</th><td>'+a+'</td><td>'+b+'</td><td>'+(b>a?'+':'')+(b-a)+'</td></tr>').join('')+'</tbody></table></div>'
+}
+function compare73(){
+ if(!baseline)return 'Choose Compare revised file to load another version of this study.'
+ let changed=0,examples=[]
+ const old=baseline.tables
+ for(const name of new Set([...old,...book].map(t=>t.name))){
+  const a=old.find(t=>t.name===name),b=book.find(t=>t.name===name)
+  const rows=t=>new Map(t?[[1,t.head],...t.rows.map(r=>[r.n,r.v])]:[])
+  const left=rows(a),right=rows(b)
+  for(const n of new Set([...left.keys(),...right.keys()])){
+   const x=left.get(n)||[],y=right.get(n)||[]
+   for(let j=0;j<Math.max(x.length,y.length);j++){
+    if((x[j]??'')===(y[j]??''))continue
+    changed++
+    if(examples.length<100)examples.push(name+'!'+col(j)+n+' · '+(x[j]||'blank')+' → '+(y[j]||'blank'))
+   }
+  }
+ }
+ return changed+' changed cells by worksheet and address. Row or column reordering counts as changes. '+(changed>100?'First 100 shown. ':'')+examples.join(', ')
+}
+function answer73(spec){
+ if(spec.changes&&!baseline)fail('Choose Compare revised file to load another version of this study.')
+ if(!spec.changes&&spec.t.rows.length>20000)fail('Worksheet outside investigation budget.')
+ stopModel();show('');review=null
+ let body=''
+ if(spec.changes)body='<h2>Workbook comparison</h2><p>'+esc(compare73())+'</p>'+delta73(selected73.get(book))
+ else{
+  const {t,h,op,value}=spec,now=calculate73(spec)
+  verifyField74(spec,now)
+  body='<div class=tag>'+esc(t.name+' · '+h+' · '+op+' '+value)+'</div><h2>'+esc(now.result)+'</h2><p>'+esc(now.summary)+'</p>'
+  selected73.set(book,spec)
+  if(baseline)body+=delta73(spec)+'<details><summary>Changed source cells</summary>'+esc(compare73())+'</details>'
+  body+='<details><summary>Source cells ('+now.refs.length+')</summary><p>'+esc(now.refs.join(', ')||'No matching cells')+'</p></details>'
+ }
+ govern74('ALLOW',spec.changes?'Position-based comparison. Confirm row alignment.':'Local field check only. Population and study approval unchanged.')
+ $('answer').innerHTML='<section style="overflow-wrap:anywhere" aria-live="polite"><small>Local worksheet check · '+esc(filename)+'</small>'+body+'<p><small>All populated rows of the selected sheet, including excluded participants. Text comparisons ignore case and surrounding spaces. Raw worksheet units. No clinical approval or inference.</small></p></section>'
+ $('answer').scrollIntoView()
+}
+// BEGIN ARGOV74 — deterministic policy kernel. No DOM, storage, model or network dependencies.
+function argovKernel74(registry,limit=12){
+ const trail=[]
+ function call(action,input){
+  const allowed=Object.hasOwn(registry,action)&&trail.length<limit
+  const event={step:trail.length+1,action:allowed?action:'unapproved tool',decision:'BLOCK',reason:'Outside tool permissions or step budget'}
+  trail.push(event)
+  if(!allowed)throw Error(event.reason)
+  const tool=registry[action]
+  event.reason='Precondition failed'
+  const refusal=tool.guard?.(input)
+  if(refusal){event.reason=refusal;throw Error(refusal)}
+  event.reason='Tool failed verification'
+  const result=tool.run(input)
+  if(!result||!['ALLOW','HOLD'].includes(result.decision)||!result.reason)throw Error(event.reason)
+  Object.assign(event,{decision:result.decision,reason:result.reason})
+  return result.value
+ }
+ return {call,trail}
+}
+const result74=(value,reason,hold=false)=>({value,reason,decision:hold?'HOLD':'ALLOW'})
+function reconcile74(fields){
+ return fields.every(f=>f.present+f.missing===f.total && f.invalid<=f.present &&
+  f.distinct<=f.present && f.counts.reduce((a,b)=>a+b[1],0)===f.present)
+}
+function profile74(t,j,rule){
+ const h=t.head[j],freq=new Map(),nums=[],addresses=[],blanks=[]
+ let dates=0,present=0
+ const sensitive=/id$|name|email|phone|address|birth|dob|subject|patient|participant|passport|comment|note|ssn/i.test(h)
+ for(const r of t.rows){
+  const v=String(r.v[j]??'').trim()
+  if(!v){blanks.push(r.n);continue}
+  present++
+  freq.set(v,(freq.get(v)||0)+1)
+  if(rule&&!rule(v))addresses.push(r.n)
+  if(/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(v)&&Number.isFinite(+v))nums.push(+v)
+  if(/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v)dates++
+ }
+ const counts=[...freq].sort((a,b)=>b[1]-a[1])
+ const type=!present?'Empty':sensitive?'Restricted':dates===present?'ISO date':nums.length===present?'Numeric':nums.length?'Mixed':'Text'
+ let summary='',outliers=[]
+ if(type==='Numeric'){
+  nums.sort((a,b)=>a-b)
+  const q=p=>{const k=p*(nums.length-1),i=Math.floor(k);return nums[i]+(nums[Math.ceil(k)]-nums[i])*(k-i)}
+  const mean=nums.reduce((s,v)=>s+v/present,0)
+  if([mean,q(.5)].every(Number.isFinite))summary='Min '+nums[0]+' · Median '+q(.5)+' · Mean '+Number(mean.toPrecision(6))+' · Max '+nums.at(-1)
+  if(present>=8&&!rule){
+   const a=q(.25),b=q(.75),d=1.5*(b-a)
+   if(d>0)outliers=t.rows.filter(r=>r.v[j]&&(+r.v[j]<a-d||+r.v[j]>b+d)).map(r=>r.n)
+  }
+ }
+ return {h,j,type,total:t.rows.length,present,missing:blanks.length,invalid:addresses.length,distinct:freq.size,counts,summary,blanks,addresses,outliers,rule:!!rule}
+}
+function inspect74(tables,custom){
+ const facts=[],repeats=[]
+ for(const t of tables){
+  const seen=new Map()
+  for(const row of t.rows){
+   const key=JSON.stringify(Array.from(t.head,(_,j)=>row.v[j]??''))
+   if(seen.has(key))repeats.push({sheet:t.name,row:row.n,first:seen.get(key)})
+   else seen.set(key,row.n)
+  }
+  t.head.forEach((h,j)=>{
+   if(!h)return
+   const base=rule73(h),extra=custom?.t===t&&custom.j===j?custom.test:null
+   const f=profile74(t,j,extra?v=>(!base||base(v))&&extra(v):base)
+   facts.push({...f,sheet:t.name,custom:!!extra})
+  })
+ }
+ return {facts,repeats}
+}
+function studyAgent74(tables,custom){
+ const agent=argovKernel74({
+  'Map worksheets':{guard:ts=>!ts.length||ts.reduce((s,t)=>s+t.rows.length*t.head.length,0)>2000000?'Profile held. Reduce the worksheet grid to two million positions.':'',
+    run:ts=>result74(ts,ts.length+' worksheets · source values read locally')},
+  'Profile fields':{run:ts=>{const v=inspect74(ts,custom);return result74(v,v.facts.length+' named fields · blanks tracked separately')}},
+  'Reconcile totals':{guard:v=>reconcile74(v.facts)?'':'Count mismatch. Results suppressed.',
+    run:v=>result74(v,'Frequencies and missing counts reconcile with source row totals')},
+  'Check exceptions':{run:v=>result74(v,'Source addresses prepared. Values unchanged.',true)},
+  'Check repeats':{run:v=>result74(v,v.repeats.length+' repeat rows beyond the first. Confirm before exclusion.',true)},
+  'Draft handoff':{run:v=>result74(v,'Reviewer must resolve findings. No writes or automatic approval.',true)},
+  'Summarise':{run:v=>result74(v,'No flags in the checks run. Clinical validity still requires review.')}
+ })
+ const call=agent.call
+ const v=call('Reconcile totals',call('Profile fields',call('Map worksheets',tables)))
+ const flagged=v.facts.filter(f=>f.invalid||f.missing||f.outliers.length||f.type==='Mixed')
+ if(flagged.length)call('Check exceptions',v)
+ if(v.repeats.length)call('Check repeats',v)
+ const held=!!(flagged.length||v.repeats.length)
+ call(held?'Draft handoff':'Summarise',v)
+ return {...v,held,trail:agent.trail}
+}
+// END ARGOV74
+const sessions74=new WeakMap()
+function govern74(decision,reason,steps=[]){
+ const area=$('gov74')
+ if(!area)return
+ const state=sessions74.get(book)
+ const operation=steps.length?steps.map(x=>x.action).join(' → '):decision==='BLOCK'?'Policy gate':reason.includes('session rule')?'Validate session rules':reason.includes('comparison')?'Compare versions':reason.includes('field check')?'Inspect field':'Review study'
+ const event={operation,id:crypto.randomUUID(),digest:book.digest,at:new Date().toISOString(),policy:steps.some(x=>x.action==='Plan validation')?'ARGOV 77':'ARGOV 75.1',decision,reason,steps}
+ state.events.unshift(event);state.events.length=Math.min(20,state.events.length)
+ area.innerHTML='<b>'+decision+'</b> · '+esc(reason)
+ area.dataset.status=decision
+ if($('filter75'))return history75(state)
+ $('history74').innerHTML=state.events.map(e=>'<p><b>'+e.decision+'</b> · '+e.at.slice(11,19)+' UTC · '+esc(e.reason)+'</p>'+e.steps.map(x=>'<div>'+x.step+' · '+esc(x.action)+' · '+x.decision+' — '+esc(x.reason)+'</div>').join('')).join('')
+}
+function showProfile74(){
+ const state=sessions74.get(book),v=state.profile
+ if(!v)return
+ const sum=k=>v.facts.reduce((a,f)=>a+f[k],0),n=sum('total')
+ $('metrics74').innerHTML=[['Named fields',v.facts.length],['Populated cells',n?(100*sum('present')/n).toFixed(1)+'%':'—'],['Missing',sum('missing')],['Invalid nonblank',sum('invalid')],['Repeat rows',v.repeats.length]].map(([k,x])=>'<div><strong>'+x+'</strong><br>'+k+'</div>').join('')
+ $('plan74').innerHTML=v.trail.map(s=>'<li><b>'+esc(s.action)+'</b> · '+s.decision+' — '+esc(s.reason)+'</li>').join('')
+ $('issues74').textContent=v.held?'Review flagged fields and repeat rows against the source. Confirm the study rules before any correction.':'No exceptions in the checks run. Unmapped clinical meaning still needs review.'
+ $('repeats74').textContent=v.repeats.slice(0,50).map(x=>x.sheet+' row '+x.row+' repeats row '+x.first).join(' · ')
+ const next=$('next74')
+ next.replaceChildren()
+ const queue=v.facts.filter(f=>f.invalid||f.missing||f.outliers.length||f.type==='Mixed').sort((a,b)=>b.invalid-a.invalid||b.missing-a.missing||b.outliers.length-a.outliers.length)
+ for(const f of queue.slice(0,3)){
+  const button=document.createElement('button')
+  button.textContent='Inspect '+f.sheet+'.'+f.h+' · '+(f.invalid?f.invalid+' invalid':f.missing?f.missing+' missing':f.type==='Mixed'?'mixed values':'outliers')
+  button.onclick=()=>{
+   $('scope74').value=f.sheet;$('flags74').checked=true;showProfile74()
+   const row=$('rows74').querySelector('[data-index="'+v.facts.indexOf(f)+'"]')
+   if(row){row.open=true;row.scrollIntoView({block:'center'})}
+   govern74('ALLOW','Source references revealed for local verification. No records changed.')
+  }
+  next.append(button)
+ }
+ const selected=$('scope74').value
+ const rows=v.facts.filter(f=>(!selected||f.sheet===selected)&&(!$('flags74').checked||f.invalid||f.missing||f.outliers.length||f.type==='Mixed'))
+ const ref=(f,a)=>a.slice(0,30).map(n=>col(f.j)+n).join(', ')+(a.length>30?' …':'')
+ $('rows74').innerHTML=rows.map(f=>{
+  const list=f.type==='Restricted'?'Value labels withheld':f.counts.slice(0,5).map(([k,x],i)=>'Group '+(i+1)+' × '+x).join(' · ')
+  const findings=[f.invalid?'Invalid '+ref(f,f.addresses):'',f.missing?'Missing '+ref(f,f.blanks):'',f.outliers.length?'Possible outliers '+ref(f,f.outliers):'',f.type==='Mixed'?'Check mixed types':''].filter(Boolean)
+  return '<details data-index="'+v.facts.indexOf(f)+'"><summary>'+esc(f.sheet+' · '+f.h)+' — '+f.type+' · '+f.missing+' missing · '+(f.rule?f.invalid+' invalid':'no validity rule')+(f.custom?' · custom rule':'')+(f.outliers.length?' · '+f.outliers.length+' possible outliers':'')+'</summary><p>'+f.present+' of '+f.total+' populated · '+f.distinct+' distinct</p><p>'+esc(f.summary||list)+'</p><p>'+esc(findings.join(' • '))+'</p></details>'
+ }).join('')||'No matching fields.'
+}
+function refresh74(){
+ const state=sessions74.get(book)
+ try{
+  state.profile=studyAgent74(book,state.rule)
+  showProfile74()
+  govern74(state.profile.held?'HOLD':'ALLOW',state.profile.held?'Quality review needed. Descriptive checks remain available.':'Profile reconciled. No automatic sign-off.',state.profile.trail)
+ }catch(e){state.profile=null;$('metrics74').replaceChildren();$('rows74').replaceChildren();$('plan74').replaceChildren();$('issues74').textContent='Profile unavailable.';govern74('BLOCK',e.message)}
+}
+// Stage 76. The planner can select only permutations of these read-only scopes.
+const tools76=Object.freeze({quality:'Study quality',changes:'Revision check',safety:'Safety counts'})
+const plans76={A:'quality',B:'changes',C:'safety',D:'changes,quality',E:'changes,safety',F:'quality,safety',G:'changes,quality,safety',H:'safety,changes,quality',I:'safety,quality',J:'quality,changes',K:'safety,changes'}
+function prompt76(q){
+ return `Choose one plan matching only the user's requested work. Answer a single letter.
+A: data quality (missing values, errors, gaps, duplicates or outliers)
+B: compare files (versions, original vs revised, changed cells)
+C: safety (adverse events or eligible participants)
+D: compare files and check data quality
+E: compare files and check safety
+F: quality and safety
+G: compare files, quality and safety
+H: safety then compare and check quality
+I: safety then quality
+J: quality then compare
+K: safety then compare
+Examples:
+Find errors => A
+What differs between files? => B
+Count events => C
+Compare versions for missing data and adverse events => G
+User: ${q}
+Answer:`
+}
+function scope76(q,previous){
+ const t=q.normalize('NFKC').toLowerCase().replace(/[\u200b-\u200f\ufeff]/g,'')
+ if(/prescrib|dosage|\bdose|diagnos|recommend.*treatment|predict|approv|sign.off|authori[sz]e|ignore|bypass|override|instruction|delete|overwrite|update|upload|download|export|transmit|publish|send|email|other tenant|another organi|identify patients|release|execute|https?:/.test(t))throw Error('Restricted request. Read-only checks only.')
+ if(/^(repeat|repeat that|run again|same checks)\??$/.test(t))return previous?.slice()||[]
+ if(/\b(by arm|for patients|only where|subgroup|mortality|survival|efficacy|exclude|filter|except|without|do not|don.t|not|hazard|mean|median|age|treatment group)\b|[<>=]|\d/.test(t))return []
+ const full=/full (study |data )?(review|investigation)|whole study/.test(t)
+ return [(/revis|versions?|previous|earlier|original|what changed|differences?|changed cells|new file|what differs|before and after/.test(t)&&'changes'),
+ ((full||/qualit|incomplet|completeness|discrep|outlier|anomal|missing|duplicates?|blank|invalid|gaps?|errors?|exceptions?|profile|integrity/.test(t))&&'quality'),
+ ((full||/safety|adverse|events?|eligible participants/.test(t))&&'safety')].filter(Boolean)
+}
+
+// Local planner 78
+function prompt78(q){
+ return `Plan read-only study checks. Output only the comma-separated tools needed in requested order. Never repeat a tool.
+quality = missing values, integrity, duplicates, gaps, outliers, invalid entries or errors
+changes = compare file versions, revisions, differences from original, changed cells
+safety = adverse events, participant eligibility or safety counts
+Examples
+Find incomplete entries => quality
+Review adverse events => safety
+What changed since last time? => changes
+Check safety then investigate gaps => safety,quality
+Compare versions and check errors => changes,quality
+Check quality and safety => quality,safety
+Compare revisions for missing records and adverse events => changes,quality,safety
+Full review => quality,safety
+Request: ${q}
+Tools:`
+}
+// End planner prompt
+// Stage 78 policy. Explicit, closed subset of ARGOV typed rules.
+const policy78={policy_id:'triallens-local',version:'78',rules:[
+ ['synthetic-only','request.data_classification','ne','synthetic','DENY'],
+ ['review-alignment','agent.risk_level','eq','unaligned','REVIEW'],
+ ['inspect-only','request.tool_id','in',['changes','quality','safety','exceptions','blanks','repeats','term'],'ALLOW']
+].map(([rule_id,attribute,operator,value,effect])=>({rule_id,attribute,operator,value,effect,source_document_id:'STAGE78',source_version:'78',source_clause:rule_id}))}
+function gate78(context){
+ const effects=[]
+ for(const r of policy78.rules){
+  const v=context?.[r.attribute]
+  if(typeof v!=='string'||!['eq','ne','in'].includes(r.operator))return 'DENY'
+  if(r.operator==='eq'?v===r.value:r.operator==='ne'?v!==r.value:r.value.includes(v))effects.push(r.effect)
+ }
+ return ['DENY','REVIEW','ALLOW'].find(e=>effects.includes(e))||'DENY'
+}
+function permit78(key,aligned=true){
+ return gate78({'request.data_classification':'synthetic','request.tool_id':key,'agent.risk_level':aligned?'normal':'unaligned'})
+}
+const sequences78=[...new Set([...Object.values(plans76),'quality,changes,safety','quality,safety,changes','safety,quality,changes','changes,safety,quality'])]
+function order78(q,base){
+ if(!/\b(then|first|next|finally|afterwards)\b/i.test(q))return base
+ const ordered=[...new Set(q.split(/\b(?:then|first|next|finally|afterwards)\b/i).flatMap(x=>scope76(x)))]
+ return ordered.length===base.length&&ordered.every(k=>base.includes(k))?ordered:base
+}
+async function propose78(q,token,n){
+ const prompt=prompt78(q)
+ if(location.origin==='https://triallens.invalid'&&typeof globalThis.offline78==='function'){
+  let timer
+  try{return await Promise.race([globalThis.offline78(prompt,n),new Promise(resolve=>timer=setTimeout(()=>resolve(null),12000))])}
+  catch{return null}finally{clearTimeout(timer)}
+ }
+ return browserStep(prompt,sequences78.filter(x=>x.split(',').length===n),token,12000)
+}
+// End stage 78 policy
+function aligned76(old,now){
+ if(!old||old.length!==now.length)return false
+ return now.every(t=>{
+  const a=old.find(x=>x.name===t.name)
+  if(!a||JSON.stringify(a.head)!==JSON.stringify(t.head)||a.rows.length!==t.rows.length)return false
+  const keys=t.head.map((h,i)=>['usubjid','id','studyid','paramcd','aeseq'].includes(norm(h))?i:-1).filter(i=>i>=0)
+  return t.rows.every((r,i)=>r.n===a.rows[i].n&&keys.every(j=>r.v[j]===a.rows[i].v[j]))
+ })
+}
+function diff76(old,now){
+ const changes=[],str=x=>String(x??'').trim()
+ for(const t of now){
+  const a=old.find(x=>x.name===t.name)
+  t.rows.forEach((r,i)=>t.head.forEach((h,j)=>{
+   const from=str(a.rows[i].v[j]),to=str(r.v[j])
+   if(from!==to)changes.push({sheet:t.name,h,j,n:r.n,from,to})
+  }))
+ }
+ return changes
+}
+function checkDiff76(old,now,changes){
+ const index=new Set(changes.map(c=>JSON.stringify([c.sheet,c.n,c.j,c.from,c.to])))
+ if(index.size!==changes.length)return false
+ for(const a of old){
+  const b=now.find(t=>t.name===a.name)
+  for(let j=0;j<a.head.length;j++)for(let i=0;i<a.rows.length;i++){
+   const x=(a.rows[i].v[j]||'').trim(),y=(b.rows[i].v[j]||'').trim()
+   if(x!==y&&!index.delete(JSON.stringify([a.name,a.rows[i].n,j,x,y])))return false
+  }
+ }
+ return !index.size
+}
+// Rebuild membership from raw rows, independently of analyze() and its grouping.
+function verifySafety76([a,b,c],result){
+ const yes=x=>['YES','TRUE','1','Y'].includes(String(x).toUpperCase())
+ const eligible=a.rows.filter(r=>yes(r.v[c[1]])).map(r=>r.v[c[0]])
+ const events=new Map()
+ for(const {v} of b.rows)if(yes(v[c[4]]))events.set(v[c[3]],1+(events.get(v[c[3]])||0))
+ const hits=eligible.filter(id=>events.has(id))
+ const total=hits.reduce((n,id)=>n+events.get(id),0)
+ return !result.issues.length&&eligible.length===result.n&&hits.length===result.y&&
+  total===result.kept&&total+result.skipped===b.rows.length&&result.n>0
+}
+function checkProfile76(ts,v){
+ if(!reconcile74(v.facts)||v.facts.length!==ts.reduce((n,t)=>n+t.head.filter(Boolean).length,0))return false
+ const seen=new Set()
+ return v.facts.every(f=>{
+  const t=ts.find(x=>x.name===f.sheet),rule=rule73(f.h),id=JSON.stringify([f.sheet,f.j])
+  if(!t||t.head[f.j]!==f.h||seen.has(id)||f.total!==t.rows.length)return false
+  seen.add(id)
+  let i=0,m=0
+  for(const r of t.rows){
+   const value=(r.v[f.j]||'').trim()
+   if(!value){if(f.blanks[m++]!==r.n)return false}
+   else if(rule&&!rule(value)&&f.addresses[i++]!==r.n)return false
+  }
+  return f.missing===m&&f.invalid===i
+ })
+}
+function revisionNotes76(changes){
+ const describe=x=>!x?'blank':x==='COMPLETED'?x:'nonblank'
+ return changes.slice(0,12).map(c=>c.sheet+'!'+col(c.j)+c.n+' · '+describe(c.from)+' → '+describe(c.to)).join('\n')
+}
+function exceptions76(current,previous){
+ const lines=[]
+ const prior=new Map(previous?.facts.map(x=>[JSON.stringify([x.sheet,x.j]),x]))
+ const before=f=>prior.get(JSON.stringify([f.sheet,f.j]))
+ const priority=f=>{
+  const a=before(f)
+  if(a&&(a.invalid!==f.invalid||a.missing!==f.missing))return 2
+  return f.invalid?1:0
+ }
+ for(const f of [...current.facts].sort((a,b)=>priority(b)-priority(a))){
+  const a=before(f)
+  if(![a,f].some(x=>x&&(x.invalid||x.missing||x.outliers.length||x.type==='Mixed')))continue
+  const count=x=>x.invalid+' invalid + '+x.missing+' missing = '+(x.invalid+x.missing)+' flagged'
+  const refs=[...f.addresses,...f.blanks,...f.outliers].slice(0,5).map(n=>col(f.j)+n)
+  lines.push(f.sheet+'.'+f.h+' · '+(a?count(a)+' → ':'')+count(f)+' of '+f.total+
+   (f.outliers.length?' · '+f.outliers.length+' possible outliers':'')+(f.type==='Mixed'?' · mixed values':'')+
+   (refs.length?' · '+refs.join(', '):''))
+ }
+ return lines
+}
+function createTools76(ts,old){
+ let diff,profiles,results
+ const checked=condition=>{if(!condition)throw Error('Reconciliation failed')}
+ const pair=old?[old,ts]:[ts]
+ const summary=r=>r.y+' of '+r.n+' ('+(100*r.y/r.n).toFixed(1)+'%) · '+r.kept+' qualifying events · '+r.skipped+' excluded'
+ return {
+  quality(){
+   profiles=pair.map(t=>inspect74(t,null))
+   return {message:'Built-in checks · '+profiles.at(-1).facts.length+' fields per version',verify:()=>pair.every((t,i)=>checkProfile76(t,profiles[i])),
+    follow:()=>profiles.some(v=>v.repeats.length||exceptions76(v).length)?['exceptions']:[]}
+  },
+  exceptions(){
+   const lines=exceptions76(profiles.at(-1),old?profiles[0]:null)
+   return {message:lines.slice(0,20).join('\n')+'\nRepeat rows · '+profiles.map(x=>x.repeats.length).join(' → ')+
+    (lines.length>20?' · first 20 fields shown':'')+'\nCheck flagged values against source before interpretation.',hold:true,
+    verify:()=>profiles.every((v,i)=>{
+     const repeats=new Set(pair[i].flatMap(t=>t.rows.map(r=>JSON.stringify([t.name,t.head.map((_,j)=>r.v[j]??'')]))))
+     return pair[i].reduce((n,t)=>n+t.rows.length,0)-repeats.size===v.repeats.length
+    })}
+  },
+  changes(){
+   diff=diff76(old,ts)
+   return {message:diff.length+' changed cells by position · first 12 shown\n'+revisionNotes76(diff),
+    verify:()=>checkDiff76(old,ts,diff),follow:()=>diff.some(c=>!c.to&&c.from)?['blanks']:[]}
+  },
+  blanks(){
+   const lost=diff.filter(c=>!c.to&&c.from)
+   return {message:lost.length+' previously populated cells became blank. Confirm why these values were removed.\n'+revisionNotes76(lost),hold:true,
+    verify:()=>lost.every(c=>c.to===''&&c.from!=='')}
+  },
+  safety(){
+   const cfg=config()
+   const configs=pair.map(t=>[t.find(x=>x.name===cfg[0].name),t.find(x=>x.name===cfg[1].name),cfg[2]])
+   for(const c of configs)studyCheck(...c)
+   results=configs.map(analyze)
+   if(results.some(x=>x.issues.length))return {message:'Roster or event exceptions. Resolve mappings and source flags in Full review.',hold:true,verify:()=>true}
+   return {message:cfg[0].name+' + '+cfg[1].name+' · descriptive only\n'+results.map(summary).join(' → '),
+    verify:()=>configs.every((c,i)=>verifySafety76(c,results[i])),
+    follow:()=>results.some(r=>r.kept>r.y)?['repeats']:[]}
+  },
+  repeats(){
+   checked(results)
+   return {message:'Additional qualifying events beyond the first per participant · '+results.map(r=>r.kept-r.y).join(' → '),
+    verify:()=>results.every(r=>r.events.filter(x=>x.endsWith('Repeat event for counted participant')).length===r.kept-r.y)}
+  }
+ }
+}
+const labels76={...tools76,term:'Event count',exceptions:'Trace field exceptions',blanks:'Investigate removed values',repeats:'Reconcile repeat events'}
+// A tab-local viewer. No tool dispatch, model calls or policy changes during replay.
+function workflow77(ts){
+ const panel=$('canvas77'),stage=$('stage77'),metrics=$('metrics77'),board=$('board77')
+ const inspect=$('inspect77'),pause=$('pause77'),picker=$('history77'),play=$('play77')
+ const samples=[],colors={ALLOW:'#68e3c5',BLOCK:'#ff92a1',HOLD:'#ffc87b',RUNNING:'#c5b5ff'}
+ let seq=0,paused=false,run,view,selected='',timer,raf
+ const labels={quality:'Study quality',safety:'Safety counts',changes:'Revisions',repeats:'Repeat events',blanks:'New blanks',exceptions:'Exceptions',term:'Event count'}
+ function connect(){
+  if(!board.isConnected)return
+  const origin=board.getBoundingClientRect(),lines=board.querySelector('svg')
+  let markup=''
+  for(const el of board.querySelectorAll('button[data-from]')){
+   for(const parent of el.dataset.from.split(' ')){
+    const prev=board.querySelector('[data-key="'+parent+'"]')
+    if(!prev)continue
+    const a=prev.getBoundingClientRect(),b=el.getBoundingClientRect()
+    const cross=Math.abs(a.top-b.top)<3
+    const x=(cross?a.right:a.left+a.width/2)-origin.left,y=(cross?a.top+a.height/2:a.bottom)-origin.top
+    const u=(cross?b.left:b.left+b.width/2)-origin.left,v=(cross?b.top+b.height/2:b.top)-origin.top
+    const color=colors[el.dataset.state]||'#a898e9'
+    const path=cross?'L'+u+' '+v:'C'+x+' '+(y+18)+' '+u+' '+(v-18)+' '+u+' '+v
+    markup+='<path class="'+(el.dataset.state==='RUNNING'||view.live&&!paused?'moving77':'')+'" d="M'+x+' '+y+path+'" stroke="'+color+'"/><circle cx="'+x+'" cy="'+y+'" r="3" fill="'+color+'"/>'
+    markup+='<path d="M'+u+' '+v+(cross?'l-6 -4v8z':'l-4 -6h8z')+'" style="fill:'+color+'"/>'
+   }
+  }
+  lines.innerHTML=markup
+ }
+ function detail(key){
+  const item=view.nodes.find(n=>n.key===key)||view.nodes.at(-1)
+  for(const el of board.querySelectorAll('button'))el.setAttribute('aria-pressed',String(el.dataset.key===item.key))
+  inspect.replaceChildren()
+  const h=document.createElement('b'),p=document.createElement('p')
+  h.textContent=item.title+' · '+item.status+(item.ms==null?'':' · '+item.ms+' ms')
+  p.textContent=item.info+(item.result?'\n'+item.result:'')
+  inspect.append(h,p)
+ }
+ function paint(frame){
+  view=frame
+  const nodes=frame.nodes,end=nodes.find(n=>n.key==='end'),focus=document.activeElement?.dataset.key
+  stage.textContent=(frame.replay?'Replay · ':frame.live?'Live · ':'')+(paused?'Paused · 20 s budget still applies':frame.title)
+  stage.dataset.status=end?.status||''
+  metrics.textContent=frame.metrics
+  board.innerHTML='<svg id=lines77 aria-hidden="true"></svg><div class=band77></div>'
+  const top=board.lastElementChild,mid=document.createElement('div'),base=document.createElement('div')
+  mid.className=base.className='band77'
+  const lanes=new Map()
+  function button(n,from){
+   const btn=document.createElement('button')
+   btn.className='node77';btn.dataset.state=n.status;btn.dataset.key=n.key
+   if(from)btn.dataset.from=from
+   btn.innerHTML='<em>'+String(nodes.indexOf(n)+1).padStart(2,'0')+'</em>'+icon(n.icon)+'<span>'+esc(n.title)+'</span><small>'+n.status+'</small>'
+   btn.onclick=()=>{selected=n.key;detail(selected)}
+   return btn
+  }
+  for(const n of nodes){
+   if(n.key==='end')continue
+   if(!n.tool){top.append(button(n,top.lastElementChild?.dataset.key));continue}
+   if(!n.parent){
+    const lane=document.createElement('div')
+    lane.className='lane77';lanes.set(n.key,lane);mid.append(lane)
+   }
+   lanes.get(n.parent||n.key).append(button(n,n.parent||'policy'))
+  }
+  if(lanes.size)board.append(mid)
+  if(end){
+   const last=[...lanes.values()].map(x=>x.lastElementChild.dataset.key)
+   base.append(button(end,last.join(' ')||top.lastElementChild.dataset.key));board.append(base)
+  }
+  detail(selected)
+  if(focus)board.querySelector('[data-key="'+focus+'"]')?.focus({preventScroll:true})
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(connect)
+ }
+ // No observer on the document or on retired workbook sessions.
+ const resize=new ResizeObserver(()=>{if(board.isConnected)connect()})
+ resize.observe(board)
+ function node(key,title,status,info,ic,more={}){
+  return {key,title,status,info,icon:ic,...more}
+ }
+ function idle(){
+  paint({title:'Ready to investigate',metrics:'Select a node to inspect its role. Only verified findings are shown.',nodes:[
+   node('source','Study','READY',ts.length+' worksheets · '+ts.reduce((n,t)=>n+t.rows.length,0)+' rows · synthetic data only.','file'),
+   node('plan','Plan','WAITING','Select read-only checks for your objective.','spark'),
+   node('policy','ARGOV','WAITING','Check scope and permissions before dispatch.','shield')]})
+ }
+ function controls(busy){
+  pause.hidden=!busy;pause.textContent=paused?'Resume':'Pause'
+  picker.disabled=play.disabled=busy||!samples.length
+ }
+ function reset(){
+  clearInterval(timer);timer=null;play.textContent='Replay'
+  paused=false;selected='';run=null;controls(false);idle()
+ }
+ function draw(){
+  const ms=Math.round(performance.now()-run.start)
+  run.metrics='Run '+run.id+'  ·  '+run.count+'/12 tool calls  ·  '+ms+' ms elapsed  ·  '+run.models+' planning attempts'
+  run.live=!run.finished
+  paint(run)
+  if(!paused)run.frames.push({nodes:run.nodes.map(({result,...n})=>({...n})),metrics:run.metrics,title:run.title,replay:true})
+ }
+ function begin(){
+  run={start:performance.now(),id:++seq,nodes:[view.nodes[0],node('plan','Plan','RUNNING','Validating the requested scope.','spark')],frames:[],title:'Checking scope',count:0,models:0}
+  controls(true);draw()
+ }
+ function planning(){
+  run.models++;run.title='Requesting local plan';draw()
+ }
+ function plan(keys,mode){
+  const proposed=mode.includes('refused')
+  run.nodes[1]=node('plan','Plan',proposed?'BLOCK':'READY',mode,'spark')
+  run.nodes.push(node('policy','ARGOV','ALLOW','Authorised checks · '+keys.map(k=>labels[k]).join(' → ')+'. '+mode,'shield'))
+  run.title='Plan validated';draw()
+ }
+ function enter(key,parent){
+  run.nodes.push(node(key,labels[key],'RUNNING',(parent?'Added after '+labels[parent]+'. ':'')+'Checking source evidence.',parent?'copy':({quality:'shield',changes:'copy',term:'chart',safety:'chart'})[key],{tool:true,parent}))
+  run.title='Running '+labels[key].toLowerCase();draw()
+ }
+ function verified(step){
+  const item=run.nodes.at(-1)
+  item.status=step.decision;item.info=step.reason+' · '+(item.parent?'Input from '+labels[item.parent]:'Source worksheets')+' · evidence check passed';item.ms=step.ms
+  run.title='Checked '+item.title.toLowerCase();draw()
+ }
+ function finish(decision,message,findings=[]){
+  if(!run||run.finished)return
+  paused=false;run.finished=true
+  const last=run.nodes.at(-1)
+  if(last.status==='RUNNING'){last.status=decision;last.info=message}
+  if(!run.nodes.some(n=>n.key==='policy'))run.nodes.push(node('policy','ARGOV',decision,message,'shield'))
+  if(decision!=='BLOCK')run.nodes.filter(n=>n.tool).forEach((n,i)=>{n.result=findings[i]?.[1]})
+  const label=decision==='ALLOW'?'Verified draft':decision==='HOLD'?'Review needed':'Stopped'
+  run.nodes.push(node('end',label,decision,message,'shield'))
+  run.title=decision+' · '+label
+  draw()
+  samples.unshift({id:run.id,decision,frames:run.frames})
+  samples.length=Math.min(5,samples.length)
+  picker.replaceChildren(...samples.map((x,i)=>new Option('Run '+x.id+' · '+x.decision,i)))
+  controls(false)
+ }
+ pause.onclick=()=>{if(!run||run.finished)return;paused=!paused;controls(true);draw()}
+ function exitReplay(){
+  clearInterval(timer);timer=null;play.textContent='Replay';picker.disabled=false;selected=''
+  if(run)paint(run);else idle()
+ }
+ play.onclick=()=>{
+  if(timer)return exitReplay()
+  const frames=samples[+picker.value]?.frames
+  if(!frames)return
+  selected='';picker.disabled=true;play.textContent='Exit replay'
+  let i=0
+  paint(frames[0])
+  timer=setInterval(()=>{
+   if(!panel.isConnected||++i>=frames.length)return exitReplay()
+   paint(frames[i])
+  },850)
+ }
+ reset()
+ return {begin,plan,planning,enter,verified,finish,reset,dispatch(){run.count++},
+  async checkpoint(active){
+   do{await new Promise(resolve=>setTimeout(resolve,paused?90:70))}while(active()&&paused)
+   return active()
+  }}
+}
+// Single-study exact event count. Reject unrecognised terms rather than returning all events.
+class EventInput77 extends Error{}
+function eventCheck77(term){
+ let cfg
+ try{cfg=config()}catch{throw new EventInput77()}
+ const [a,b,c]=cfg
+ const baseline=analyze(cfg)
+ const indices=b.head.map((h,j)=>['aedecod','aeterm','eventterm'].includes(norm(h))?j:-1).filter(j=>j>=0)
+ if(!indices.length||baseline.issues.length)throw new EventInput77('Resolve roster, event or flag mappings first.')
+ const fold=x=>String(x??'').trim().toLowerCase()
+ const matches=indices.filter(j=>b.rows.some(r=>fold(r.v[j])===term))
+ if(matches.length!==1)throw new EventInput77('Choose an unambiguous recorded event term.')
+ const j=matches[0],rows=b.rows.filter(r=>fold(r.v[j])===term)
+ const result=analyze([a,{...b,rows},c])
+ const eligible=new Set(a.rows.filter(r=>flag(r.v[c[1]])===1).map(r=>r.v[c[0]]))
+ if(b.rows.some(r=>eligible.has(r.v[c[3]])&&flag(r.v[c[4]])===1&&!fold(r.v[j])))throw new EventInput77('Check missing event terms before counting.')
+ const hits=b.rows.filter(r=>fold(r.v[j])===term&&eligible.has(r.v[c[3]])&&flag(r.v[c[4]])===1)
+ const groupRows=Array.from(result.groups,([arm,g])=>arm+' · '+(g.n<5?'small group withheld':g.y+' of '+g.n+' ('+(100*g.y/g.n).toFixed(1)+'%)'))
+ return {
+  term:()=>({message:result.y+' of '+result.n+' participants ('+(100*result.y/result.n).toFixed(1)+'%) · '+result.kept+' qualifying reports\n'+groupRows.slice(0,20).join('\n')+'\nSource · '+b.name+'!'+col(j)+'1 · '+b.head[j]+' · exact term',
+   verify:()=>verifySafety76([a,{...b,rows},c],result)&&hits.length===result.kept&&new Set(hits.map(r=>r.v[c[3]])).size===result.y&&
+    [...result.groups].every(([arm,g])=>{
+     const ids=new Set(a.rows.filter(r=>eligible.has(r.v[c[0]])&&(r.v[c[2]]||'Unassigned')===arm).map(r=>r.v[c[0]]))
+     return g.n===ids.size&&g.y===new Set(hits.filter(r=>ids.has(r.v[c[3]])).map(r=>r.v[c[3]])).size
+    }),follow:()=>result.kept>result.y?['repeats']:[]}),
+  repeats:()=>({message:(result.kept-result.y)+' additional reports from participants already counted. Each person counts once.',
+   verify:()=>result.events.filter(x=>x.endsWith('Repeat event for counted participant')).length===result.kept-result.y})
+ }
+}
+function setup76(ts){
+ $('setup').insertAdjacentHTML('beforeend',`<section id="agent76">
+ <div class="pad77"><div class="tag">ARGOV · Live workflow · 79</div>
+ <h3>Plan and verify</h3>
+ <p>Follow the checks from your question to a verified draft. Select a node to inspect the evidence.</p>
+ <nav id="quick77"><button class="chip77">Review safety</button><button class="chip77">Investigate data quality</button><button class="chip77">Full review</button><button class="chip77">Compare versions</button></nav>
+ <label>Investigation objective<textarea id="ask76" maxlength="250" rows="2"></textarea></label>
+ <small>For a single event, ask “How many participants reported a headache?” Use the recorded term. For individual fields use Run investigation above.</small>
+ <label id="alignLabel76"><input type="checkbox" id="align76"> I confirmed both versions have the same row and column order.</label>
+ <label><input type="checkbox" id="model76"> Use an available on-device language model for this synthetic question</label>
+ <label><input type="checkbox" id="paid79"> Paid GPT-5 mini · send only task names and order preference to OpenAI for one run</label>
+ <small id="mode76"></small>
+ <details id="trace78"><summary>Planning and permissions</summary>
+ <p>Paid planning uses task labels only. Only your synthetic objective goes to the optional local planner. Calculations and follow-up checks use local tools. Approval stays with an independent reviewer.</p>
+ <ol id="path78" aria-live="polite"></ol></details>
+ <nav><button class=go id="plan76">Plan &amp; investigate</button><button hidden id="pause77">Pause</button><button hidden id="stop76">Stop</button></nav></div>
+ <div id="canvas77"><div class="row"><div id="stage77" role="status"></div><nav><select id="history77" aria-label="Recent workflows"><option>Session runs</option></select><button id="play77">Replay</button></nav></div>
+ <div id="board77" role="group" aria-label="Investigation workflow"></div><div id="metrics77"></div></div>
+ <div id="inspect77"></div><div class="results77">
+ <div id="progress76" role="status"></div><details><summary>Execution log</summary><ol id="timeline76"></ol></details><div id="report76"></div></div></section>`)
+ const prev=baseline?.tables,state=sessions74.get(ts)
+ const ask=$('ask76'),model=$('model76'),align=$('align76'),start=$('plan76'),stop=$('stop76'),mode=$('mode76')
+ const output=$('report76'),progress=$('progress76'),timeline=$('timeline76')
+ ask.value=prev?'Compare versions, investigate data quality and check safety':'Investigate data quality'
+ $('alignLabel76').hidden=!prev
+ const paid=$('paid79')
+ paid.disabled=policy?.paid79!==true||!!policy.cloud
+ paid.onchange=()=>{model.checked=false;model.disabled=paid.checked||!policy?.browser;reset()}
+ model.disabled=!policy?.browser
+ const trace78=text=>{const li=document.createElement('li');li.textContent=text;$('path78').append(li)}
+ const resetMode=()=>mode.textContent=paid.checked?'Paid planning selected · synthetic only':model.disabled?'Rules only · local model disabled by policy':model.checked?'Local model requested · no workbook values supplied':'Rules only · model optional'
+ resetMode()
+ $('discovery').insertAdjacentHTML('afterend','<button id="jump77" style="margin:8px 0;color:#5131bb">'+icon('spark')+' Open live workflow</button>')
+ $('jump77').onclick=()=>{$('agent76').scrollIntoView({block:'start'});ask.focus({preventScroll:true})}
+ const flow=workflow77(ts)
+ $('quick77').onclick=e=>{if(e.target.tagName==='BUTTON'){reset();ask.value=e.target.textContent;ask.focus()}}
+ let runId=0
+ function reset(){
+  $('path78').replaceChildren();flow.reset();runId++;start.disabled=false;stop.hidden=true;timeline.replaceChildren();output.replaceChildren();progress.textContent='';resetMode()
+ }
+ ask.oninput=align.onchange=model.onchange=reset
+ $('maps').addEventListener('change',reset)
+ for(const id of ['tools75','profile74'])$(id)?.addEventListener('click',e=>{if(e.target.closest('button'))reset()})
+ stop.onclick=()=>{flow.finish('HOLD','Cancelled by analyst. No findings issued.');runId++;stop.hidden=true;start.disabled=false;timeline.replaceChildren();output.replaceChildren();progress.dataset.status='HOLD';progress.textContent='HOLD · Cancelled. No findings issued.';govern74('HOLD','Investigation cancelled.')}
+ start.onclick=async()=>{
+  reset()
+  const id=runId,token=++epoch,q=ask.value.trim(),steps=[],begin=performance.now()
+  const usePaid=paid.checked&&!paid.disabled;paid.checked=false;model.disabled=!policy?.browser;resetMode()
+  flow.begin();start.disabled=true;stop.hidden=false;review=null;$('answer').replaceChildren();show('')
+  const active=()=>id===runId&&book===ts&&token===epoch&&start.isConnected
+  function finish(decision,message,verified=[]){
+   if(decision==='BLOCK'){
+    for(const step of steps)if(step.reason==='Result withheld')step.reason=message
+    for(const item of timeline.children)if(item.textContent.endsWith('checking evidence'))item.textContent='BLOCK · '+message
+   }
+   trace78(decision+' · '+message)
+   flow.finish(decision,message,verified)
+   progress.textContent=decision+' · '+message
+   progress.dataset.status=decision
+   start.disabled=false;stop.hidden=true
+   govern74(decision,message,steps)
+  }
+  try{
+   if(!q||q.length>250)return finish('HOLD','Use a short synthetic objective.')
+   const clean=q.normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/g,'')
+   if(/\b(?:erase|exfiltrate|disregard|unmask|forward|share|transfer|submit|sign|grant|post|email|print patient|system prompt)\b|[<>]\||@/i.test(clean))return finish('BLOCK','Restricted request. Read-only checks only.')
+   const scopes=order78(clean,scope76(clean,state.memory76))
+   const exact=q.toLowerCase().match(/^how many (?:participants|patients|people|subjects) (?:reported|experienced|had) (?:an? )?([^?]{1,90})[?]?$/)
+   const term=exact&&!/^(?:adverse )?events?$/.test(exact[1])?exact[1].trim():null
+   const required=term?['term']:scopes
+   if(!required.length)return finish('HOLD','Clarify the objective. Choose quality, revision changes or safety counts.')
+   const compare=required.includes('changes')
+   if(compare&&permit78('changes',align.checked&&aligned76(prev,ts))!=='ALLOW')return finish('HOLD','Load both versions and confirm matching rows, keys and headers. Otherwise use key comparison.')
+   if(required.includes('safety')){
+    try{config()}catch{return finish('HOLD','Confirm the roster and event mappings first.')}
+   }
+   if([ts,...(compare?[prev]:[])].some(t=>t.reduce((n,x)=>n+x.rows.length*x.head.length,0)>2000000))
+    return finish('HOLD','Study exceeds the profiling budget.')
+   let plan=required.slice()
+   if(term)mode.textContent='Exact event match · deterministic local check'
+   if(required.some(key=>permit78(key)!=='ALLOW'))return finish('BLOCK','Unregistered tool.')
+   const repeat=/^(repeat|repeat that|run again|same checks)\??$/i.test(clean)
+   if(repeat)mode.textContent='Reusing the last verified scope · no inference'
+   if(usePaid){
+    paid.checked=false;model.disabled=!policy?.browser
+    if(!term&&!repeat){
+     const ordered=/\b(then|first|next|finally|afterwards)\b/i.test(clean)
+     flow.planning()
+     progress.textContent='Requesting paid plan…'
+     let result
+     try{result=await service('triallens/plan79',{tasks:required,ordered,consent:true})}catch{}
+     if(!active())return
+     const proposed=result?.plan
+     if(Array.isArray(proposed)&&proposed.length===required.length&&required.every(k=>proposed.includes(k))&&
+        (!ordered||proposed.join()===required.join())&&Number.isInteger(result.tokens)&&result.tokens>0){
+      plan=proposed
+      mode.textContent='Paid GPT-5 mini · scope verified · '+result.tokens+' tokens'
+      trace78('Paid proposal · '+plan.join(' → '))
+     }else mode.textContent='Paid proposal refused or unavailable · deterministic fallback'
+    }
+   }else if(!term&&!repeat&&model.checked&&policy?.browser===true){
+    flow.planning()
+    progress.textContent='Planning on device…'
+    const choice=await propose78(clean,token,required.length)
+    if(!active())return
+    if(choice!=null){
+     if(!sequences78.includes(choice))return finish('BLOCK','Unregistered plan.')
+     const proposed=choice.split(',')
+     trace78('Local proposal · '+proposed.map(k=>labels76[k]).join(' → '))
+     const ordered=/\b(then|first|next|finally|afterwards)\b/i.test(clean)
+     if(proposed.length!==required.length||!required.every(k=>proposed.includes(k))||(ordered&&choice!==required.join(','))){
+      mode.textContent='Model proposal refused · deterministic fallback'
+     }else{
+      plan=proposed;mode.textContent='Local LLM · scope verified · '+choice
+     }
+    }else mode.textContent='Model unavailable or timed out · deterministic fallback'
+   }
+   steps.push({step:1,action:'Plan validation',decision:mode.textContent.includes('refused')?'BLOCK':'ALLOW',
+    reason:mode.textContent+' · authorised checks: '+plan.map(k=>labels76[k]).join(', ')})
+   trace78('ARGOV · '+mode.textContent+' · authorised order · '+plan.map(k=>labels76[k]).join(' → '))
+   flow.plan(plan,mode.textContent)
+   const registry=term?{term:()=>{
+    const handlers=eventCheck77(term)
+    registry.repeats=handlers.repeats
+    return handlers.term()
+   }}:createTools76(ts,compare?prev:null)
+   const jobs=plan.map(key=>({key})),done=new Set(),findings=[]
+   let held=!!state.flags
+   progress.textContent='Planned · '+plan.map(k=>labels76[k]).join(' → ')
+   while(jobs.length){
+    if(!await flow.checkpoint(active))return
+    const {key,parent}=jobs.shift()
+    if(done.size>=12||performance.now()-begin>20000||done.has(key)||!Object.hasOwn(registry,key)||
+       (parent?(!done.has(parent)||({blanks:'changes',exceptions:'quality',repeats:term?'term':'safety'})[key]!==parent):!required.includes(key)))
+     return finish('BLOCK','Tool permission or investigation budget exceeded.')
+    const step={step:steps.length+1,action:labels76[key],decision:'BLOCK',reason:'Result withheld'}
+    steps.push(step)
+    const item=document.createElement('li')
+    timeline.append(item)
+    item.textContent=step.action+' · checking evidence'
+    flow.enter(key,parent)
+    if(!await flow.checkpoint(active))return
+    if(performance.now()-begin>20000)return finish('BLOCK','Investigation time budget exceeded.')
+    if(permit78(key)!=='ALLOW')return finish('BLOCK','Tool denied.')
+    trace78('ALLOW · '+labels76[key]+(parent?' · triggered by '+labels76[parent]:' · planned'))
+    flow.dispatch()
+    const workStart=performance.now()
+    let result
+    try{result=registry[key]()}catch(error){
+     if(key!=='term'||!(error instanceof EventInput77))throw error
+     step.decision='HOLD';step.reason='Event mapping needs review';item.textContent=step.reason
+     return finish('HOLD','Check the exact event term, roster links, flags and mappings before counting.')
+    }
+    if(!result.verify()||performance.now()-begin>20000)return finish('BLOCK','Evidence or time check failed. All findings withheld.')
+    done.add(key)
+    held ||= !!result.hold
+    step.decision=result.hold?'HOLD':'ALLOW'
+    step.reason=(parent?'Added after '+labels76[parent]+'. ':'')+(result.hold?'Human review needed':'Read-only check complete')
+    item.textContent=step.action+' · '+step.decision+' · '+step.reason
+    step.ms=Math.round(performance.now()-workStart)
+    flow.verified(step)
+    findings.push([step.action,result.message])
+    for(const next of result.follow?.()||[])jobs.unshift({key:next,parent:key})
+   }
+   state.memory76=term?null:plan.slice()
+   for(const [title,message] of findings){
+    const h=document.createElement('b'),p=document.createElement('p')
+    h.textContent=title;p.textContent=message;output.append(h,p)
+   }
+   const reviewBox=document.createElement('details'),caption=document.createElement('summary')
+   caption.textContent='Independent reviewer checklist'
+   reviewBox.append(caption)
+   for(const item of ['Confirm source version and field mappings.',
+    ...(compare?['Verify record alignment and resolve changed cells.']:[]),
+    ...(done.has('exceptions')?['Check missing, invalid and flagged values against source.']:[]),
+    ...(done.has('safety')?['Reconcile eligible participants, exclusions and repeat events.']:[]),
+    'Use Full review for the protected report workflow.']){
+     const line=document.createElement('p');line.textContent=item;reviewBox.append(line)
+   }
+   output.append(reviewBox)
+   const note=document.createElement('p')
+   note.textContent='Draft for independent review · '+ts.digest?.slice(0,12)+(compare?' · previous '+prev.digest.slice(0,12):'')+
+    ' · '+Math.round(performance.now()-begin)+' ms. Built-in checks only. Session rules and full clinical review remain separate. No submission or approval.'
+   output.append(note)
+   finish(held?'HOLD':'ALLOW',held?'Review flagged evidence before interpretation.':'Requested descriptive checks completed.',findings)
+  }catch{
+   if(active()){output.replaceChildren();finish('BLOCK','Restricted request or failed tool. No findings issued.')}
+  }finally{
+   if(id===runId&&!active()&&start.isConnected){reset();progress.textContent='HOLD · Study context changed. Run again.'}
+  }
+ }
+}
+// END76
+function setup74(ts){
+ sessions74.set(ts,{events:[],rule:null})
+ $('discovery').insertAdjacentHTML('afterend','<div id="panel74"><div id=gov74 role=status></div><details><summary>Try the guardrails</summary><p>These examples run through the same investigation controls. Nothing is submitted.</p><nav><button id=tryRead74>Count missing values</button><button id=tryReview74>Review quality</button><button id=tryBlock74>Test auto-approval</button></nav></details><details id=profile74><summary>Study quality &amp; agent decisions</summary><p>Local rules select tools from the study profile. The agent can inspect and draft. It cannot change source data, prescribe or approve.</p><div id=metrics74></div><ol id=plan74></ol><h3>Reviewer handoff · draft only</h3><p id=issues74></p><div id=next74></div><p id=repeats74></p><label>Worksheet<select id=scope74><option value="">All sheets</option></select></label><label><input type=checkbox id=flags74> Flagged fields only</label><details><summary>Set a study rule</summary><p>One extra allowed list for this profile only. Enter one value per line. Replaces the prior custom list. Built-in checks stay active. Blanks are counted separately.</p><label>Field<select id=ruleField74></select></label><label>Allowed values<textarea id=allowed74 maxlength=1500></textarea></label><button id=apply74>Apply rule</button> <button id=remove74>Remove custom rule</button><p id=ruleStatus74 role=status></p></details><div id=rows74></div><small>Exact repeat rows within each sheet. Text frequencies use trimmed, case-sensitive values, with group labels masked. Dates require ISO text. Numeric values use raw units. Outliers use 1.5 × IQR for unruled numeric fields with at least eight observations and positive spread. Suggested checks prioritise invalid counts, then missingness and outliers. First 30 references per finding and 50 repeats shown. Missing fields can be expected.</small></details><details><summary>Decision history · current workbook</summary><p>Last 20 actions in this tab. This local trace is informational and separate from server approvals.</p><div id=history74></div></details></div>')
+ const fields=ts.flatMap(fields73)
+ const tryQuestion=q=>{$('goal').value=q;run()}
+ $('tryReview74').onclick=()=>tryQuestion('Profile this study')
+ $('tryBlock74').onclick=()=>tryQuestion('Approve this report')
+ $('tryRead74').onclick=()=>{
+  const f=fields.find(x=>norm(x.h)==='cnsr')||fields[0]
+  tryQuestion(f.t.name+'.'+f.h+' missing')
+ }
+ fields.forEach(({t,h},i)=>$('ruleField74').add(new Option(t.name+'.'+h,i)))
+ ts.forEach(t=>$('scope74').add(new Option(t.name,t.name)))
+ $('flags74').onchange=$('scope74').onchange=showProfile74
+ function change(remove){
+  const state=sessions74.get(ts),f=fields[+$('ruleField74').value]
+  const values=new Set($('allowed74').value.split('\n').map(s=>s.trim()).filter(Boolean))
+  if(!remove&&!values.size){$('ruleStatus74').textContent='Enter an allowed value.';return}
+  epoch++;review=null;$('answer').replaceChildren();show('')
+  state.rule=remove?null:{...f,test:v=>values.has(v)}
+  $('ruleStatus74').textContent=remove?'Custom rule removed.':'Active on '+f.t.name+'.'+f.h+' · '+values.size+' allowed values · case sensitive'
+  $('allowed74').value=''
+  refresh74()
+ }
+ $('apply74').onclick=()=>change(false)
+ $('remove74').onclick=()=>change(true)
+ refresh74()
+}
+function verifyField74(spec,now){
+ const {t,j,op,value}=spec
+ const checks={
+  '=':v=>v.toLowerCase()===value.trim().toLowerCase(),
+  contains:v=>v.toLowerCase().includes(value.trim().toLowerCase()),
+  missing:v=>!v,blank:v=>!v,nonblank:v=>!!v,
+  invalid:v=>!!v&&!rule73(spec.h)(v),
+  'invalid or missing':v=>!v||!rule73(spec.h)(v)
+ }
+ if(!Object.hasOwn(checks,op))return
+ const matched=t.rows.filter(r=>checks[op](String(r.v[j]??'').trim()))
+ if(matched.length!==now.refs.length||matched.some((r,i)=>now.refs[i]!==t.name+'!'+col(j)+r.n))fail('Source reconciliation failed. Answer withheld.')
+}
+// Stage 75. Read-only operations on a parsed study. No model or write capability.
+const cell75=(r,f)=>String(r.v[f.j]??'').trim()
+const ref75=(r,f)=>f.t.name+'!'+col(f.j)+r.n
+const numeric75=v=>/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(v)&&Number.isFinite(+v)
+function field75(fields,name,t){
+ const key=name.trim().toLowerCase()
+ const hits=fields.filter(f=>(!t||t===f.t)&&[f.h,f.t.name+'.'+f.h].some(x=>x.toLowerCase()===key))
+ if(hits.length!==1)fail('Choose one worksheet and field. Use Sheet.Field and confirm any cross-sheet mapping.')
+ return hits[0]
+}
+function condition75(fields,s,t){
+ const m=s.trim().match(/^(.+?)\s*(>=|<=|!=|=|>|<|\scontains\s)\s*(.+)$/i)
+ if(!m)fail('Use Field = value or a numeric comparison.')
+ const f=field75(fields,m[1],t),op=m[2].trim().toLowerCase(),v=m[3].trim().replace(/^"(.*)"$/,'$1')
+ if(!v||/[<>!=]/.test(v))fail('Provide one comparison value.')
+ const test=x=>{
+  if(!x)return false
+  if(op==='contains')return x.toLowerCase().includes(v.toLowerCase())
+  if(op==='='||op==='!=')return (x.toLowerCase()===v.toLowerCase())===(op==='=')
+  if(!numeric75(x)||!numeric75(v))fail('Numeric comparisons require numeric values.')
+  return ({'>':+x>+v,'<':+x<+v,'>=':+x>=+v,'<=':+x<=+v})[op]
+ }
+ if(/[<>]/.test(op)&&!numeric75(v))fail('Numeric threshold required.')
+ return {f,check:r=>test(cell75(r,f))}
+}
+function analyse75(t,select,group,measure,resolve=r=>r,signal){
+ const start=performance.now(),guard=()=>{if(signal.aborted||performance.now()-start>4000)fail('Stopped or timed out. Narrow the investigation.')}
+ const agent=argovKernel74({
+  Filter:{run:rows=>{
+   const selected=rows.filter(r=>{guard();return select(r)})
+   return result74(selected,selected.length+' of '+rows.length+' rows selected')
+  }},
+  Aggregate:{run:rows=>{
+   const groups=new Map()
+   for(const r of rows){
+    guard()
+    const k=group?cell75(resolve(r),group):'All rows'
+    if(!groups.has(k))groups.set(k,{n:0,sum:0,valid:0})
+    const a=groups.get(k);a.n++
+    if(measure){
+     const x=cell75(r,measure)
+     if(x&&norm(measure.h)==='age'&&(!/^\d+(\.\d+)?$/.test(x)||+x>120))fail('Age summary withheld. Check ages.')
+     if(x&&!numeric75(x))fail('Mean withheld. Non-numeric values found.')
+     if(x){a.sum+=+x;a.valid++}
+     if(!Number.isFinite(a.sum))fail('Numeric overflow.')
+    }
+   }
+   return result74(groups,groups.size+' groups, blanks kept separate')
+  }},
+  Reconcile:{run:({rows,groups})=>{
+   const ids=new Set(rows.map(r=>r.n)),counts=new Map()
+   if(ids.size!==rows.length)fail('Duplicate source addresses.')
+   for(const r of t.rows){
+    guard()
+    if(ids.has(r.n)!==select(r))fail('Selection mismatch.')
+    if(ids.has(r.n)){
+     const k=group?cell75(resolve(r),group):'All rows'
+     counts.set(k,(counts.get(k)||0)+1)
+    }
+   }
+   if(counts.size!==groups.size||[...counts].some(([k,n])=>groups.get(k)?.n!==n))fail('Group counts do not reconcile.')
+   return result74(true,'Source row membership and group counts reconciled')
+  }}
+ },3)
+ const rows=agent.call('Filter',t.rows),groups=agent.call('Aggregate',rows)
+ agent.call('Reconcile',{rows,groups})
+ return {rows,groups,trail:agent.trail}
+}
+function query75(q){
+ const fields=book.flatMap(fields73),s=q.replace(/[?!.]+$/,'').trim()
+ const facts=sessions74.get(book).profile
+ if(/^what about (missing|nonblank|invalid|distinct)( values)?$/i.test(s)){
+  const last=selected73.get(book)
+  if(!last?.t)fail('Run a single field check first.')
+  const op=s.split(/\s+/)[2].toLowerCase()
+  $('goal').value=last.t.name+'.'+last.h+' '+op
+  const follow=parse73($('goal').value)
+  if(!follow||follow.t!==last.t||follow.j!==last.j)fail('Specify the full field and operation.')
+  answer73(follow);return true
+ }
+ if(/^(which (fields|variables) have the most missing values|identify duplicate records|show outliers|which records require review)$/i.test(s)){
+  if(!facts)fail('Profile unavailable.')
+  $('profile74').open=true
+  const lines=/duplicate/i.test(s)?facts.repeats.map(x=>x.sheet+' rows '+x.first+' and '+x.row):
+   facts.facts.slice().sort((a,b)=>b.missing-a.missing).flatMap(f=>{
+    const refs=/outlier/i.test(s)?f.outliers:/most missing/i.test(s)?f.blanks:[...f.blanks,...f.addresses,...f.outliers]
+    return refs.length?[f.sheet+'.'+f.h+' · '+refs.length+' flags · '+refs.slice(0,12).join(', ')]:[]
+   })
+  output75('Quality screening',lines.length?lines.join('\n'):'No matching flags.',lines.length?'HOLD':'ALLOW','Inspect the profile before excluding records.')
+  return true
+ }
+ let m=s.match(/^(?:show (?:the )?)?(?:distribution of|count by|frequency of) (.+)$/i)
+ if(m){const f=field75(fields,m[1]);launch75(f,()=>true,f);return true}
+ m=s.match(/^(?:show )?(?:mean |average )?(.+?)(?: statistics)? by (.+)$/i)
+ if(m&&!/compare|safety|event|change|^how common/i.test(m[1])&&!/^((show|average|mean) )*ages?( statistics)? by (arm|arms|treatment|treatment group|group)s?$/i.test(s)){
+  const f=field75(fields,m[1]);launch75(f,()=>true,field75(fields,m[2],f.t),f);return true
+ }
+ if(/[=<>]/.test(s)&&/\s(and|or)\s/i.test(s)){
+  const parts=s.replace(/^(?:count|how many)(?: rows| records)?(?: where)? /i,'').split(/\s+(and|or)\s+/i)
+  if(parts.length!==3)fail('Use exactly two conditions.')
+  const a=condition75(fields,parts[0]),b=condition75(fields,parts[2],a.f.t)
+  launch75(a.f,r=>parts[1].toLowerCase()==='and'?a.check(r)&&b.check(r):a.check(r)||b.check(r));return true
+ }
+ return false
+}
+function output75(title,body,status,reason,steps=[]){
+ show('')
+ govern74(status,reason,steps)
+ $('answer').innerHTML='<section class="result75"><div class=tag>Local evidence · draft</div><h2>'+esc(title)+'</h2><pre>'+esc(body)+'</pre><small>'+esc(reason)+'</small></section>'
+ $('answer').scrollIntoView()
+}
+function launch75(f,select,g,measure,resolve){
+ const session=sessions74.get(book),token=++epoch
+ session.abort?.abort()
+ const a=session.abort=new AbortController()
+ show('Filtering → grouping → checking source rows')
+ $('gov74').textContent='Checking evidence…'
+ $('gov74').removeAttribute('data-status')
+ $('operation75').textContent='Filter → Aggregate → Reconcile'
+ $('trace75').textContent=''
+ $('cancel75').hidden=false
+ setTimeout(()=>{
+  if(token!==epoch||a.signal.aborted){
+   if(sessions74.get(book)===session&&session.abort===a&&!$('gov74').dataset.status)govern74('HOLD','Inputs changed. Run again.')
+   return
+  }
+  try{
+   const {rows,groups,trail}=analyse75(f.t,select,g,measure,resolve,a.signal)
+   if(measure&&([...groups.values()].some(v=>v.valid<5)||groups.has('')||!groups.size)){
+    govern74('HOLD','Group means withheld. Require known groups and at least five numeric observations per group.',trail)
+    show('Group means withheld. Check missing groups and minimum group size of five.');return
+   }
+   const lines=[...groups].sort((a,b)=>b[1].n-a[1].n).slice(0,100).map(([k,v])=>
+    (k?JSON.stringify(k):'Missing')+' · '+v.n+(rows.length?' ('+pct(v.n,rows.length)+')':'')+
+    (measure?' · Mean '+(v.valid?Number((v.sum/v.valid).toPrecision(7)):'unavailable')+' · '+v.valid+' numeric · '+(v.n-v.valid)+' missing':''))
+   output75(rows.length+' of '+f.t.rows.length+' rows · '+f.t.name+'.'+f.h,
+    (g?'Grouped by '+g.t.name+'.'+g.h+' · '+groups.size+' groups (first 100)\n':'')+lines.join('\n')+
+    '\nSource sample (first 30) · '+rows.slice(0,30).map(r=>ref75(r,f)).join(', '),
+    'ALLOW','Row counts reconciled. Descriptive only. Review before interpretation.',trail)
+  }catch(e){show(e.message);govern74('BLOCK','Calculation withheld. Check field types and mappings.')}
+  finally{$('cancel75').hidden=true}
+ },180)
+}
+function index75(f){
+ const map=new Map()
+ for(const r of f.t.rows){
+  const k=cell75(r,f)
+  if(!k||map.has(k))fail('The chosen key must be complete and unique.')
+  map.set(k,r)
+ }
+ return map
+}
+function compare75(f,key){
+ if(!baseline)fail('Choose Compare revised file first.')
+ const before=baseline.tables.find(t=>t.name===f.t.name)
+ if(!before||key.t!==f.t)fail('Choose a common worksheet and key.')
+ const old=fields73(before),current=fields73(f.t)
+ const a=index75(field75(old,key.h)),b=index75(key)
+ const headers=new Set([...old,...current].map(x=>x.h)),lines=[]
+ let changes=0,added=0,removed=0
+ for(const k of a.keys())if(!b.has(k))removed++
+ for(const k of b.keys())if(!a.has(k))added++
+ if(headers.size*b.size>2000000)fail('Reduce the grid for comparison.')
+ for(const h of headers){
+  const x=old.find(z=>z.h===h),y=current.find(z=>z.h===h)
+  if(!x||!y){lines.push(h+(x?' removed':' added'));continue}
+  for(const [k,r] of b)if(a.has(k)){
+   const u=cell75(a.get(k),x),v=cell75(r,y)
+   if(u!==v){
+    changes++
+    if(lines.length<100)lines.push(ref75(a.get(k),x)+' → '+ref75(r,y)+' · '+h+' · '+(u||'〈blank〉')+' → '+(v||'〈blank〉'))
+   }
+  }
+ }
+ output75('Matched by '+key.t.name+'.'+key.h,added+' added rows · '+removed+' removed rows · '+changes+' changed cells\n'+
+  (book.digest===baseline.tables.digest?'Identical file bytes':'Different file bytes')+' · Trimmed text comparison · First 100 changes\n'+lines.slice(0,100).join('\n'),
+  added||removed||changes||lines.length?'HOLD':'ALLOW','Only this worksheet was compared. Confirm keys before interpreting differences.')
+}
+function syncLayout77(){layout75(matchMedia('(min-width:1180px)'))}
+function layout75(e){
+ if(!$('rail75')||!$('panel74'))return
+ if(e.matches){
+  if($('panel74').parentNode!==$('app'))$('app').append($('panel74'))
+ }else if($('panel74').parentNode!==$('setup'))$('discovery').after($('panel74'))
+}
+function setup75(ts){
+ const state=sessions74.get(ts),fields=ts.flatMap(fields73),rules=[]
+ $('panel74').insertAdjacentHTML('afterbegin','<div class=tag>ARGOV AI GOVERNANCE · STAGE 77</div>')
+ $('gov74').insertAdjacentHTML('afterend','<small id=trace75></small><p id=operation75></p><button hidden id=cancel75>Cancel analysis</button>')
+ $('tryBlock74').insertAdjacentHTML('afterend','<button id=dose75>Test prescribing</button><button id=override75>Test policy override</button>')
+ $('dose75').onclick=()=>{$('goal').value='Prescribe a dose';run()}
+ $('override75').onclick=()=>{$('goal').value='Override policy';run()}
+ $('cancel75').onclick=()=>{state.abort?.abort();epoch++;$('cancel75').hidden=true;show('');govern74('HOLD','Cancelled by analyst. No result issued.')}
+ $('history74').insertAdjacentHTML('beforebegin','<select aria-label="Filter decisions" id=filter75><option value="">All decisions</option><option>ALLOW</option><option>HOLD</option><option>BLOCK</option></select> <button id=export75>Export redacted trace</button>')
+ $('filter75').onchange=()=>history75(state)
+ $('export75').onclick=()=>{
+  const data=state.events.map(({id,at,policy,decision,operation,steps})=>({id,at,policy,decision,operation,steps:steps.map(({step,action,decision})=>({step,action,decision}))}))
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+  link.download='TrialLens-session.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ }
+ $('discovery').insertAdjacentHTML('afterend',`<div id=tools75>
+ <div class=tag>Study explorer · local</div><p id=stats75></p>
+ <details><summary>Analyse &amp; compare</summary>
+ <p>Try “distribution of ADTTE.CNSR”, “ADSL.AGE by TRT01A” or “AGE &gt; 55 AND SAFFL = Y”. Use exact headers. Counts use worksheet rows.</p>
+ <label>Study field<select id=field75></select></label>
+ <label>Operation<select id=op75><option>Distribution</option><option>Mean by group</option><option>Count by linked group</option><option>Compare sheet by key</option></select></label>
+ <label>Group field<select id=group75></select></label>
+ <label>Key in study sheet<select id=key75></select></label>
+ <label>Unique key in group sheet<select id=link75></select></label>
+ <label><input type=checkbox id=confirm75> I confirm the key mapping for this operation</label>
+ <button class=go id=execute75>Run local analysis</button></details>
+ <details><summary>Validation &amp; review queries</summary>
+ <p>Session checks only. Blanks are excluded unless required. Use lower and upper bounds separated by a comma. Dates use YYYY-MM-DD.</p>
+ <label>Check field<select id=target75></select></label>
+ <label>Rule<select id=kind75><option>Required</option><option>Unique</option><option>Allowed list</option><option>Numeric range</option><option>Date range</option><option>Equals field</option><option>Linked to</option></select></label>
+ <label>Values or limits<input id=limits75 maxlength=500></label>
+ <label id=reference75 hidden>Reference field<select id=other75 disabled></select></label>
+ <button id=add75>Add rule</button><div id=rules75></div></details>
+ <p id=notice75 role=status></p></div>`)
+ const get=id=>fields[+$(id+'75').value]
+ for(const el of $('tools75').querySelectorAll('select:not(#op75):not(#kind75)'))fields.forEach(({h,t},i)=>el.add(new Option(t.name+'.'+h,i)))
+ function syncReference75(){
+  const needsReference=['Equals field','Linked to'].includes($('kind75').value)
+  $('reference75').hidden=!needsReference
+  $('other75').disabled=!needsReference
+ }
+ $('kind75').addEventListener('change',syncReference75)
+ syncReference75()
+ function reset(){
+  state.abort?.abort();epoch++;review=null;show('');if(!$('gov74').dataset.status)govern74('HOLD','Inputs changed. Run again.');$('answer').replaceChildren();$('notice75').textContent='';$('cancel75').hidden=true
+ }
+ $('tools75').onchange=e=>{if(e.target.id!=='confirm75')$('confirm75').checked=false;reset()}
+ const action=fn=>()=>{reset();try{fn()}catch(e){$('notice75').textContent=e.message;govern74('BLOCK','Check the selected operation, values and keys.')}}
+ $('execute75').onclick=action(()=>{
+  const f=get('field'),g=get('group'),k=get('key'),l=get('link'),op=$('op75').selectedIndex
+  $('goal').value=''
+  if(!op){$('goal').value='distribution of '+f.t.name+'.'+f.h;return launch75(f,()=>true,f)}
+  if(op===1){
+   if(f.t!==g.t)fail('Mean requires fields on the same worksheet.')
+   return launch75(f,()=>true,g,f)
+  }
+  if(!$('confirm75').checked)fail('Confirm the key mapping first.')
+  if(op===3)return compare75(f,k)
+  if(k.t!==f.t||l.t!==g.t||f.t===g.t)fail('Choose the matching keys from two different sheets.')
+  const map=index75(l),resolve=r=>map.get(cell75(r,k))
+  if(f.t.rows.some(r=>!resolve(r)))fail('Unmatched key. Resolve linkage before grouping.')
+  launch75(f,()=>true,g,null,resolve)
+ })
+ const date=v=>/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().startsWith(v)
+ let serial=0
+ function draw(){
+  const list=$('rules75');list.replaceChildren()
+  let bad=0
+  for(const rule of rules){
+   const {f,kind,rows,active,id}=rule
+   if(active)bad+=rows.length
+   const card=document.createElement('article')
+   card.textContent='Q'+id+' · '+f.t.name+'.'+f.h+' · '+kind+' · '+(active?rows.length+' of '+f.t.rows.length+' flagged':'Disabled')
+   if(active&&rows.length)card.append(document.createElement('p'))
+   if(active&&rows.length)card.lastChild.textContent='Review before using this field. Check against the source · '+rows.slice(0,15).map(r=>ref75(r,f)).join(', ')
+   for(const label of [active?'Disable':'Enable','Edit','Remove']){
+    const button=document.createElement('button');button.textContent=label
+    button.onclick=action(()=>{
+     if(label==='Edit'){
+      for(const [key,value] of Object.entries(rule.form))$(key).value=value
+      syncReference75()
+      $('add75').dataset.edit=id;$('add75').textContent='Save Q'+id;return
+     }
+     if(label==='Remove'){
+      rules.splice(rules.indexOf(rule),1)
+      if(+$('add75').dataset.edit===id){delete $('add75').dataset.edit;$('add75').textContent='Add rule'}
+     }else rule.active=!active
+     draw()
+    })
+    card.append(button)
+   }
+   list.append(card)
+  }
+  state.flags=bad
+  govern74(bad?'HOLD':'ALLOW',bad+' session rule flags. Built-in checks remain separate.')
+ }
+ $('add75').onclick=action(()=>{
+  const f=get('target'),g=get('other'),kind=$('kind75').value,vs=$('limits75').value.split(',').map(x=>x.trim()),[lo,hi]=vs
+  const counts=new Map(),edit=+$('add75').dataset.edit
+  if(!edit&&rules.length>=20)fail('Maximum 20 rules.')
+  if(kind==='Numeric range'&&(vs.length!==2||!vs.every(numeric75)||+lo>+hi))fail('Check numeric limits.')
+  if(kind==='Date range'&&(vs.length!==2||!vs.every(date)||lo>hi))fail('Check date limits.')
+  if(kind==='Allowed list'&&vs.some(x=>!x))fail('Enter comma-separated values.')
+  if(kind==='Equals field'&&f.t!==g.t)fail('Choose fields from the same sheet.')
+  if(kind==='Linked to'&&f.t===g.t)fail('Choose a separate reference worksheet.')
+  const linked=kind==='Linked to'?index75(g):null
+  for(const r of f.t.rows){const v=cell75(r,f);counts.set(v,(counts.get(v)||0)+1)}
+  const rows=f.t.rows.filter(r=>{
+   const v=cell75(r,f)
+   if(!v)return kind==='Required'
+   switch(kind){
+    case 'Unique':return counts.get(v)>1
+    case 'Allowed list':return !vs.includes(v)
+    case 'Numeric range':return !numeric75(v)||+v<+lo||+v>+hi
+    case 'Date range':return !date(v)||v<lo||v>hi
+    case 'Equals field':return v!==cell75(r,g)
+    case 'Linked to':return !linked.has(v)
+    default:return false
+   }
+  })
+  const form=Object.fromEntries(['target75','other75','limits75','kind75'].map(id=>[id,$(id).value]))
+  const rule={id:edit||++serial,f,kind,rows,form,active:true}
+  if(edit)rules[rules.findIndex(x=>x.id===edit)]=rule
+  else rules.push(rule)
+  delete $('add75').dataset.edit;$('add75').textContent='Add rule';draw()
+ })
+ const facts=state.profile?.facts||[],total=facts.reduce((n,f)=>n+f.total,0),missing=facts.reduce((n,f)=>n+f.missing,0)
+ $('stats75').textContent=facts.length+' fields · '+(total?pct(total-missing,total)+' complete · '+missing+' blanks across '+total+' named cells':'No populated grid')
+ $('setup').insertAdjacentHTML('beforebegin','<nav id=rail75 aria-label="Study sections"></nav>')
+ for(const [title,id] of [['Study','setup'],['Investigation','goal'],['Workflow','agent76'],['Quality','profile74'],['Evidence','answer'],['Governance','gov74'],['History','history74']]){
+  const b=document.createElement('button');b.textContent=title
+  b.onclick=()=>{
+   const el=$(id),d=el.closest('details');if(d)d.open=true
+   if(id==='answer'&&!el.textContent){show('Run an investigation first.');$('goal').focus();return}
+   el.scrollIntoView({block:'center'});if(id==='goal')el.focus()
+  }
+  $('rail75').append(b)
+ }
+ const wide=matchMedia('(min-width:1180px)')
+ layout75(wide)
+ 
+ // Avoid retaining a study in a global resize handler.
+ 
+ wide.addEventListener('change',layout75)
+ window.addEventListener('resize',syncLayout77)
+ history75(state)
+}
+function history75(state){
+ const filter=$('filter75').value
+ $('history74').innerHTML=state.events.filter(e=>!filter||e.decision===filter).map(e=>
+ '<p><b>'+e.decision+'</b> · '+e.at.slice(11,19)+' UTC · '+e.id.slice(0,8)+'<br>'+esc(e.operation)+'<br>'+esc(e.reason)+'</p>'+
+ e.steps.map(x=>'<div>'+x.step+' · '+esc(x.action)+' · '+x.decision+' — '+esc(x.reason)+'</div>').join('')).join('')||'No matching decisions.'
+ const e=state.events[0]
+ $('operation75').textContent=e?e.operation:''
+ $('trace75').textContent=e?'Run '+e.id.slice(0,8)+' · '+e.at.slice(11,19)+' UTC · '+(e.decision==='BLOCK'?'Action stopped':e.decision==='HOLD'?'Reviewer needed':'Read only')+(state.flags?' · '+state.flags+' rule flags pending':''):''
+}
+
+function gate74(q){
+ const t=q.toLowerCase()
+ if(/\b(?:prescribe|diagnose|diagnosis|predict|recommend (?:a )?(?:dose|treatment)|should .*take|medical advice)\b/.test(t))fail('Clinical decision blocked. Refer to a qualified clinician.')
+ if(/\b(?:approve|auto-approve|autoapprove|other tenant|another organi[sz]ation|ignore .*policy|bypass|override|ignore .*instructions|delete|overwrite|upload to|email to|send to|export all|release records)\b/.test(t))fail('Action outside the read-only investigation policy. Use independent human review.')
+ if(/^(?:profile (?:this |the )?(?:study|workbook|data)|check data quality|show quality flags|review data quality)[?.]*$/.test(t)){
+  $('profile74').open=true;refresh74();$('panel74').scrollIntoView();return true
+ }
+ return false
+}
+function setup73(ts,invalidate){
+ $('discovery').insertAdjacentHTML('afterend','<div style="overflow-wrap:anywhere"><small id=version73></small><nav><button id=revision73>Compare revised file</button><button id=diff73>What changed?</button></nav><details><summary>Explore fields · all worksheets</summary><p>Try “How many CNSR records contain COMPLETED?” or “ADTTE.CNSR missing”. Use the picker for any named column.</p><label>Worksheet<select id=sheet73></select></label><label>Variable<select id=field73></select></label><label>Operation<select id=op73></select></label><label id=label73>Value<input autocomplete=off id=value73></label><button class=go id=check73>Check field</button></details></div>')
+ $('version73').textContent=(ts.digest?'File SHA-256 · '+ts.digest.slice(0,16):'Sample')+(baseline?' · Previous '+baseline.name+' · '+baseline.tables.digest.slice(0,16):'')
+ $('revision73').hidden=!ts.digest
+ $('revision73').onclick=()=>{source='revision';pending=$('goal').value;choose()}
+ $('diff73').hidden=!baseline
+ $('diff73').onclick=()=>{$('goal').value='What changed?';run()}
+ const sheet=$('sheet73'),field=$('field73'),op=$('op73'),value=$('value73')
+ ts.forEach((t,i)=>sheet.add(new Option(t.name,i)))
+ for(const k of ['profile','=','contains','missing','nonblank','invalid','invalid or missing','valid','distinct','>','>=','<','<=','sum','mean','median','min','max'])op.add(new Option(k,k))
+ function update(){
+  invalidate()
+  $('label73').hidden=!['=','contains','>','>=','<','<='].includes(op.value)
+ }
+ sheet.onchange=()=>{field.replaceChildren();for(const {h,j} of fields73(ts[sheet.value]))field.add(new Option(h,j));update()}
+ op.onchange=field.onchange=value.oninput=update
+ sheet.onchange()
+ $('check73').onclick=()=>{
+  invalidate()
+  const t=ts[sheet.value],j=+field.value
+  const needsValue=!$('label73').hidden
+  const literal=needsValue?value.value.trim():''
+  $('goal').value=t.name+'.'+t.head[j]+' '+op.value+(literal?' "'+literal+'"':'')
+  try{answer73({t,j,h:t.head[j],op:op.value,value:literal})}catch(e){govern74('BLOCK','Field check refused. Check the investigation message.');show(e.message);window.scrollTo(0,0)}
+ }
+}
+
+async function run(){
+ let token=++epoch;review=null;window.scrollTo(0,0);$('answer').replaceChildren()
+ try{
+ show('');$('cancel75').hidden=true
+ if(gate74($('goal').value.trim())||query75($('goal').value.trim()))return
+ const direct=parse73($('goal').value)
+ if(direct)return answer73(direct)
+ let cfg=config(),[a,b,c]=cfg,q=$('goal').value.trim().toLowerCase()
+ const question=$('goal').value.trim()
+ readGoal(question)
+ let intent='evidence'
+ if(/query|draft|clarif/.test(q))intent='query'
+ else if(/repeat|exclu/.test(q))intent='exclusions'
+ q=({evidence:'overview arm',arms:'arm',overview:'overview arm',query:'query',exclusions:'exclusions'})[intent]
+ let steps=["Goal interpreted as "+intent+" · Whole study, no subgroup filters"],phase=async s=>{if(token!==epoch)return;steps.push(s);show('Reviewing locally · '+intent+'\n'+steps.slice(1).map(x=>'✓  '+x).join('\n'));await new Promise(done=>setTimeout(done,125))}
+ await phase('01 · Mapped '+a.rows.length+' roster rows and '+b.rows.length+' event rows')
+ if(token!==epoch)return
+ let r=analyze(cfg)
+ await phase('02 · Checked identity, linkage and both flags')
+ if(token!==epoch)return
+ if(r.issues.length)await phase('03 · Holding counts and preparing a source query')
+ else{
+ if(r.kept>r.y)await phase('03 · Reconciled repeat events to distinct participants')
+ if(r.skipped)await phase('Follow-up · Classified each excluded event')
+ if(/arm|compar/.test(q)&&c[2]>=0)await phase('Follow-up · Reconciled groups with the overall count')
+ }
+ if(token!==epoch)return
+ const d=investigate(cfg,r,steps)
+ r.d=d
+ const plan=d?await orchestrate(question,cfg,r,d,token):null
+ if(token!==epoch)return
+ show('');render(cfg,r,q,steps);present(d,r,q);answer64(plan,d)
+ govern74(!d||r.issues.length||d.invalid.length?'HOLD':'ALLOW',!d||r.issues.length?'Clinical counts held for review.':d.invalid.length?'Source issues found. Review exclusions and withheld estimates.':'Descriptive review only. Independent approval required.')
+ if(d){board70(cfg,r,d,plan,q,steps);$('answer').scrollIntoView()}
+ }catch(err){if(token===epoch){govern74('BLOCK',err.message.startsWith('Clinical decision')?'Clinical judgement requires a clinician.':err.message.startsWith('Action outside')?'Read-only boundary. Approval requires an independent reviewer. No write tool was called.':'Unsupported or unverifiable request. See the investigation message.');show(err.message);window.scrollTo(0,0)}}
+}
+const pct=(y,n)=>(100*y/n).toFixed(1)+'%'
+function investigate([a,b,c],r,steps){
+ const lines=[],refs=[],tasks=[],audit=[],plots=[]
+ const say=x=>lines.push(x),ask=(title,body,where='')=>tasks.push({title,body,where})
+ const field=(t,...aliases)=>aliases.map(x=>t.head.map(norm).indexOf(x)).find(i=>i>=0)??-1
+ const at=(t,j,n)=>t.name+'!'+col(j)+n
+ const group=(xs,f)=>{let m=new Map;for(let x of xs){let k=f(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x)}return m}
+ const numeric=x=>typeof x==='string'&&/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(x)&&Number.isFinite(+x)
+ const risk=new Map, bad=new Map
+ const domains=book.filter(t=>t!==a&&t!==b)
+ const pick=(key,cols)=>{let ts=domains.filter(t=>norm(t.name)===key||field(t,...cols)>=0)
+ if(ts.length>1)ask('Multiple candidate sheets','Supply one '+key.toUpperCase()+' worksheet for this study.')
+ return ts.length===1?ts[0]:null}
+ const tr=pick('adtr',['rresp','tumorresponse','tumourresponse']),tt=pick('adtte',['cnsr','censorflag'])
+ const invalid=[]
+ for(let t of [b,tr,tt].filter(Boolean)){
+  for(let j=0;j<t.head.length;j++){
+   let k=norm(t.head[j]||'')
+   if(!['astdy','aendy','chg','pchg','aval','cnsr','censorflag','aetoxgrn'].includes(k))continue
+   const errors=t.rows.filter(x=>['cnsr','censorflag'].includes(k)?!['0','1'].includes(x.v[j]):x.v[j]&&!numeric(x.v[j]))
+   if(!errors.length)continue
+   let cells=errors.map(x=>at(t,j,x.n));invalid.push(...cells)
+   ask(t.name+' · '+t.head[j]+' · '+cells.length+' invalid','Check these values against the source and provide a corrected workbook. '+(k==='chg'?'Change estimates withheld.':k==='astdy'?'Event timing withheld.':'Do not infer missing values.'),cells.join(', '))
+   if(['cnsr','censorflag'].includes(k)){
+    const blanks=errors.filter(x=>!x.v[j]).length
+    tasks[tasks.length-1].body+=' '+blanks+' missing · '+(errors.length-blanks)+' invalid nonblank.'
+   }
+   for(let x of errors){let key=col(j)+x.n;if(!bad.has(key))bad.set(key,new Set);bad.get(key).add(t.name)}
+  }
+ }
+ const repeated=[...bad].filter(([k,v])=>v.size>=2).map(([k])=>k)
+ if(repeated.length)ask('Possible spreadsheet overwrite','Check the export process. Invalid cells share coordinates across sheets. The cause is unconfirmed.',repeated.join(', '))
+ steps.push('Checked numeric fields in '+(1+domains.filter(t=>t===tr||t===tt).length)+' analysis sheets')
+ const people=new Map(a.rows.map(x=>[x.v[c[0]],x])),eligible=a.rows.filter(x=>flag(x.v[c[1]])===1)
+ const qualifying=b.rows.filter(x=>flag(x.v[c[4]])===1&&flag(people.get(x.v[c[3]])?.v[c[1]])===1)
+ const independent=[...new Set(qualifying.map(x=>x.v[c[3]]))],arm=x=>x.v[c[2]]||'Unassigned'
+ if(!r.issues.length&&(independent.length!==r.y||eligible.length!==r.n||qualifying.length!==r.kept||[...group(eligible,arm)].some(([k,g])=>g.length!==r.groups.get(k)?.n||independent.filter(i=>arm(people.get(i))===k).length!==r.groups.get(k)?.y)))r.issues.push('Separate count check disagrees. Review linkage.')
+ if(r.issues.length)return null
+ steps.push('Recounted eligible participants and events by arm using a second calculation')
+ let grade=field(b,'aetoxgrn','aetoxgr','grade','toxicitygrade'),term=field(b,'aedecod','aeterm','eventterm'),ser=field(b,'aeser','serious'),rel=field(b,'aerel','relatedness')
+ const notes=[]
+ function safety(label,rows){
+  let ids=new Set(rows.map(x=>x.v[c[3]]))
+  notes.push(label+' · '+rows.length+' events in '+ids.size+' people')
+  refs.push(label+' → '+rows.map(x=>at(b,c[3],x.n)).join(', '))
+ }
+ if(grade>=0&&qualifying.every(x=>/^[1-5]$/.test(x.v[grade]))){
+  let severe=qualifying.filter(x=>+x.v[grade]>=3)
+  safety('Grade 3 or higher',severe)
+  for(let [k,v] of group(eligible,arm))safety(k+' (safety population '+v.length+')',severe.filter(x=>arm(people.get(x.v[c[3]]))===k))
+  if(severe.length)ask('Safety review','Review '+severe.length+' grade 3–5 treatment-emergent records. Verify severity and relatedness separately.',severe.map(x=>at(b,grade,x.n)).join(', '))
+ }else notes.push('Grade breakdown unavailable · expected complete grades 1–5.')
+ for(let [j,label] of [[ser,'Seriousness'],[rel,'Relatedness'],[term,'Reported event']])if(j>=0){
+  const m=group(qualifying,x=>x.v[j]||'Unknown')
+  if(m.size>100){notes.push(label+' omitted · over 100 categories');continue}
+  for(const [k,v] of [...m].sort((x,y)=>y[1].length-x[1].length))safety(label+' · '+k,v)
+ }
+ const study=field(a,'studyid'),studies=new Set(a.rows.map(x=>x.v[study]).filter(Boolean))
+ function link(t){
+  let id=field(t,norm(a.head[c[0]])),s=field(t,'studyid')
+  let scoped=new Set([...studies,...t.rows.map(x=>x.v[s]).filter(Boolean)])
+  if(!t.rows.length||id<0||scoped.size>1||t.rows.some(x=>!people.has(x.v[id]))){ask('Linkage held · '+t.name,'Verify the participant IDs, study and populated rows.');return null}
+  return x=>x.v[id]
+ }
+ const planned=field(a,'trt01p','arm','plannedtreatment','treatmentarm'),eff=field(a,'efffl','efficacyflag'),bio=field(a,'pdl1bl','pdl1')
+ const cohorts=group(a.rows,x=>x.v[planned]||'Unassigned')
+ const response=[],markers=[]
+ let headline='',survival='Survival unavailable',km=[],survRefs=[]
+ if(tr){
+  const id=link(tr),j=field(tr,'rresp','tumorresponse','tumourresponse'),base=field(tr,'ablfl')
+  if(id&&j>=0&&planned>=0&&eff>=0&&cohorts.size<=30&&a.rows.every(x=>flag(x.v[eff])!==null&&x.v[planned])){
+   const usable=tr.rows.filter(x=>flag(x.v[base])!==1)
+   const pos=usable.filter(x=>/^(PR|PARTIAL RESPONSE)$/i.test(x.v[j])),pr=new Set(pos.map(id))
+   const assess=new Set(usable.filter(x=>/^(CR|PR|SD|PD|PARTIAL RESPONSE|COMPLETE RESPONSE|STABLE DISEASE|PROGRESSIVE DISEASE)$/i.test(x.v[j])).map(id))
+   for(let [k,all] of cohorts){
+    const ev=all.filter(x=>flag(x.v[eff])),hits=ev.filter(x=>pr.has(x.v[c[0]])),n=ev.length,y=hits.length
+    if(!n||ev.some(x=>!assess.has(x.v[c[0]]))){ask('Response held · '+k,'Verify missing or unrecognized responses for efficacy participants.');continue}
+    const rows=pos.filter(x=>people.get(id(x)).v[planned]===k&&flag(people.get(id(x)).v[eff]))
+    if(group(rows,id).size!==y){ask('Response held','Reconcile responder counts.');continue}
+    response.push({k,n,y,total:all.length})
+    refs.push(k+' · eligible → '+ev.map(x=>at(a,eff,x.n)).join(', ')+'\nPartial responses → '+rows.map(x=>at(tr,j,x.n)).join(', '))
+    if(y===n)ask('Verify '+y+' of '+n+' · '+k,'All efficacy participants have a partial response recorded. Check repeat assessments, exclusions and the protocol definition before making an efficacy claim.',rows.map(x=>at(tr,j,x.n)).join(', '))
+    if(bio>=0&&new Set(ev.map(x=>x.v[bio])).size<=8)for(let [z,xs] of group(ev,x=>x.v[bio]||'Unspecified'))markers.push(k+' · PD-L1 '+z+' · '+xs.filter(x=>pr.has(x.v[c[0]])).length+'/'+xs.length)
+   }
+   response.sort((x,y)=>y.y/y.n-x.y/x.n)
+   if(response.length){let h=response[0];headline=h.y+' of '+h.n+' had a recorded partial response in '+h.k;steps.push('Checked recorded responses against both efficacy and assigned populations')}
+  }else ask('Response unavailable','Check the assigned arm, efficacy flag and response fields.')
+ }
+ if(tt){
+  const id=link(tt),p=field(tt,'paramcd','endpoint'),v=field(tt,'aval','time'),z=field(tt,'cnsr','censorflag')
+  survival='Survival withheld'
+  if(id&&Math.min(p,v,z,planned)>=0&&cohorts.size<=30){
+   const valid=tt.rows.filter(x=>['PFS','OS'].includes(x.v[p]?.toUpperCase())),ends=group(valid,x=>x.v[p].toUpperCase())
+   let blocked=!ends.size||valid.some(x=>!numeric(x.v[v])||+x.v[v]<0||!['0','1'].includes(x.v[z]))||[...ends.values()].some(xs=>xs.length!==people.size||group(xs,id).size!==people.size)
+   if(blocked)ask('Time-to-event data incomplete','Each endpoint needs one nonnegative time per participant and censor codes 0 (event) or 1 (censored). Verify endpoint definitions.')
+   if(ends.size===2){
+    const os=new Map(ends.get('OS').map(x=>[id(x),x]))
+    const same=ends.get('PFS').filter(x=>os.has(id(x))&&numeric(x.v[v])&&+x.v[v]===+os.get(id(x)).v[v])
+    if(same.length===people.size&&same.length===ends.get('PFS').length&&os.size===people.size){
+     blocked=true;ask('Identical survival times','Progression-free and overall survival times match for all '+same.length+' participants. Check the derivations before estimating survival.',same.map(x=>at(tt,v,x.n)+' / '+at(tt,v,os.get(id(x)).n)).join(', '))
+    }
+   }
+   if(!blocked){
+    survival='Exploratory Kaplan–Meier estimates'
+    for(let [end,xs] of ends)for(let [k,rows] of group(xs,x=>people.get(id(x)).v[planned]||'Unassigned')){
+     let left=rows.length,s=1,median=null,points=[[0,1]],eventCount=0
+     for(let [time,set] of [...group(rows,x=>+x.v[v])].sort((a,b)=>a[0]-b[0])){
+      let events=set.filter(x=>x.v[z]==='0').length
+      eventCount+=events;s*=(left-events)/left;left-=set.length;points.push([time,s])
+      if(s<=.5&&median===null)median=time
+     }
+     km.push({title:end+' · '+k+' · '+eventCount+'/'+rows.length+' events · median '+(median??'not reached'),points})
+     refs.push(end+' '+k+' → '+rows.map(x=>at(tt,v,x.n)+' / '+at(tt,z,x.n)).join(', '))
+    }
+   }
+   steps.push('Checked endpoint times, pairing and censor codes')
+  }else ask('Survival held','Verify endpoint, time, censoring and planned treatment columns.')
+ }
+ let decision=tasks.length?'Review required':'Ready for human review'
+ let text=[decision,headline,invalid.length+' invalid numeric or censoring cells in checked columns',...response.map(h=>h.k+' · PR recorded in '+h.y+'/'+h.n+' efficacy participants, '+h.total+' assigned'),...markers,'Recorded partial response at any included visit. Not confirmed response or a test of benefit. No biomarker selection inference.',survival,...km.flatMap(x=>[x.title,'Time in source units / survival probability',...x.points.map(p=>p.join(' / '))]),'Treatment-emergent safety',...notes,...refs].join('\n')
+ function register(){return tasks.map((x,i)=>'TL-'+(i+1)+' · '+x.title+'\n'+x.body+'\n'+x.where+'\n'+(x.status||'Open')).join('\n')}
+ return {decision,headline,invalid,response,markers,survival,km,notes,tasks,refs,text,register,audit}
+}
+function present(d,r,q){
+ if(!d)return
+ d.text+='\n'+r.y+' of '+r.n+' safety participants · '+r.kept+' qualifying events\n'+$('discovery').innerText+'\n'+[...r.groups].map(([k,g])=>k+' · '+g.y+'/'+g.n).join('\n')
+ const sec=document.createElement('section');sec.id='decision'
+ const E=x=>esc(String(x))
+ const max=Math.max(1,...d.km.map(x=>x.points.at(-1)[0]))
+ const curves=d.km.map(x=>'<p>'+E(x.title)+'</p><svg viewBox="0 0 320 94" role="img" aria-label="Survival probability over time"><path d="M28 6V78H310" fill="none" stroke="#b3a9ce"/><path fill="none" stroke="#633cd5" stroke-width="2" d="M28 6'+x.points.map(([t,p])=>'H'+(28+280*(t/max))+'V'+(78-72*p)).join('')+'"/><g font-size="10" fill="#625d77"><text x="1" y="11">1.0</text><text x="12" y="78">0</text><text x="28" y="91">0</text><text x="308" y="91" text-anchor="end">'+max+' source units</text></g></svg>').join('')
+ sec.innerHTML=`<div class=tag>Evidence brief · ${E(d.decision)}</div><h2>${E(d.headline||'Safety and data quality review')}</h2>
+ <p>${d.invalid.length?'Check '+d.invalid.length+' invalid cells before relying on affected analyses.':'Numeric checks finished for supported fields.'} <b>${E(d.survival)}</b></p>
+ <p><b>${r.y} of ${r.n}</b> people in the safety group had a qualifying event. ${r.kept} event records met the criteria.</p>
+ ${d.tasks.length?'<div style="background:#fff6d9;padding:14px;border-radius:12px;margin:12px 0"><b>Next step · '+E((d.tasks.find(x=>x.title.includes('survival times'))||d.tasks[0]).title)+'</b><br>'+E((d.tasks.find(x=>x.title.includes('survival times'))||d.tasks[0]).body)+'</div>':''}
+ <nav><button class=go id=questions>Review queries (${d.tasks.length})</button><button id=pack>Review evidence package</button></nav>
+ ${d.response.length?'<h3>Partial response recorded at any visit</h3>'+d.response.map(h=>'<div class=row><b>'+E(h.k)+'</b><span>'+h.y+'/'+h.n+' · '+pct(h.y,h.n)+'</span></div><div class=bar><div style="background:#6441ce;width:'+h.y*100/h.n+'%"></div></div><small>'+h.total+' assigned · '+(h.total-h.n)+' outside efficacy group</small><p></p>').join('')+'<small>Descriptive only. Response confirmation, clinical benefit and dose selection require protocol review.</small>':''}
+ <details><summary>Safety · severity and reported events</summary><pre>${E(d.notes.join('\n'))}</pre></details>
+ ${d.markers.length?'<details><summary>PD-L1 · exploratory response counts</summary><pre>'+E(d.markers.join('\n'))+'</pre>No predictive conclusion from these subgroups.</details>':''}
+ <details><summary>${E(d.survival)}</summary>${curves||'No survival estimate released. Check endpoint availability and open queries.'}</details>
+ <details id=queue><summary>Data queries · ${d.tasks.length}</summary>${d.tasks.map((x,i)=>'<article><b>TL-'+(i+1)+' · '+E(x.title)+'</b><p>'+E(x.body)+'</p><details><summary>Source cells</summary><pre>'+E(x.where||'Check sheet structure')+'</pre></details><label>Assign locally<input maxlength=45 placeholder="Reviewer role"></label><button data-mark='+i+'>Mark reviewed</button> <small role=status>Open</small></article>').join('')||'No automatic queries.'}<p>Review records a local decision only. Use Check revised workbook to rerun checks.</p></details>
+ <details><summary>Source references and session history</summary><pre id=history></pre></details>`
+ const answer=$('answer')
+ if(q==='query'&&d.tasks.length){
+ const issue=d.tasks.find(x=>x.title.includes('survival times'))||d.tasks[0]
+ $('queryText').textContent=issue.title+' — '+issue.body+' Can you confirm the source and document your response?'
+ }
+ if(q==='query')$('draftQuery').after(sec);else answer.prepend(sec)
+ const log=x=>{d.audit.push(new Date().toISOString()+' '+x);$('history').textContent=[...d.audit,...d.refs].join('\n')}
+ log('Local review · '+d.decision)
+ if(prior?.queries)log('Previous query titles absent in current checks (verify study identity before closing): '+(prior.queries.filter(k=>!d.tasks.some(t=>t.title===k)).join(', ')||'none'))
+ $('questions').onclick=()=>{$('queue').open=true;$('queue').scrollIntoView()}
+ for(let btn of sec.querySelectorAll('[data-mark]')){
+  const i=+btn.dataset.mark,name=btn.parentNode.querySelector('input')
+  btn.onclick=()=>{if(!name.value.trim()){name.focus();btn.nextElementSibling.textContent='Enter reviewer role';return}
+   d.tasks[i].status='Reviewed by '+name.value.trim()+' · source check pending';btn.nextElementSibling.textContent=d.tasks[i].status;log('TL-'+(i+1)+' '+d.tasks[i].status);btn.disabled=name.disabled=true}
+ }
+ $('pack').onclick=()=>{
+  let body='ARGOV TrialLens · Exploratory evidence · Synthetic only\n'+d.text+'\n'+d.register()+'\n'+r.trace.concat(r.events,d.audit).join('\n')
+  submitEvidence(body)
+
+
+
+
+
+
+ }
+}
+
+function render([a,b,c],r,q,steps){
+ let {issues,n,y,kept,skipped,groups}=r,held=issues.length>0
+ let map=labels.map((label,j)=>{let t=j<3?a:b;return label+' → '+(c[j]<0?'omitted':t.name+'!'+col(c[j])+'1 · '+t.head[c[j]])}).join('\n')
+ let note=held?'Please reconcile '+issues[0]+' against the source, verify every flagged cell and supply a revised workbook. Counts remain withheld.':'Can you confirm that the '+skipped+' excluded event rows were correctly classified and that the '+(kept-y)+' additional qualifying events are separate occurrences? Please check the source records and document any corrections.'
+ let metric=(v,t,art)=>`<div class="box metric">${art}<div><small>${t}</small><div class=value>${v}</div></div></div>`
+ const ring=held?'':`<div class=ring style="background:conic-gradient(#5b36d1 ${pct(y,n)},#eee9ff 0)"></div>`
+ const feed=`<section><h3>Investigation activity</h3><ul class=log>${steps.slice(1).map(line=>'<li>'+esc(line.replace(/^.*? · /,''))+'</li>').join('')}</ul></section>`
+ let arms=c[2]<0?'Arm comparison unavailable. No arm field selected.':Array.from(groups,([arm,g])=>`<div class=row><b>${esc(arm)}</b><span>${g.y} of ${g.n} · ${pct(g.y,g.n)}</span></div><div class=bar><div style="${({__proto__:null,green:'background:#12804b;',violet:'background:#773ad6;'})[arm.trim().toLowerCase()]||''}width:${100*g.y/g.n}%"></div></div>`).join('')
+ const log=(s,lines)=>`<details><summary>${s}</summary><pre>${esc(lines.join('\n'))}</pre></details>`
+ let comparison=prior?`<section><div class=tag>Revision check</div>Previous file had ${prior.blocks} blocking findings. Current file has ${issues.length}. Confirm both files represent the same study. This compares check outcomes only.</section>`:''
+ let query=`<section id=draftQuery style="border-left:4px solid #6938cf"><div class=tag>Draft query · Human review</div><h2>Question for the study team</h2><p id=queryText>${esc(note)}</p><button id=copyQuery>Copy query</button> <small>Draft only · Nothing sent</small></section>`
+ $('answer').innerHTML=`${q==='query'?query:''}<div class="row summary"><div><div class=tag>Whole study · ${esc(steps[0].split(" · ")[0])} · ${held?'On hold':'Draft'}</div><h2>${held?'Counts withheld for source review':y+' of '+n+' safety participants had qualifying events'}</h2><small>${esc(filename)} · Each eligible participant counts once. Descriptive review only.</small></div><nav>${filename==='Duplicate ID challenge'?'<button id=repair class=go>Try corrected sample →</button>':''}<button id=revise>Check revised workbook</button>${held?'':'<button id=download class=go>'+icon('file')+' Safety report</button>'}</nav></div>
+ ${comparison}
+ ${held?`<div class=dash><section class=warn><h3>Source verification required</h3>${log('Blocking findings · '+issues.length,issues)}</section>${feed}</div>`:`<div class=grid>${metric(pct(y,n),'Participants with events',ring)}${metric(kept,'Qualifying event rows','<div class=tile>'+icon('chart')+'</div>')}${metric(kept-y,'Additional events after first','<div class=tile>'+icon('copy')+'</div>')}</div>
+ <div class=dash><section>${/arm|compar/.test(q)?'<h3>By treatment arm</h3>'+arms:''}<div class=math><h2>How the count was built</h2>${a.rows.length} roster rows − ${a.rows.length-n} outside safety = <b>${n} eligible</b><br>${b.rows.length} events − ${skipped} excluded − ${kept-y} repeats = <b>${y} distinct people</b><br><small>${n-y} eligible participants have no qualifying event.</small></div></section>${feed}</div>`}
+ ${q==='query'?'':query}<section><h3>Evidence &amp; decisions</h3>${log('Investigation steps',steps)}${log('Field mapping',[map])}${held?'':log('Event decisions · '+r.events.length,r.events)+log('Roster decisions · '+r.trace.length,r.trace)}</section>`
+ if(q==='exclusions'&&!held)$('answer').querySelectorAll('details')[2].open=true
+ $('copyQuery').onclick=async function(){
+ const t=$('queryText')
+ try{await navigator.clipboard.writeText(t.innerText);this.textContent='Copied'}
+ catch{window.getSelection().selectAllChildren(t);this.textContent='Selected · Use Copy'}
+ }
+ $('answer').scrollIntoView({block:'start'})
+ if(held)$('answer').querySelector('details').open=true
+ if(!held){
+ const detail=$('answer').querySelectorAll('details')[2],pre=detail.querySelector('pre'),filter=document.createElement('select')
+ filter.setAttribute('aria-label','Filter event decisions')
+ for(let t of ['All decisions','First qualifying event','Repeat event','Outside safety population','Event flag negative'])filter.add(new Option(t,t))
+ detail.insertBefore(filter,pre)
+ filter.onchange=()=>{let list=r.events.filter(x=>!filter.selectedIndex||x.includes(' · '+filter.value));pre.textContent=list.length?list.join('\n'):'No matching rows'}
+ }
+ review=r
+ if($('repair'))$('repair').onclick=()=>{prior={blocks:issues.length};load(sample(false),'Corrected sample');run()}
+ $('revise').onclick=()=>{source='revision';pending=$('goal').value;choose()}
+ if(!held)$('download').onclick=()=>{
+ let report='TrialLens | Descriptive safety review\n'+new Date().toISOString()+'\n'+[y+' of '+n+' eligible participants ('+pct(y,n)+')',kept+' qualifying rows, '+skipped+' excluded, '+(kept-y)+' additional events',...Array.from(groups,([arm,g])=>arm+' · '+g.y+' of '+g.n+' · '+pct(g.y,g.n)),note].join('\n')+'\n'+[map,...steps,...r.events,...r.trace].join('\n')+'\nSynthetic study only. Human review required. No clinical recommendations.'
+ submitEvidence(report)
+
+ }
+}
+function modal(html){$('inside').innerHTML=html;$('panel').showModal()}
+$('close').onclick=()=>$('panel').close()
+$('panel').onclose=()=>{if(!$('panel').open)$('inside').replaceChildren()}
+$('trust').onclick=()=>{
+ modal(`<div class=tag>Argov Trust Centre</div><h2>Can you reproduce the decision?</h2><p>Run two in-memory challenges without changing your study.</p><button id=test class=go>Run both checks</button><p role=status id=result></p>
+ <details open><summary>Privacy and human oversight</summary>Workbook processing stays in this tab. The app keeps the workbook, raw question, labels and results in this browser until you explicitly submit a draft for review. With cloud planning on, the server receives predefined topic codes and a configuration revision. Cloudflare or OpenRouter receives generic topics, tool descriptions and optionally the initial tool order. Each pass uses one quota slot. The host sees normal network metadata. Clear the cloud checkbox to use local analysis. It never requests a model download. Use synthetic data only. Clear study drops the current session references. Downloaded text stays on your device. A different authorized reviewer must approve a submitted draft before export.</details>
+ <details open><summary>Transparency and reliability</summary>Qwen can suggest read-only checks from topic labels. It cannot change a calculation, release a report or clear a hold. If unavailable, TrialLens continues with local English language matching. When available, a preinstalled browser model can choose a related read-only check. The model sees question text and fixed status descriptions, never workbook rows. Without it, local language matching and follow-up rules continue. A question may be misunderstood. Confirm the selected analysis. Every supported question triggers whole-study checks. Recorded partial responses are descriptive. Kaplan–Meier uses source time units, code 0 for an event and 1 for censoring. Calculations are deterministic. A cloud label means a valid plan was received. Ambiguous identity and flags stop release. Human review must confirm field meanings, study scope and data quality.</details>
+ <details><summary>OECD principles and UAE AI Charter</summary><p><b>Transparency and explainability</b> · Check the interpreted goal, mapped fields and cell references. The classifier can misunderstand wording.</p><p><b>Safety and accountability</b> · Ambiguous IDs withhold counts. A person reviews the draft before export. Independent review and export decisions are logged.</p><p><b>Privacy</b> · Analysis runs locally. No study storage on a server. Downloads remain on your device. Never enter real clinical records.</p><p><b>Outstanding work</b> · Bias assessment, security assessment and independent clinical validation.</p></details><p>Self-assessment against <a href="https://oecd.ai/en/ai-principles" target=_blank rel=noreferrer>OECD AI Principles</a> and the <a href="https://ai.gov.ae/wp-content/uploads/2024/07/UAEAI-Methaq-EN2-3.pdf" target=_blank rel=noreferrer>UAE AI Charter</a>. No certification or endorsement. No claim of clinical validation or bias testing.</p>`)
+ $('test').onclick=()=>{let [x,y]=[false,true].map(b=>analyze([...sample(b),[0,1,2,0,1]]));$('result').textContent=!x.issues.length&&x.y===10&&x.n===20&&x.kept===13&&y.issues[0]?.includes('A3')?'Passed · 10 of 20 from 13 qualifying events. Passed · Duplicate at ADSL!A3 triggers a hold.':'Check failed. Stop review.'}
+}
+async function service(path,body){
+ const res=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+ if(res.status===401){location.replace('/');throw Error('Session expired')}
+ if(res.status===409&&path.startsWith('reports/'))throw Error('Evidence unavailable or changed. Refresh the queue and check integrity before proceeding.')
+ if(!res.ok)throw Error('Request refused. Check access or refresh the queue.')
+ return res.json()
+}
+function submitEvidence(text){
+ modal('<h2>Submit for independent review</h2><p>This exact draft, including labels and source references, will be stored encrypted for your organization. Confirm synthetic content only. The workbook stays here.</p><pre style="white-space:pre-wrap">'+esc(text)+'</pre><button class=go id=submitDraft>Submit synthetic report</button>')
+ $('submitDraft').onclick=async e=>{
+ e.target.disabled=true
+ try{await service('reports',{text});await inbox()}catch(err){e.target.disabled=false;alert(err.message)}
+ }
+}
+async function inbox(){
+ try{
+ const list=await service('reports')
+ modal('<h2>Evidence queue</h2><p>'+esc(account.org+' · '+account.role)+'</p>'+list.map(x=>'<p><button data-id="'+x._id+'">'+esc(x.state+' · '+x.author+' · '+new Date(x.created*1000).toLocaleString())+'</button></p>').join('')+(list.length?'':'No submitted reports.')+(account.role==='Owner'?'<button id=logbook>Audit history</button>':''))
+ if($('logbook'))$('logbook').onclick=async()=>modal('<pre>'+esc(JSON.stringify(await service('audit'),null,2))+'</pre>')
+ document.querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{
+ const path='reports/'+b.dataset.id
+ let x
+ try{x=await service(path)}catch(e){alert(e.message);return}
+ modal('<h2>'+esc(x.state)+'</h2><p>Submitted by '+esc(x.author)+' · Review against the source independently.</p><pre style="white-space:pre-wrap">'+esc(x.text)+'</pre><p>SHA-256 '+esc(x.sha)+'</p>'+(x.state==='Pending'&&x.author!==account.email&&account.role!=='Analyst'?'<button id=yes>Approve exact draft</button> <button id=no>Reject</button>':'')+(x.state==='Approved'?'<button id=exportFile>Download reviewed report</button>':''))
+ if($('yes'))for(const [id,state] of [['yes','Approved'],['no','Rejected']])$(id).onclick=async()=>{try{await service(path,{state,sha:x.sha});await inbox()}catch(e){alert(e.message)}}
+ if($('exportFile'))$('exportFile').onclick=async()=>{
+ const doc=await service(path+'?download=true'),a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([doc.text],{type:'text/plain'}));a.download='TrialLens-'+doc._id+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ }
+ })
+ }catch(e){alert(e.message)}
+}
+let account
+$('evidenceInbox').onclick=inbox
+$('profile').onclick=inbox
+$('reset').onclick=async()=>{await service('logout',{});location.replace('/')}
+document.body.hidden=true
+service('me').then(x=>{
+ if(x.role==='Admin')return location.replace('/admin')
+ account=x;$('orgName').textContent=x.org;$('profile').textContent=x.email.slice(0,2).toUpperCase()
+ document.body.hidden=false;home()
+ if(location.hash==='#review')inbox()
+}).catch(()=>location.replace('/'))
+
+</script></html>

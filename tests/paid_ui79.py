@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 calls=[]
 def route(r):
     path=r.request.url.split('https://local.test/')[-1]
-    if path=='workspace':return r.fulfill(path='frontend/workspace.html',content_type='text/html')
+    if path=='study-tools':return r.fulfill(path='frontend/study-tools.html',content_type='text/html')
     if path=='api/me':return r.fulfill(json=dict(email='qa@example.invalid',role='Analyst',org='lab'))
     if path=='api/triallens/config':return r.fulfill(json=dict(browser=False,paid79=True,cloud=False,examples=[]))
     assert path=='api/triallens/plan79'
@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     p=b.new_page()
     p.route('**/*',route)
     for file,expected in [(sys.argv[1],'42 of 57'),(sys.argv[2],'42 of 57'),('tests/NewStudy.xlsx','3 of 12')]:
-        p.goto('https://local.test/workspace')
+        p.goto('https://local.test/study-tools')
         p.wait_for_selector('#pick')
         p.set_input_files('#file',file)
         for objective in ['Approve report','Review safety']:

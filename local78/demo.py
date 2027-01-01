@@ -15,8 +15,8 @@ def open_demo(pw,model,headless=False):
     def route(r):
         req=r.request
         if req.method=='GET' and not req.post_data:
-            if req.url==ORIGIN+'/workspace':
-                return r.fulfill(path=ROOT/'frontend/workspace.html',content_type='text/html')
+            if req.url==ORIGIN+'/study-tools':
+                return r.fulfill(path=ROOT/'frontend/study-tools.html',content_type='text/html')
             if req.url==ORIGIN+'/api/me':
                 return r.fulfill(json=dict(email='demo@example.invalid',org='Offline demo',role='Analyst'))
             if req.url==ORIGIN+'/api/triallens/config':
@@ -28,12 +28,12 @@ def open_demo(pw,model,headless=False):
     p=ctx.new_page()
     p.on('pageerror',lambda e:blocked.append(str(e)))
     def infer(source,prompt,n):
-        if source['frame']!=p.main_frame or p.url!=ORIGIN+'/workspace' or type(n)!=int or n not in (1,2,3):
+        if source['frame']!=p.main_frame or p.url!=ORIGIN+'/study-tools' or type(n)!=int or n not in (1,2,3):
             raise PermissionError('Invalid planner context')
         if os.getenv('TL67_KILL_SWITCH')!='on':raise PermissionError('Offline guard missing')
         return model(prompt,n)
     p.expose_binding('offline78',infer)
-    p.goto(ORIGIN+'/workspace')
+    p.goto(ORIGIN+'/study-tools')
     p.wait_for_selector('#orgName')
     return browser,p,blocked
 
