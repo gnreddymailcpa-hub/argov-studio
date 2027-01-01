@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/components/auth/Identity";
 import { API } from "@/App";
+import { OwnerSetup, ReviewerPanel, SetupProgress } from "./Championship82Setup";
 
 const EXAMPLES = {
   join: {}, draft: {}, model: { profile: "triallens82-gpt54mini" }, publish: {}, billing: {},
@@ -34,10 +35,11 @@ const message = (r) => !r.studio
   ? `The request did not reach Studio (HTTP ${r.status}). Nothing was saved; refresh state and retry.`
   : r.body.error || (typeof r.body.detail === "string" ? r.body.detail : r.body.detail?.[0]?.msg) || `Refused (${r.status})`;
 
-function ActionForm({ busy, onSubmit }) {
+function ActionForm({ busy, onSubmit, preset }) {
   const [action, setAction] = useState("join");
   const [reason, setReason] = useState("");
   const [payload, setPayload] = useState("{}");
+  useEffect(() => { if (preset) { setAction("release"); setPayload(JSON.stringify(preset, null, 2)); } }, [preset]);
   const pick = (a) => { setAction(a); setPayload(JSON.stringify(EXAMPLES[a], null, 2)); };
   const submit = () => {
     let data;
@@ -67,8 +69,8 @@ export default function Championship82() {
       const good = r.ok && r.studio;
       if (good) setState(r.body);
       setStatus(good ? "Connected to championship setup. Live execution off." : message(r));
-      return good;
-    } catch (e) { setStatus(e.message || "Connection unavailable"); return false; }
+      return good ? r.body : null;
+    } catch (e) { setStatus(e.message || "Connection unavailable"); return null; }
   }, [getToken]);
   useEffect(() => { if (isSignedIn) refresh(); }, [isSignedIn, refresh]);
   const submit = async (body, error) => {
@@ -83,12 +85,17 @@ export default function Championship82() {
     } catch (e) { setStatus(e.message || "Connection unavailable"); }
     finally { setBusy(false); }
   };
+  const send = async (body) => { try { return await call(getToken, "/command", { method: "POST", body: JSON.stringify(body) }); } catch { return null; } };
+  const [preset, setPreset] = useState(null);
   if (!isLoaded) return <p data-testid="c82-loading">Checking sign-in…</p>;
   if (!isSignedIn) return <Navigate to="/sign-in" replace />;
   return <main className="c82" data-testid="championship-console">
-    <style>{`.c82{max-width:850px;margin:auto;padding:24px;font:16px system-ui;color:#201b37}.c82 header{background:#231c3d;color:#fff;padding:20px;border-radius:12px}.c82-card{background:#fff;border:1px solid #ddd8ea;border-radius:12px;padding:18px;margin:16px 0}.c82 label{display:block;font-weight:600;margin-top:12px}.c82 input,.c82 textarea,.c82 select{box-sizing:border-box;width:100%;padding:12px;border:1px solid #aaa3bd;border-radius:6px;font:inherit}.c82 button{background:#5630c5;color:#fff;border:0;padding:12px 18px;border-radius:6px;margin:12px 6px 0 0}.c82 button:disabled{opacity:.5}.c82 pre{white-space:pre-wrap;overflow-wrap:anywhere}`}</style>
+    <style>{`.c82{max-width:850px;margin:auto;padding:24px;font:16px system-ui;color:#201b37}.c82 header{background:#231c3d;color:#fff;padding:20px;border-radius:12px}.c82-card{background:#fff;border:1px solid #ddd8ea;border-radius:12px;padding:18px;margin:16px 0}.c82 label{display:block;font-weight:600;margin-top:12px}.c82 input,.c82 textarea,.c82 select{box-sizing:border-box;width:100%;padding:12px;border:1px solid #aaa3bd;border-radius:6px;font:inherit}.c82 button{background:#5630c5;color:#fff;border:0;padding:12px 18px;border-radius:6px;margin:12px 6px 0 0}.c82 button:disabled{opacity:.5}.c82 pre{white-space:pre-wrap;overflow-wrap:anywhere}.c82-row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #eee}.c82-table{width:100%;border-collapse:collapse;font-size:14px;margin:12px 0}.c82-table th,.c82-table td{border-bottom:1px solid #eee;padding:6px;text-align:left;vertical-align:top}.c82-dl dt{font-weight:700;margin-top:8px}.c82-dl dd{margin:2px 0 0;overflow-wrap:anywhere}.c82 .c82-secondary{background:#fff;color:#5630c5;border:1px solid #5630c5}.c82-check{display:flex!important;gap:8px;align-items:flex-start}.c82-check input{width:auto}.c82-card{overflow-x:auto}`}</style>
     <header><strong>ARGOV STUDIO / TRIALLENS</strong><h1>Championship governance setup</h1><p>Real operator actions only. Live execution is disabled.</p></header>
-    <ActionForm busy={busy} onSubmit={submit} />
+    {state?.joined && state.role !== "SERVICE" && <SetupProgress state={state} />}
+    {state?.joined && state.role === "OWNER" && <OwnerSetup state={state} refresh={refresh} send={send} busy={busy} setBusy={setBusy} onPrepareRelease={setPreset} />}
+    {state?.joined && state.role === "REVIEWER" && <ReviewerPanel state={state} decide={submit} busy={busy} />}
+    <ActionForm busy={busy} onSubmit={submit} preset={preset} />
     <p role="status" data-testid="c82-status">{status}</p>
     <section className="c82-card"><h2>Current championship records</h2>
       <button data-testid="c82-refresh" onClick={refresh}>Refresh state</button>

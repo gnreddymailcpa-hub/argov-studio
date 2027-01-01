@@ -122,7 +122,9 @@ async def state(request: Request, ident: Identity = Depends(current_identity)):
                       policies=await database.governance_policies.find({"tenant_id": scope}, {"_id": 0}).to_list(50),
                       approvals=await database.approval_requests.find({"tenant_id": scope, "status": "pending"},
                           {"_id": 0, "binding_hash": 0, "input_hash": 0}).to_list(30),
-                      billing=await database.platform_settings.find_one({"key": "stage82d:billing"}, {"_id": 0}))
+                      billing=await database.platform_settings.find_one({"key": "stage82d:billing"}, {"_id": 0}),
+                      configured_budget={"cap_usd": championship_recovery.budget_nanousd(os.environ) / 1_000_000_000,
+                                         "attempt_limit": int(os.environ["STUDIO82_MODEL_LIMIT"])})
         return result
 
 
