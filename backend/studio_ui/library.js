@@ -11,6 +11,7 @@ async function assetLibrary(bar,agent){
  type.setAttribute('aria-label','Asset type')
  for(const [id,name] of [['','All types'],['skill','Skills'],['template','Templates']])type.add(new Option(name,id))
  const content=el(root,'div')
+ info.setAttribute('role','status')
  let state,busy=false
  async function request(data){
  const res=await fetch(scopedPath('/api/library'),data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
@@ -36,6 +37,63 @@ async function assetLibrary(bar,agent){
  if(root.isConnected)await refresh(message)
  }catch(e){alert(e.message)}finally{busy=false}
  }
+ function importFile(item){
+ const box=modal(item?'Import a new version':'Import SKILL.md')
+ el(box,'p','Choose a UTF-8 Markdown file with a YAML name and description. Only reference text is imported. No tools or scripts run.')
+ const file=el(box,'input')
+ file.type='file';file.accept='.md';file.setAttribute('aria-label','Skill file')
+ const status=el(box,'p')
+ status.setAttribute('role','status')
+ file.onchange=async()=>{
+ const selected=file.files[0]
+ if(!selected)return
+ if(!/\.md$/i.test(selected.name)||selected.size>96000){status.textContent='Choose a Markdown file up to 96,000 bytes.';return}
+ file.disabled=true
+ try{
+ const markdown=new TextDecoder('utf-8',{fatal:true}).decode(await selected.arrayBuffer())
+ const result=await request({action:'preview_md',markdown})
+ if(!root.isConnected||!file.isConnected||!$('modal').open)return
+ $('modal').close()
+ edit('skill',item,result.content)
+ }catch(e){file.disabled=false;status.textContent=e.message}
+ }
+ }
+ function download(item,version){
+ change('export_md',item,{version},'Exported v'+version+'. Importing creates a draft without approval.',r=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([r.markdown],{type:'text/markdown;charset=utf-8'}))
+ a.download='SKILL.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
+ })
+ }
+ function testSkill(item,version,snapshot){
+ const box=modal('Test reference · v'+version)
+ el(box,'p','Check Markdown round trip, separation from system instructions and exact text in the skill body. No model call. Test phrases are saved for review.')
+ el(box,'p',snapshot.body).style.cssText='white-space:pre-wrap;max-height:11rem;overflow:auto;overflow-wrap:anywhere'
+ const input=label=>{
+ const field=el(el(box,'label',label),'input')
+ field.maxLength=160
+ return field
+ }
+ const expected=input('Must contain')
+ const forbidden=input('Must not contain (optional)')
+ action(box,'Run test',()=>change('test_skill',item,{version,expected:expected.value,forbidden:forbidden.value},'Test recorded. Check the result on the skill card.'),true)
+ }
+ function decide(item,version,decision){
+ const box=modal((decision==='approve'?'Release ':'Reject ')+item.history.find(r=>r.number===version).content.name+' · v'+version)
+ el(box,'p',decision==='approve'?'Release this exact version to the organisation. Existing pins stay unchanged.':'Close this review. Any earlier release stays available.')
+ const reason=el(el(box,'label','Review reason'),'textarea')
+ reason.maxLength=150
+ action(box,'Confirm '+(decision==='approve'?'release':'rejection'),()=>change(decision,item,{version,reason:reason.value},'Independent decision recorded.'),true)
+ }
+ function evidence(parent,rev){
+ if(rev.test){
+ const t=rev.test
+ el(parent,'p',t.passed?'Reference test passed':'Reference test failed','tag')
+ el(parent,'p','Required “'+t.expected+'”'+(t.forbidden?' · Excluded “'+t.forbidden+'”':''))
+ el(parent,'small','Tested '+new Date(t.at).toLocaleString()+' · '+t.digest.slice(0,12))
+ }
+ if(rev.decision)el(parent,'p',(rev.decision.action==='approve'?'Approved':'Rejected')+' · '+new Date(rev.decision.at).toLocaleString()+' · '+rev.decision.reason)
+ }
  function edit(kind,item,source,customize=false){
  const title=kind==='skill'?'skill':'template'
  const box=modal((item?(customize?'Customize ':'Edit '):'Create ')+title)
@@ -47,11 +105,12 @@ async function assetLibrary(bar,agent){
  return input
  }
  const name=field('Name',source?.name)
+ const description=kind==='skill'?field('Description',source?.description,2):null
  const body=field(kind==='skill'?'Skill reference and expected output':'Agent goal',source?.body,5)
  const steps=kind==='template'?field('Steps · one per line',source?.steps?.join('\n'),5):null
  el(box,'p','Use only reusable content. Leave out credentials, private messages and customer information.')
  action(box,item&&!customize?'Save new version':'Save to My Assets',()=>{
- const value={name:name.value,body:body.value,steps:steps?.value.split('\n').map(x=>x.trim()).filter(Boolean)}
+ const value={name:name.value,description:description?.value,body:body.value,steps:steps?.value.split('\n').map(x=>x.trim()).filter(Boolean)}
  change(item?(customize?'customize':'edit'):'create',item,{kind,content:value},'Saved. Existing agents keep their versions.')
  },true)
  }
@@ -84,6 +143,13 @@ async function assetLibrary(bar,agent){
  el(card,'span',(item.kind==='skill'?'Skill':'Template')+' · v'+version+' · '+label,'tag')
  el(card,'h2',snapshot.name)
  el(card,'small','Owner · '+item.owner)
+ if(snapshot.description&&snapshot.description!==snapshot.name)el(card,'p',snapshot.description)
+ const rev=item.history.find(r=>r.number===version)
+ if(item.kind==='skill'){
+ evidence(card,rev)
+ if(!state.personal&&item.mine&&!item.review&&!item.deprecated&&!rev.test&&!rev.decision&&item.released!==version)
+ el(card,'p','Pass a reference test, then submit this version to a different organisation Owner.')
+ }
  const preview=el(card,'p',snapshot.body);preview.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto'
  if(snapshot.steps){const list=el(card,'ol');snapshot.steps.forEach(step=>el(list,'li',step))}
  const pinned=agent?.skills?.find(s=>s.libraryId===item.id)
@@ -91,6 +157,14 @@ async function assetLibrary(bar,agent){
  if(item.source)el(card,'small','Copied from '+item.source.id.slice(0,8)+' · v'+item.source.version)
  const row=el(card,'div','','row')
  const writable=state.role!=='Viewer'
+ if(writable&&item.kind==='skill'){
+ action(row,'Export SKILL.md',()=>download(item,version))
+ if(item.mine&&!shared&&!item.deprecated){
+ action(row,'Import new version',()=>importFile(item))
+ if(!item.review&&item.released!==version&&!rev.decision)action(row,'Test skill',()=>testSkill(item,version,snapshot))
+ if(rev.decision?.action==='reject')el(card,'p','Edit and save a new version to request another review.')
+ }
+ }
  if(writable&&!item.deprecated){
  if(state.personal||item.released===version){
  if(pinned?.libraryVersion===version)action(row,'Remove from draft',()=>{agent.skills=agent.skills.filter(s=>s.libraryId!==item.id);save();draw()})
@@ -108,12 +182,18 @@ async function assetLibrary(bar,agent){
  action(box,'Share version',()=>change('share',item,{email:email.value,version},'Version shared.'),true)
  })
  if(item.shareCount)action(row,'Revoke shares ('+item.shareCount+')',()=>change('unshare',item,{},'Direct shares revoked.'))
- if(!item.review&&item.released!==version)action(row,'Submit for review',()=>change('submit',item,{version},'Another owner can now review this version.'))
+ if(!item.review&&item.released!==version&&(item.kind!=='skill'||(rev.test?.passed&&!rev.decision)))action(row,'Submit for review',()=>change('submit',item,{version},'Another owner can now review this version.'))
  }
  }
  if(!item.mine&&state.role==='Owner'&&item.review===version){
+ if(item.kind==='skill'){
+ if(rev.test?.passed)action(row,'Approve for organization',()=>decide(item,version,'approve'),true)
+ else el(card,'p','Reject this untested submission and request a new version.')
+ action(row,'Reject',()=>decide(item,version,'reject'))
+ }else{
  action(row,'Approve for organization',()=>{if(confirm('Release this version to every workspace member?'))change('approve',item,{version},'Released to the organization.')},true)
  action(row,'Reject',()=>change('reject',item,{version},'Review closed.'))
+ }
  }
  }
  const details=el(card,'details')
@@ -122,7 +202,12 @@ async function assetLibrary(bar,agent){
  for(const rev of [...item.history].reverse()){
  const d=el(details,'details')
  el(d,'summary','v'+rev.number+' · '+rev.content.name+' · '+new Date(rev.at).toLocaleDateString())
+ if(rev.content.description)el(d,'p',rev.content.description)
  el(d,'p',rev.content.body)
+ if(item.kind==='skill'){
+ evidence(d,rev)
+ if(writable)action(d,'Export v'+rev.number,()=>download(item,rev.number))
+ }
  for(const step of rev.content.steps||[])el(d,'p',step)
  if(writable&&item.mine&&!item.deprecated&&rev.number!==item.version)action(d,'Restore as new version',()=>change('rollback',item,{version:rev.number},'Restored as a new version.'))
  }
@@ -165,6 +250,7 @@ async function assetLibrary(bar,agent){
  await refresh()
  if(state.role!=='Viewer'){
  action(bar,'＋ New skill',()=>edit('skill'),true)
+ action(bar,'Import SKILL.md',()=>importFile(null))
  action(bar,'＋ New template',()=>edit('template',null,agent?{name:agent.nameInput,body:agent.goal,steps:agent.steps}:null))
  }
  action(bar,'Refresh',()=>refresh().catch(e=>alert(e.message)))

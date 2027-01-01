@@ -1,6 +1,7 @@
 """Workspace-scoped skills and templates. Revision and visibility updates are atomic per asset."""
 from core.content_validation import require, clean
 
+from core import skill_md as md
 from fastapi import HTTPException
 
 from core.db import db, new_id, now_iso, Audit
@@ -14,6 +15,8 @@ def content(kind, data):
         return {key: data[key] for key in ("name", "tables", "profile")}
     if kind == "knowledge":
         return {"name": clean(data["name"],100), "passages": data["passages"]}
+    if kind == "skill":
+        return md.normalize(data)
     out = {"name": clean(data.get("name"), 100), "body": clean(data.get("body"), 16000)}
     if kind == "template":
         steps = data.get("steps")
@@ -81,6 +84,8 @@ async def change(tenant, ident, data, kinds=KINDS):
     action, aid = data.get("action"), data.get("id")
     now = now_iso()
     source = None
+    if action == "preview_md" and "skill" in kinds:
+        return {"content": md.parse_md(data.get("markdown"))}
     if action != "create":
         require(isinstance(aid, str), "Choose an asset.")
         query = {"workspace_id": scope, "asset_type": {"$in": list(kinds)}, "asset_id": aid}
@@ -92,10 +97,15 @@ async def change(tenant, ident, data, kinds=KINDS):
         version = data.get("version", visible(row, uid, owner))
         require(type(version) is int and version in [v["number"] for v in project(row, uid, owner)["history"]], "Version unavailable.", 409)
         snapshot = row["revisions"][version-1]["content"]
+        rev = row["revisions"][version-1]
+        if action == "export_md" and kind == "skill":
+            text = md.export_md(snapshot)
+            await Audit.log(scope, ident.email, "skill_export", f"v{version}", subject=aid)
+            return {"markdown": text}
         if action in ("use", "duplicate", "customize"):
             require(row["lifecycle_status"] != "deprecated" and row["operational_status"] == "active", "Asset unavailable.", 409)
             if action == "use":
-                require(tenant.personal or version == row.get("released"), "Release this version to the organization before using it in shared drafts.", 403)
+                require(tenant.personal or (version == row.get("released") and (kind != "skill" or md.approved(row, version))), "Release this version to the organization before using it in shared drafts.", 403)
                 await Audit.log(scope, ident.email, "library_use", f"v{version}", subject=aid)
                 return {"content": snapshot, "libraryId": aid, "libraryVersion": version}
             source = {"id": aid, "version": version}
@@ -103,12 +113,20 @@ async def change(tenant, ident, data, kinds=KINDS):
             require(mine or (owner and action in ("approve", "reject", "deprecate")), "Only the creator can edit this asset.", 403)
             edits = {"updated_at": now, "updated_by": ident.email}
             update = {"$set": edits, "$inc": {"revision": 1}}
-            if action in ("edit", "rollback"):
+            detail = f"v{version}"
+            if action == "test_skill" and kind == "skill":
+                require(mine and version == row["version"] and not row.get("review")
+                        and version != row.get("released") and not rev.get("decision")
+                        and row["lifecycle_status"] != "deprecated", "Test the current editable skill.", 409)
+                test = md.test_reference(snapshot, data.get("expected"), data.get("forbidden"))
+                edits[f"revisions.{version-1}.test"] = dict(test, at=now, tester=uid)
+                detail += " " + ("pass " if test["passed"] else "fail ") + test["digest"]
+            elif action in ("edit", "rollback"):
                 require(row["version"] < (10 if kind in ("knowledge", "dataset") else 50), "History full. Duplicate this asset to continue.", 409)
                 next_content = content(kind, data.get("content")) if action == "edit" else snapshot
                 edits.update(name=next_content["name"], review=None)
                 update["$inc"]["version"] = 1
-                update["$push"] = {"revisions": {"number": row["version"]+1, "content": next_content, "at": now}}
+                update["$push"] = {"revisions": {"number": row["version"]+1, "content": next_content, "at": now, "governed": kind == "skill"}}
             elif action == "share":
                 require(not tenant.personal and row["lifecycle_status"] != "deprecated", "Choose an organization workspace.")
                 email = clean(data.get("email"), 254).lower()
@@ -120,9 +138,27 @@ async def change(tenant, ident, data, kinds=KINDS):
                 edits["shares"] = []
             elif action == "submit":
                 require(not tenant.personal and version == row["version"] and row["lifecycle_status"] != "deprecated", "Select the current draft.")
+                if kind == "skill":
+                    test = rev.get("test", {})
+                    require(not row.get("review") and not rev.get("decision") and version != row.get("released")
+                            and test.get("passed") and test.get("digest") == md.digest(snapshot),
+                            "Pass a reference test on the new version first.", 409)
                 edits.update(review=version)
             elif action in ("approve", "reject"):
                 require(owner and not mine and row.get("review") == version, "A different owner must review the submitted version.", 403)
+                if kind == "skill":
+                    require(not tenant.personal and ident.email.casefold() != row["business_owner"].casefold()
+                            and row["version"] == version and row["lifecycle_status"] != "deprecated"
+                            and not rev.get("decision"), "Independent organization review required.", 403)
+                    test = rev.get("test", {})
+                    fingerprint = md.digest(snapshot)
+                    if action == "approve":
+                        require(test.get("passed") and test.get("digest") == fingerprint,
+                                "Untested draft. Reject and request a new version.", 409)
+                    reason = clean(data.get("reason"), 150)
+                    edits[f"revisions.{version-1}.decision"] = dict(action=action, at=now, reviewer=uid,
+                                                                    reason=reason, digest=fingerprint)
+                    detail += " " + fingerprint + " " + reason
                 edits.update(review=None)
                 if action == "approve":
                     edits.update(released=version, lifecycle_status="approved", approver=ident.email)
@@ -134,7 +170,7 @@ async def change(tenant, ident, data, kinds=KINDS):
                 raise HTTPException(400, "Unknown action.")
             result = await db.assets.update_one({**query, "revision": row["revision"]}, update)
             require(result.modified_count, "Asset changed. Refresh the library.", 409)
-            await Audit.log(scope, ident.email, "library_"+action, f"v{version}", subject=aid)
+            await Audit.log(scope, ident.email, "library_"+action, detail, subject=aid)
             return {"id": aid}
     else:
         kind = data.get("kind")
@@ -148,7 +184,7 @@ async def change(tenant, ident, data, kinds=KINDS):
                                 "name": item["name"], "version": 1, "revision": 1, "author_id": uid,
                                 "business_owner": ident.email, "risk_class": "limited", "lifecycle_status": "draft",
                                 "operational_status": "active", "source": source, "created_at": now, "updated_at": now,
-                                "revisions": [{"number": 1, "content": item, "at": now}]})
+                                "revisions": [{"number": 1, "content": item, "at": now, "governed": kind == "skill"}]})
     await Audit.log(scope, ident.email, "library_"+action, kind, subject=aid)
     return {"id": aid}
 
@@ -168,6 +204,14 @@ async def check_pins(scope, agents):
     """Verify provenance on saves. Existing dependencies survive withdrawal but cannot spread."""
     def pins(a):
         for cfg in (a, a.get("published")):
+            if scope.startswith("org-") and isinstance(cfg, dict):
+                skills = cfg.get("skills") or []
+                require(isinstance(skills, list), "Invalid skill list.")
+                for skill in skills:
+                    require(isinstance(skill, dict), "Invalid skill.")
+                    if "libraryId" not in skill and not (isinstance(skill.get("name"), str)
+                            and skill["name"] in md.STARTERS and md.STARTERS[skill["name"]] == skill.get("body")):
+                        yield (a.get("agentId"), "legacy", md.digest(skill), cfg is not a), skill
             for kind, ref in references(cfg):
                 key, version = ref.get("libraryId"), ref.get("libraryVersion")
                 require(isinstance(key, str) and type(version) is int and version > 0, "Invalid asset reference.")
@@ -186,6 +230,9 @@ async def check_pins(scope, agents):
     rows = {r["asset_id"]: r async for r in db.assets.find(query)}
     for key, ref in required:
         _, kind, aid, version = key
+        if kind == "legacy":
+            require(key in existing, "Save custom skills in the library and attach an approved version.", 409)
+            continue
         row = rows.get(aid)
         require(row and row["asset_type"] == kind and version <= row["version"], "Invalid library version.", 409)
         if key not in existing:
@@ -193,5 +240,6 @@ async def check_pins(scope, agents):
                     and (scope.startswith("person-") or row.get("released") == version),
                     "Choose the current approved library version.", 409)
         if kind == "skill":
+            require(scope.startswith("person-") or md.approved(row, version), "Unapproved skill.", 409)
             snapshot = row["revisions"][version-1]["content"]
-            require(all(ref.get(k) == snapshot[k] for k in ("name", "body")), "Skill changed. Customize a copy instead.", 409)
+            require(all(ref.get(k) == snapshot[k] for k in ("name", "body", "description") if k in snapshot), "Skill changed. Customize a copy instead.", 409)

@@ -1252,6 +1252,9 @@ async def execute_agent(request, ident, body, *, memory_action=None, planning_pr
         cfg, role = body.get("config"), body.get("role") or ""
         if (cfg is not None and not isinstance(cfg, dict)) or not isinstance(role, str) or len(role) > 4000:
             return j({"error": "Invalid agent request."}, 400)
+        if cfg and cfg.get("skills"):
+            from core.library import check_pins
+            await check_pins(scope, [{"agentId": asset_id, "skills": cfg["skills"]}])
         instructions, ref = instr.run_prompt(cfg, role)
         if ref:
             inp = [{"role": "user", "content": ref}, *(inp if isinstance(inp, list) else [{"role": "user", "content": inp}])]

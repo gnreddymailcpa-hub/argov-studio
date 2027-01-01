@@ -54,7 +54,7 @@ function extensions(p){
  return
 }
 function legacySkills(bar,x,mount,copy,writable){
- if(writable)action(bar,'Import SKILL.md',()=>editSkill(),true)
+ if(writable)el(bar,'p','Use Import SKILL.md above or save a starter to My Assets for testing and review.')
  el(mount,'p','Add instructions to a draft. Test in chat, then publish again to update the runnable version.')
  let search=el(mount,'input');search.placeholder='Search skills'
  let cards=el(mount,'div','','cards')
@@ -63,7 +63,7 @@ function legacySkills(bar,x,mount,copy,writable){
  if(!(s.name+' '+s.body).toLowerCase().includes(search.value.toLowerCase()))continue
  let card=el(cards,'section');el(card,'span',custom.includes(s)?'Custom':'Built-in','tag');el(card,'h2',s.name);el(card,'p',s.body)
  let row=el(card,'div','','row')
- if(writable&&x){let on=x.skills?.some(y=>y.name===s.name);action(row,on?'Remove from draft':'＋ Add to draft',()=>{assign(x,s);list()},!on)}
+ if(writable&&x&&(!cloud.org||!custom.includes(s))){let on=x.skills?.some(y=>y.name===s.name);action(row,on?'Remove from draft':'＋ Add to draft',()=>{assign(x,s);list()},!on)}
  if(writable)action(row,'Save to My Assets',()=>copy(s))
  if(writable&&custom.includes(s))action(row,'Edit',()=>editSkill(s))
  action(row,'SKILL.md ↓',()=>{let l=document.createElement('a');l.download='SKILL.md';l.href=URL.createObjectURL(new Blob(['---\nname: '+s.name+'\ndescription: '+JSON.stringify(s.body.slice(0,150))+'\n---\n'+s.body]));l.click();setTimeout(()=>URL.revokeObjectURL(l.href),1000)})
