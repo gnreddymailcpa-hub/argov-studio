@@ -78,11 +78,27 @@ export default function Championship82() {
     setBusy(true);
     try {
       const r = await call(getToken, "/command", { method: "POST", body: JSON.stringify(body) });
+      if (body.action === "policy_package") {
+        const confirmed = r.ok && r.studio && r.body?.status === "saved" && r.body.count === 15 &&
+          r.body.package_id === body.data.digest && r.body.decision === body.data.decision;
+        const fresh = await refresh();
+        if (!fresh) setState(null);
+        const outcome = confirmed
+          ? `15 policy decisions recorded · ${r.body.decision} · ${r.body.package_id}`
+          : "Decision unconfirmed. Check the refreshed records before taking further action.";
+        setStatus(fresh ? outcome : outcome + " Refresh state to reconcile.");
+        return;
+      }
       if (!r.ok || !r.studio) return setStatus(message(r));
       const outcome = r.body.status === "saved" ? `Saved: ${body.action}` : `Not completed: ${r.body.status} ${JSON.stringify(r.body.decision || {})}`;
       const fresh = await refresh();
       setStatus(fresh ? outcome : `${outcome}. Records could not be refreshed; press Refresh state before the next action.`);
-    } catch (e) { setStatus(e.message || "Connection unavailable"); }
+    } catch (e) {
+      if (body.action === "policy_package") {
+        setState(null);
+        setStatus("Decision unconfirmed. Refresh state before continuing.");
+      } else setStatus(e.message || "Connection unavailable");
+    }
     finally { setBusy(false); }
   };
   const send = async (body) => { try { return await call(getToken, "/command", { method: "POST", body: JSON.stringify(body) }); } catch { return null; } };

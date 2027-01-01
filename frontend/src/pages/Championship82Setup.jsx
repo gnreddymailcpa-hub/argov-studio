@@ -86,6 +86,44 @@ export function OwnerSetup({ state, refresh, send, busy, setBusy, onPrepareRelea
   </section>;
 }
 
+function PackageDecision({ state, digest, busy, decide }) {
+  const [reason, setReason] = useState("");
+  const [choice, choose] = useState("");
+  const sending = useRef(false);
+  const ready = !busy && choice && reason.trim().length >= 3;
+  const submit = async () => {
+    if (!ready || sending.current) return;
+    sending.current = true;
+    try {
+      await decide({ action: "policy_package", reason: reason.trim(),
+        data: { digest, decision: choice, confirmed: true } });
+    } finally {
+      sending.current = false;
+      choose(""); setReason("");
+    }
+  };
+  const budget = state.billing.value;
+  return <div data-testid="package-review" style={{background:"#f5f3ff",borderRadius:16,padding:18,marginBlock:16}}>
+    <strong>TrialLens v{state.agent_record.published_version} · 15 pending policies</strong>
+    <p>14 MONITOR · 1 DENY · Editor scope · {state.model_rule.id} · {budget.attempt_limit} attempts · USD {budget.cap_usd}</p>
+    <details><summary>Review package reference</summary><code style={{overflowWrap:"anywhere"}}>{digest}</code></details>
+    <p>Review all rows above. Approval enables monitoring and enforces the denial of protected actions.
+      Rejection leaves all 15 disabled. Model release and report approval stay separate.</p>
+    <label>Independent review justification
+      <textarea data-testid="package-reason" disabled={busy} rows={2} maxLength={240}
+        value={reason} onChange={e => setReason(e.target.value)} /></label>
+    <label>Package decision
+      <select data-testid="package-choice" disabled={busy} value={choice} onChange={e => choose(e.target.value)}>
+        <option value="">Choose a decision</option><option value="approve">Approve all 15</option>
+        <option value="reject">Reject all 15</option>
+      </select></label>
+    <button data-testid="package-confirm" disabled={!ready} onClick={submit}>
+      {choice ? `Confirm ${choice === "approve" ? "approval" : "rejection"} of all 15 policies` : "Confirm package decision"}
+    </button>
+    <button className="c82-secondary" disabled={busy} onClick={() => {choose(""); setReason("");}}>Cancel</button>
+  </div>;
+}
+
 export function ReviewerPanel({ state, decide, busy }) {
   const [reason, setReason] = useState("");
   const rows = POLICIES.map(p => ({ spec: p, row: (state.policies || []).find(x => x.conditions?.capability === p.capability), status: policyStatus(state, p) }));
@@ -95,20 +133,46 @@ export function ReviewerPanel({ state, decide, busy }) {
       { setReason(""); decide({ action, reason, data }); }
   };
   const rel = state.release || {};
+  const digest = state.policy_package?.digest;
+  const eligible = digest && state.role === "REVIEWER" && state.joined && state.live === false &&
+    state.policies.length === 15 && rows.every(r => r.status === "pending");
+  const receipt = rows[0].row?.stage83_package;
+  const recorded = receipt && rows.every(r => r.row?.stage83_package === receipt && r.status === rows[0].status);
   return <section className="c82-card" data-testid="c82-reviewer-panel"><h2>Independent review</h2>
-    <label>Your review reason<input data-testid="c82-review-reason" value={reason} maxLength={240} onChange={e => setReason(e.target.value)} /></label>
+    {recorded && <p role="status" data-testid="package-receipt" style={{overflowWrap:"anywhere"}}>
+      15 policies {rows[0].status} · {rows[0].row.stage82_reviewed_at} · Package {receipt}
+    </p>}
+    <style>{`
+      .c82-review-table{table-layout:fixed}
+      .c82-review-table td,.c82-review-table th{overflow-wrap:anywhere}
+      .c82-review-table td:first-child,.c82-review-table th:first-child{width:25%}
+      .c82-review-table th:nth-child(2){width:23%}
+      .c82-review-table th:nth-child(5){width:6%}
+      .c82-review-table button{padding:6px;margin:2px;font-size:12px}
+      .c82-review-table summary{cursor:pointer;color:#5630c5}
+      @media(max-width:900px){
+        .c82-review-table thead{display:none}
+        .c82-review-table tr{display:grid;grid-template-columns:1fr 1fr;padding:8px;border-bottom:1px solid #ddd}
+        .c82-review-table td,.c82-review-table td:first-child{border:0;width:auto;min-width:0}
+        .c82-review-table td:first-child,.c82-review-table td:nth-child(2),.c82-review-table td:last-child{grid-column:1/-1}
+        .c82-review-table td:nth-child(5):before{content:"Version "}
+      }
+    `}</style>
+    <label>Reason for an individual decision<input data-testid="c82-review-reason" value={reason} maxLength={240} onChange={e => setReason(e.target.value)} /></label>
     {(state.approvals || []).map(a => <div key={a.approval_id} className="c82-row" data-testid={`c82-approval-${a.approval_id}`}>
       <span>Pending publication approval</span><span>
         <button disabled={busy} onClick={() => act("approval_review", { approval_id: a.approval_id, decision: "approve" }, "publication")}>Approve</button>
         <button disabled={busy} className="c82-secondary" onClick={() => act("approval_review", { approval_id: a.approval_id, decision: "reject" }, "publication")}>Reject</button></span></div>)}
-    <table className="c82-table" data-testid="c82-review-policies"><thead><tr><th>Capability</th><th>Purpose</th><th>Effect</th><th>Requested by</th><th>Version</th><th>Status</th><th>Decision</th></tr></thead>
+    <table className="c82-table c82-review-table" data-testid="c82-review-policies"><thead><tr><th>Capability</th><th>Purpose</th><th>Effect</th><th>Requested by</th><th>Ver.</th><th>Status</th><th>Decision</th></tr></thead>
       <tbody>{rows.map(({ spec, row, status }) => <tr key={spec.capability} data-testid={`c82-review-row-${spec.capability}`}>
-        <td><code>{spec.capability}</code></td><td>{spec.purpose}</td><td>{row?.effect || spec.effect}</td>
+        <td><code>{spec.capability}</code></td><td>{spec.purpose}{row && <details><summary>Proposal</summary><small style={{overflowWrap:"anywhere"}}>{row.stage82_reason} · {row.policy_id}</small></details>}</td><td>{row?.effect || spec.effect}</td>
         <td>{row?.created_by || "—"}</td><td>{row?.version ?? "—"}</td><td>{status}</td>
         <td>{status === "pending" && <>
           <button disabled={busy} data-testid={`c82-approve-${spec.capability}`} onClick={() => act("policy_review", { policy_id: row.policy_id, decision: "approve" }, spec.capability)}>Approve</button>
           <button disabled={busy} className="c82-secondary" data-testid={`c82-reject-${spec.capability}`} onClick={() => act("policy_review", { policy_id: row.policy_id, decision: "reject" }, spec.capability)}>Reject</button></>}</td>
       </tr>)}</tbody></table>
+    {eligible ? <PackageDecision key={digest} state={state} digest={digest} busy={busy} decide={decide} />
+      : !recorded && <p role="status">{state.policy_package?.unavailable || "Package review unavailable. Refresh state."}</p>}
     {rel.control?.pending && rel.independent && <div className="c82-row" data-testid="c82-release-decision"><span>Pending model release</span><span>
       <button disabled={busy} onClick={() => act("release", { action: "approve", revision: rel.control.revision, routeRevision: rel.routeRevision }, "the model release")}>Approve release</button>
       <button disabled={busy} className="c82-secondary" onClick={() => act("release", { action: "reject", revision: rel.control.revision, routeRevision: rel.routeRevision }, "the model release")}>Reject release</button></span></div>}

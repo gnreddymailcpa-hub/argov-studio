@@ -16,7 +16,7 @@ from core import actions, assets, governance, instructions, meter, models, relea
 from core.db import Audit, Orgs, Users, Workspaces, new_id, now_iso
 from core.identity import Identity, current_identity, same_origin
 from triallens82.atlas_scope import configuration, verified_connection
-from triallens82 import championship_recovery
+from triallens82 import championship_recovery, policy_package83
 
 router = APIRouter(prefix="/api/championship82")
 PROMPT = {
@@ -87,7 +87,7 @@ async def scoped(request, ident, *, write=False):
 
 class Command(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    action: Literal["join", "draft", "model", "publish", "policy_propose", "policy_review",
+    action: Literal["join", "draft", "model", "publish", "policy_propose", "policy_review", "policy_package",
                     "approval_review", "release", "billing"]
     reason: str = Field(min_length=3, max_length=240)
     data: dict = Field(default_factory=dict)
@@ -125,6 +125,14 @@ async def state(request: Request, ident: Identity = Depends(current_identity)):
                       billing=await database.platform_settings.find_one({"key": "stage82d:billing"}, {"_id": 0}),
                       configured_budget={"cap_usd": championship_recovery.budget_nanousd(os.environ) / 1_000_000_000,
                                          "attempt_limit": int(os.environ["STUDIO82_MODEL_LIMIT"])})
+        if role == "REVIEWER":
+            try:
+                owner = await Orgs.membership(oid, pins["OWNER"], database=database)
+                result["policy_package"] = {"digest": policy_package83.describe(
+                    oid, aid, pins, ident, owner, result["agent_record"], result["model_rule"],
+                    (result["billing"] or {}).get("value"), result["policies"], assets.fingerprint(PROMPT))}
+            except HTTPException as exc:
+                result["policy_package"] = {"unavailable": exc.detail}
         return result
 
 
@@ -223,6 +231,10 @@ async def command(body: Command, request: Request, ident: Identity = Depends(cur
                     "name": name, "effect": effect, "conditions": {"capability": name, "role": "Editor"},
                     "priority": 100, "enabled": False, "version": 1, "created_by": ident.email,
                     "created_at": now_iso(), "stage82_requester": actor, "stage82_reason": body.reason})
+            elif action == "policy_package":
+                require(role == "REVIEWER")
+                return await policy_package83.decide(database, oid, aid, pins, ident, data,
+                                                     body.reason, assets.fingerprint(PROMPT))
             elif action == "policy_review":
                 require(role == "REVIEWER" and set(data) == {"policy_id", "decision"}
                         and data["decision"] in {"approve", "reject"}

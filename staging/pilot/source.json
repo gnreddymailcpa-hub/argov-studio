@@ -1,5 +1,5 @@
 {
-  "revision": "stage83d2-sha256:ef5f7d7ed04e6ed5a28124e6eeecdfe3e6e4ee5dfb5bd707cd6e18678a04b25b",
+  "revision": "stage83d3-sha256:9b3193b496f8c96e0cdd00207cedc15274835edf609218f8a250f6c27f7c208e",
   "files": {
     "STAGE82.md": "1dac5ed78b39e60a25e81baa2c8d1c58f5e800d60ba61bad69cc624fcd5ac579",
     "STAGE82D.md": "a9e5e16fe810f9a44a997aa88492a49b477afeb173418ec18c68180cbfc1b2b3",
@@ -10,6 +10,7 @@
     "STAGE83.md": "f7e306630c4c500d1302c7a3cb5c8c2967386ad04cd25c8cd363f6aa99da1c75",
     "STAGE83C.md": "1c60c48110951f30c26a863edc20bbadce2b400ea9e67919bc23a501ed7e0a90",
     "STAGE83D2.md": "0fa03bbbd2928dee2d5f30172d0c3f4f737984226f8c7ecfdf8140f6c252542c",
+    "STAGE83D3.md": "e8ff84e2cae21238b26f11ebbc498da97a76ea533bdc020f7968c40a2fd9be5f",
     "backend/Dockerfile.portable": "1e7835faec4d8174931abfde19a3328fda145299d5a051575931517ea33b74f3",
     "backend/Dockerfile.portable.dockerignore": "ec969ccb0b7c3c9195b3dfb6e3c2ff0c03a60d1564c10bf5021b720a1107f35b",
     "backend/clerk_auth.py": "f65f170716cbb11c4c86f11528e6ee644862e9c0a93b982732a2f0caccc8dd76",
@@ -62,7 +63,7 @@
     "backend/requirements-test.txt": "0b51423ea4f8519c35bd53d73ebffaecfa66fa2672f031a8d52abd9d7590ea34",
     "backend/requirements.txt": "36e2899acb05e966d32c9e67e88661e0c2def71d265bbc1b6d55acce244a3f5e",
     "backend/routes/governance_api.py": "a47dd41057710cb6320349c889d2c65b0c8febc2d2310616334b5b882b198a6d",
-    "backend/routes/stage82_management.py": "7289b5c0098cb12752d2a6a7bb576771dc658bb5a319c5b1dc4af4d5a2e62da8",
+    "backend/routes/stage82_management.py": "323c125654281ebf1cfa8cc060797387eeb4a4b7874b8497a3468a7faec63666",
     "backend/routes/stage82_service.py": "b6fd1326597493cbea075f7be5838cb493591492b4a2c1587a6319a687391cff",
     "backend/routes/studio.py": "cc762cc33af86b835a2ec46eb090334ff54e6f492973b99fef69b480b79bebd3",
     "backend/routes/tenants.py": "8cb9b6c09f51ff6d3b62c6ae7994c7727f4323957986c56e2abfe0c7d485c9a0",
@@ -157,6 +158,7 @@
     "backend/triallens82/championship_recovery.py": "dc47282912f316366cf49873a948d7ab6b606439eb4098a0aad234cde3f812a2",
     "backend/triallens82/managed_model.py": "741125c3acf47adc2554b7e2ac8c2fe889d932b6b1ea06443d70001f88414474",
     "backend/triallens82/migrate_championship.py": "0368c558310aa55b9cb7ebd91618d76418a69b8ca380c176b75fd2667d375d54",
+    "backend/triallens82/policy_package83.py": "749e42de52f311675186627891388704f6d1812a6718957116e424bdd45c8cc0",
     "backend/triallens82/protocol.py": "dc76c90d38091e4b218744a7461903f3f6f761138551f9614745d8a1fe408a84",
     "backend/triallens82/safety83.py": "990bd8fd33be42d1d826bdee107019b0b3cb401e72f5d9c7fb2e086fc1c1cedb",
     "backend/triallens82/stage80_analysis.py": "9021934dc7e490a9aeb00ccaeee740c3bb18a94beb34cf55db7b9d15cd629edf",
@@ -233,8 +235,8 @@
     "frontend/src/index.js": "134613d942bfe37921682e2c972474b186dfc4f6f6b42dce14c6026067384472",
     "frontend/src/lib/utils.js": "5ba0ae526d768600bbfb4a4d345c47f6208cb941adbf456de80804a4cf938350",
     "frontend/src/pages/AdminSecurity.jsx": "6f9b1d903c1a3439379b6ee6d9bed86cf7df5940d72a01ff7f0d51c16408f0ff",
-    "frontend/src/pages/Championship82.jsx": "a26eaed5751a57209362ca9d05e7bc67fde9458b1ec09d45da60b7c70363a67f",
-    "frontend/src/pages/Championship82Setup.jsx": "08f7203c8cb2a2ea2269539ed961d0cbe10400e343b433bc8b5681385d35b8d4",
+    "frontend/src/pages/Championship82.jsx": "94a813294158aa024a605be86a76dbcd596b2eaf3fa106637619ee95daf25bfb",
+    "frontend/src/pages/Championship82Setup.jsx": "8c6df34f7039f6722a1eca8fe95c8a3dafd2ea594cf07459cc0181e300a49808",
     "frontend/src/pages/Commercial.jsx": "9ac19d422d573483437a5de39175f2b80f9056c756e2a516724f70203b7c0af9",
     "frontend/src/pages/Governance.jsx": "4ca466d127fa3880ed2ffc4feeca5de86ae7728be25c255b353b6969f1db4cdd",
     "frontend/src/pages/Operations.css": "7578be955344419fab6271c59b88c7dd23408e7c097fb3baf7cdbb3cf50a2e85",
@@ -261,6 +263,8 @@
     "tests/stage82f_managed_model.py": "59ba7d30a7798a9863c50f9f341d436cbb2d0ff85f11dbedd3933b08bb62bc5d",
     "tests/stage83.py": "c3e084807a7608291693326a04c126551fba3e2f9dc2ace518fd2ad4c35b4398",
     "tests/stage83c.py": "92bda453f8ea659ed616e64af11d3c9f3a0659187e10b1b82828ac3e22392f0b",
+    "tests/stage83d3.py": "62fcfbba5ff8812b6ce011d882553be727f6f56d82fcb828ccc78011163752de",
+    "tests/stage83d3_ui.py": "265ffdd8aa8a32e14da4b3434cf91c5020257f99fefaad2e2bc331d068b3244d",
     "tests/state_budget_fixture.py": "176ed565864056423f87771483c6c8e1fae9f1e3cd78f62aa46ab3ae42242847"
   }
 }
