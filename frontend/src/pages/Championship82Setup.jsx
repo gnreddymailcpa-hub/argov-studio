@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { POLICIES, PROFILE, MODEL, MAX_ATTEMPTS, MAX_USD, progress, policyStatus, runSetup, releaseTemplate } from "./championship82Plan.mjs";
+import { setupIdentity, PROMPT_HASH, POLICIES, PROFILE, MODEL, MAX_ATTEMPTS, MAX_USD, progress, policyStatus, runSetup, releaseTemplate } from "./championship82Plan.mjs";
 
 const COLOR = { done: "#1f8a4c", waiting: "#c27c0e", conflict: "#c0392b", todo: "#8a8599", on: "#c0392b", off: "#8a8599" };
 const TEXT = { done: "Completed", waiting: "Waiting for review", conflict: "Blocked", todo: "Not started", on: "Enabled", off: "Disabled" };
@@ -33,15 +33,28 @@ export function OwnerSetup({ state, refresh, send, busy, setBusy, onPrepareRelea
   const [hash, setHash] = useState("");
   const [log, setLog] = useState([]);
   const stop = useRef(false);
-  useEffect(() => { if (state.planner_prompt) sha256(state.planner_prompt).then(setHash); }, [state.planner_prompt]);
+  const identity = setupIdentity(state);
+  useEffect(() => {
+    let current = true;
+    setHash(""); setAgree(false);
+    if (state.planner_prompt) sha256(state.planner_prompt).then(value => {
+      if (current) setHash(value);
+    }).catch(() => { if (current) setHash("unavailable"); });
+    return () => { current = false; };
+  }, [identity, state.planner_prompt]);
+  const valid = identity && hash === PROMPT_HASH;
   const prof = (state.profiles || []).find(p => p.id === PROFILE) || {};
   const budget = state.configured_budget || {};
   const run = async () => {
+    if (!valid || !agree || busy) return;
     stop.current = false; setBusy(true); setLog([]);
-    const res = await runSetup({ refresh, send, expectedOrg: state.organization, cancelled: () => stop.current,
+    try {
+    const res = await runSetup({ refresh, send, confirmed: identity, expectedOrg: state.organization, cancelled: () => stop.current,
       onStep: s => setLog(l => [...l, `Submitting: ${s.label}`]) });
     setLog(l => [...l, res.done ? "All Owner setup steps are complete. Independent review is next." : res.wait || res.stop]);
-    setBusy(false); setOpen(false); setAgree(false);
+    } catch {
+      setLog(l => [...l, "Setup interrupted. Refresh and reconcile before resuming."]);
+    } finally { setBusy(false); setOpen(false); setAgree(false); }
   };
   return <section className="c82-card" data-testid="c82-owner-setup"><h2>Configure TrialLens Agent</h2>
     <p>Runs your existing Owner commands one at a time, as you. Reviewer decisions are never made here.</p>
@@ -52,7 +65,7 @@ export function OwnerSetup({ state, refresh, send, busy, setBusy, onPrepareRelea
         <dt>Purpose</dt><dd>Plan bounded descriptive clinical-study investigations from the supplied task identifiers only.</dd>
         <dt>Prompt SHA-256</dt><dd data-testid="c82-summary-hash"><code>{hash || "computing…"}</code></dd>
         <dt>Model</dt><dd data-testid="c82-summary-model">{PROFILE} · {prof.provider || "openai"} {prof.model || MODEL} · managed billing · server-side key reference EMERGENT_LLM_KEY</dd>
-        <dt>Limits</dt><dd data-testid="c82-summary-budget">Configured: {budget.attempt_limit ?? "?"} attempts, USD {budget.cap_usd?.toFixed(2) ?? "?"} (required ≤ {MAX_ATTEMPTS} and ≤ USD {MAX_USD.toFixed(2)})</dd>
+        <dt>Limits</dt><dd data-testid="c82-summary-budget">Configured: {budget.attempt_limit ?? "?"} attempts, USD {budget.cap_usd?.toFixed(2) ?? "?"} (required exactly {MAX_ATTEMPTS} and ≤ USD {MAX_USD.toFixed(2)})</dd>
       </dl>
       <table className="c82-table" data-testid="c82-summary-policies"><thead><tr><th>#</th><th>Capability</th><th>Effect</th><th>Purpose</th></tr></thead>
         <tbody>{POLICIES.map((p, i) => <tr key={p.capability}><td>{i + 1}</td><td><code>{p.capability}</code></td>
@@ -60,14 +73,15 @@ export function OwnerSetup({ state, refresh, send, busy, setBusy, onPrepareRelea
       <ul><li>Each policy stays disabled until the independent Reviewer approves it; you cannot approve your own proposals.</li>
         <li>Publication may pause for independent approval; a HOLD is never bypassed.</li>
         <li>No automatic clinical report approval. No production deployment. Live execution stays off.</li></ul>
+      {!valid && <p role="alert">Check the approved prompt, model profile, agent and budget before proceeding.</p>}
       <label className="c82-check"><input type="checkbox" data-testid="c82-setup-agree" checked={agree} onChange={e => setAgree(e.target.checked)} />
         I confirm the model profile, the budget approval and the agent publication request above.</label>
-      <button data-testid="c82-setup-confirm" disabled={!agree || busy} onClick={run}>Confirm and configure</button>
+      <button data-testid="c82-setup-confirm" disabled={!valid || !agree || busy} onClick={run}>Confirm and configure</button>
       <button data-testid="c82-setup-cancel" className="c82-secondary" onClick={() => { stop.current = true; setOpen(false); setAgree(false); }}>Cancel</button>
     </div>}
     {busy && <button data-testid="c82-setup-stop" className="c82-secondary" onClick={() => { stop.current = true; }}>Stop after current step</button>}
     {log.length > 0 && <ol data-testid="c82-setup-log">{log.map((l, i) => <li key={i}>{l}</li>)}</ol>}
-    <button data-testid="c82-release-prepare" className="c82-secondary" disabled={busy}
+    <button data-testid="c82-release-prepare" className="c82-secondary" disabled={busy || progress(state).review !== "done" || progress(state).publish !== "done"}
       onClick={() => onPrepareRelease(releaseTemplate(state))}>Prepare release proposal</button>
   </section>;
 }
@@ -78,7 +92,7 @@ export function ReviewerPanel({ state, decide, busy }) {
   const act = (action, data, what) => {
     if (reason.trim().length < 3) return window.alert("Enter your review reason first.");
     if (window.confirm(`${data.decision === "reject" || data.action === "reject" ? "Reject" : "Approve"} ${what} as your signed-in identity?`))
-      decide({ action, reason, data });
+      { setReason(""); decide({ action, reason, data }); }
   };
   const rel = state.release || {};
   return <section className="c82-card" data-testid="c82-reviewer-panel"><h2>Independent review</h2>

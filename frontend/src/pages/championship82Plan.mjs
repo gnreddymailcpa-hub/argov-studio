@@ -1,5 +1,7 @@
 // Pure setup planning for the championship console. Every decision is derived from server state.
 export const PROFILE = "triallens82-gpt54mini";
+export const PROMPT_HASH = "2fb943502277e63e45e603f4cd47eee74dd4ebc54284133aa1fbb732dd651302";
+export const PROFILE_HASH = "dc44325357509791efe011149076d3c9a9b983dbf1ef24bb5512aa5c166359be";
 export const MODEL = "gpt-5.4-mini";
 export const MAX_ATTEMPTS = 4;
 export const MAX_USD = 1;
@@ -44,9 +46,9 @@ export function progress(state) {
   const rel = state.release?.control || {};
   return {
     draft: a ? "done" : "todo",
-    model: rule.id === PROFILE && (rule.agents || []).includes(state.agent) && prof && rule.fingerprint === prof.fingerprint ? "done"
-      : rule.id && rule.id !== "default" && rule.id !== PROFILE ? "conflict" : "todo",
-    billing: bill ? (bill.attempt_limit === MAX_ATTEMPTS && bill.cap_usd <= MAX_USD ? "done" : "conflict") : "todo",
+    model: rule.id === PROFILE && rule.agents?.length === 1 && rule.agents[0] === state.agent && prof?.fingerprint && rule.fingerprint === prof.fingerprint ? "done"
+      : rule.id === "default" && rule.revision === 0 ? "todo" : "conflict",
+    billing: bill ? (bill.attempt_limit === MAX_ATTEMPTS && bill.cap_usd > 0 && bill.cap_usd <= MAX_USD && bill.cap_usd === state.configured_budget?.cap_usd && bill.attempt_limit === state.configured_budget?.attempt_limit ? "done" : "conflict") : "todo",
     publish: a?.published_version ? "done" : (state.approvals || []).length ? "waiting" : "todo",
     proposed: pols.filter(s => s !== "missing").length,
     conflicts: POLICIES.filter((_, i) => pols[i] === "conflict" || pols[i] === "rejected").map(p => p.capability),
@@ -86,22 +88,44 @@ export function releaseTemplate(state) {
     evaluator: "", cohort: "", baseline: { score: null }, threshold: null };
 }
 
+// Bind the Owner's consent to the values displayed before the first command.
+export function setupIdentity(state) {
+  const profile = state.profiles?.find(p => p.id === PROFILE);
+  const budget = state.configured_budget;
+  if (!state.agent || !state.organization || state.live !== false || !state.planner_prompt ||
+      profile?.fingerprint !== PROFILE_HASH || profile?.model !== MODEL || profile?.provider !== "openai" ||
+      profile?.billing !== "managed" || !profile.ready || !profile.releaseVersion ||
+      budget?.attempt_limit !== MAX_ATTEMPTS || !Number.isFinite(budget?.cap_usd) ||
+      budget.cap_usd <= 0 || budget.cap_usd > MAX_USD ||
+      (state.agent_record && state.agent_record.asset_id !== state.agent) ||
+      (state.agent_record?.published_version && state.prompt_sha256 !== PROMPT_HASH)) return null;
+  return JSON.stringify([state.organization, state.agent, state.planner_prompt, profile.fingerprint,
+    budget.attempt_limit, budget.cap_usd]);
+}
+
 // Sequential runner: refresh before every command, stop on anything uncertain, never retry.
-export async function runSetup({ refresh, send, onStep, expectedOrg, cancelled, maxSteps = 25 }) {
+export async function runSetup({ refresh, send, onStep, expectedOrg, confirmed, cancelled, maxSteps = 25 }) {
+  const submitted = new Set();
   for (let i = 0; i < maxSteps; i++) {
     if (cancelled?.()) return { stop: "Cancelled by the Owner. Completed steps remain; resume any time." };
     const state = await refresh();
     if (!state) return { stop: "Could not read current records. Refresh and reconcile before continuing." };
     if (state.organization !== expectedOrg) return { stop: "Championship organisation changed. Stopped." };
+    if (cancelled?.()) return { stop: "Cancelled during refresh. No further commands sent." };
+    if (!confirmed || setupIdentity(state) !== confirmed)
+      return { stop: "Configuration changed or unavailable. Preview again before continuing." };
     const step = nextStep(state);
     if (step.stop || step.wait || step.done) return step;
+    const key = step.data.capability || step.action;
+    if (submitted.has(key)) return { stop: "Previous command still missing in state. Reconcile before resuming." };
+    submitted.add(key);
     onStep?.(step);
     const r = await send({ action: step.action, reason: step.reason, data: step.data });
     if (!r || !r.studio) return { stop: `Uncertain response for ${step.label}. Refresh state to reconcile; nothing was retried.` };
     if (r.status === 401 || r.status === 403) return { stop: "Session expired or access refused. Sign in again and resume." };
     if (!r.ok) return { stop: `${step.label} refused (${r.status}). Stopped without retry.` };
     if (r.body?.status === "HOLD" && step.action === "publish") return { wait: "Waiting for independent publication approval" };
-    if (r.body?.status !== "saved") return { stop: `${step.label} not completed: ${r.body?.status || "unknown"}. Stopped.` };
+    if (r.body?.status !== "saved" || r.body.action !== step.action) return { stop: `${step.label} not completed: ${r.body?.status || "unknown"}. Stopped.` };
   }
   return { stop: "Step limit reached. Refresh state." };
 }

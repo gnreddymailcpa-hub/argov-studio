@@ -32,7 +32,7 @@ async function call(getToken, path, options = {}) {
 }
 
 const message = (r) => !r.studio
-  ? `The request did not reach Studio (HTTP ${r.status}). Nothing was saved; refresh state and retry.`
+  ? `Unconfirmed Studio response (HTTP ${r.status}). Refresh state and reconcile before retrying.`
   : r.body.error || (typeof r.body.detail === "string" ? r.body.detail : r.body.detail?.[0]?.msg) || `Refused (${r.status})`;
 
 function ActionForm({ busy, onSubmit, preset }) {
@@ -98,7 +98,7 @@ export default function Championship82() {
     <ActionForm busy={busy} onSubmit={submit} preset={preset} />
     <p role="status" data-testid="c82-status">{status}</p>
     <section className="c82-card"><h2>Current championship records</h2>
-      <button data-testid="c82-refresh" onClick={refresh}>Refresh state</button>
+      <button data-testid="c82-refresh" disabled={busy} onClick={refresh}>Refresh state</button>
       <pre data-testid="c82-state">{state ? JSON.stringify(state, null, 2) : "Loading…"}</pre></section>
   </main>;
 }
