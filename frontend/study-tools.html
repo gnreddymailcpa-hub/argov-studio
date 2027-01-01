@@ -2370,16 +2370,17 @@ function submitEvidence(text){
  try{await service('reports',{text});await inbox()}catch(err){e.target.disabled=false;alert(err.message)}
  }
 }
-async function inbox(){
+async function inbox(fromLink=false){
  try{
  const list=await service('reports')
- modal('<h2>Evidence queue</h2><p>'+esc(account.org+' · '+account.role)+'</p>'+list.map(x=>'<p><button data-id="'+x._id+'">'+esc(x.state+' · '+x.author+' · '+new Date(x.created*1000).toLocaleString())+'</button></p>').join('')+(list.length?'':'No submitted reports.')+(account.role==='Owner'?'<button id=logbook>Audit history</button>':''))
+ if(fromLink===true&&location.hash!=='#review')return
+ modal('<h2>Evidence queue</h2><p>'+esc(account.org+' · '+account.role)+'</p>'+list.map(x=>'<p><button data-id="'+x._id+'">'+esc((x.studio_correlation?'Studio · ':'')+x.state+' · '+x.author+' · '+new Date(x.created*1000).toLocaleString())+'</button></p>').join('')+(list.length?'':'No submitted reports.')+(account.role==='Owner'?'<button id=logbook>Audit history</button>':''))
  if($('logbook'))$('logbook').onclick=async()=>modal('<pre>'+esc(JSON.stringify(await service('audit'),null,2))+'</pre>')
  document.querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{
  const path='reports/'+b.dataset.id
  let x
  try{x=await service(path)}catch(e){alert(e.message);return}
- modal('<h2>'+esc(x.state)+'</h2><p>Submitted by '+esc(x.author)+' · Review against the source independently.</p><pre style="white-space:pre-wrap">'+esc(x.text)+'</pre><p>SHA-256 '+esc(x.sha)+'</p>'+(x.state==='Pending'&&x.author!==account.email&&account.role!=='Analyst'?'<button id=yes>Approve exact draft</button> <button id=no>Reject</button>':'')+(x.state==='Approved'?'<button id=exportFile>Download reviewed report</button>':''))
+ modal('<h2>'+esc(x.state)+'</h2>'+(x.studio_correlation?'<p>Studio investigation · '+esc(x.studio_correlation)+'</p>':'')+(x.reviewer?'<p>Decision by '+esc(x.reviewer)+' · '+esc(new Date(x.decided*1000).toLocaleString())+'</p>':'')+'<p>Submitted by '+esc(x.author)+' · Review against the source independently.</p><pre style="white-space:pre-wrap">'+esc(x.text)+'</pre><p>SHA-256 '+esc(x.sha)+'</p>'+(x.state==='Pending'&&x.author!==account.email&&account.role!=='Analyst'?'<button id=yes>Approve exact draft</button> <button id=no>Reject</button>':'')+(x.state==='Approved'?'<button id=exportFile>Download reviewed report</button>':''))
  if($('yes'))for(const [id,state] of [['yes','Approved'],['no','Rejected']])$(id).onclick=async()=>{try{await service(path,{state,sha:x.sha});await inbox()}catch(e){alert(e.message)}}
  if($('exportFile'))$('exportFile').onclick=async()=>{
  const doc=await service(path+'?download=true'),a=document.createElement('a')
@@ -2397,7 +2398,21 @@ service('me').then(x=>{
  if(x.role==='Admin')return location.replace('/admin')
  account=x;$('orgName').textContent=x.org;$('profile').textContent=x.email.slice(0,2).toUpperCase()
  document.body.hidden=false;home()
- if(location.hash==='#review')inbox()
+ // An existing Study tools tab can receive a fragment without reloading.
+ let followingReview=false
+ function syncReview(){
+  const wanted=location.hash==='#review'
+  if(wanted&&!followingReview)inbox(true)
+  if(!wanted&&followingReview&&$('panel').open)$('panel').close()
+  followingReview=wanted
+ }
+ window.addEventListener('hashchange',syncReview)
+ $('panel').addEventListener('close',()=>{
+  if($('panel').open||!followingReview||location.hash!=='#review')return
+  followingReview=false
+  history.replaceState(history.state,'',location.pathname+location.search)
+ })
+ syncReview()
 }).catch(()=>location.replace('/'))
 
 </script></html>

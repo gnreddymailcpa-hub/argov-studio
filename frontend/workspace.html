@@ -287,7 +287,7 @@ function check(ok){if(!ok)throw Error('Invalid or incomplete Studio receipt. Fin
 function verify(x,request){
  check(x.correlation_id&&x.scenario===request.scenario&&x.workspace?.view===request.workspace.view&&x.workspace?.context===context&&['HOLD','BLOCK','DRAFT_READY'].includes(x.state)&&Array.isArray(x.trace))
  if(x.state==='BLOCK')check(!x.model&&!Object.keys(x.results||{}).length&&mode==='challenge'&&x.trace.some(e=>e.tool_id==='triallens.protected_action'&&e.status==='DENIED'&&e.decision==='DENY'))
- if(x.state!=='DRAFT_READY')return
+ if(x.state!=='DRAFT_READY'){check(!Object.keys(x.results||{}).length&&!x.followups?.length);return}
  const m=x.model,r=x.results?.[x.scenario]
  check(mode!=='challenge'&&m?.response_id&&m.model===status83.model&&m.usage_event_id&&m.total_tokens>0&&Array.isArray(m.plan)&&m.plan.includes(x.scenario))
  const allowed=[x.scenario,...(context==='review'?['quality']:[]),...(context!=='focused'?['population']:[])]
@@ -365,9 +365,28 @@ function evidence(){
  modal('Source evidence','<p>'+esc(v.roster_sheet)+' · safety flag Y　/　'+esc(v.source_sheet)+' · treatment-emergent flag Y</p><h3>'+esc(modes[mode][0])+(term?' · '+esc(term):'')+'</h3><p>'+v.participants+' of '+v.denominator+' participants · '+v.event_records+' matching reports · '+v.distinct_people+' unique reporters.</p><p>Minimum reports per person — '+v.min_reports+'. Row references cover all matching reports before applying this threshold.</p><h3>Event rows · first 100</h3><p>'+esc(v.source_rows.join(', ')||'None displayed. Small groups suppress row references.')+'</p><h3>Planner context</h3>'+pre({population:current.results.population,quality:current.results.quality?.issue_count})+'<button class="outline" onclick="inspect(1)">View model receipt</button>')
 }
 function handoff(){
- if(current?.state!=='DRAFT_READY')return
- let v=current.results[current.scenario]
- modal('Independent review','<div class="pre purple">Unsent checklist · No approval</div><h3>'+esc(modes[mode][0])+' · '+v.participants+' of '+v.denominator+'</h3><ol><li>Confirm the study and eligible population.</li><li>Check the event definition and repeat reports.</li><li>Reconcile the source rows and treatment groups.</li><li>Refer to an independent reviewer through the approved review process.</li></ol><p>Reference '+esc(current.correlation_id)+'</p>')
+ const x=current
+ if(x?.state!=='DRAFT_READY')return
+ const v=x.results[x.scenario]
+ const queue='<a class="outline" href="/study-tools#review">Open review queue</a>'
+ if(review)return modal('Independent review','<h3>Submitted for review</h3><p>Check the queue for the current decision.</p>'+queue)
+ modal('Independent review','<div class="pre purple">Verified draft · Synthetic data</div><h3>'+esc(modes[mode][0])+' · '+v.participants+' of '+v.denominator+'</h3><p>Send this exact result, its evidence and the investigation reference to your organisation’s review queue. An independent reviewer decides whether to approve or reject it.</p><p>Reference '+esc(x.correlation_id)+'</p><p id="reviewStatus" role="status"></p>'+(x.review_ticket?'<button class="primary" id="sendReview">Submit for independent review</button>':'<p>Verified submission unavailable. No report was sent.</p>')+queue)
+ const send=el('sendReview'), status=el('reviewStatus')
+ if(!send)return
+ send.onclick=async()=>{
+  if(send.disabled||current!==x||review)return
+  send.disabled=true;status.textContent='Submitting the verified draft…'
+  try{
+   const r=await fetch(root+'review',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket:x.review_ticket}),signal:AbortSignal.timeout(15000)})
+   if(r.status===401)return signIn()
+   if(!r.ok)throw Error()
+   const saved=await r.json()
+   if(saved.state!=='Pending'||saved.id!=='studio-'+x.correlation_id)throw Error()
+   if(current===x)review=true
+   status.textContent='Submitted · Pending independent review'
+   send.hidden=true
+  }catch{status.textContent='Submission not confirmed. Check the queue before trying again. Review tickets expire after 15 minutes.'}
+ }
 }
 function download(){
  const x=current;if(!x)return

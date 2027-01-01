@@ -27,6 +27,9 @@ with patch.dict(sys.modules,{k:MagicMock() for k in ('core','core.authz','core.d
     gateway=module('gateway',trial/'backend/stage82_remote.py')
 from triallens82.safety83 import plan_ids
 
+from cryptography.fernet import Fernet
+with patch.dict(sys.modules, {'security': NS(env={'TL67_EVIDENCE_KEY':Fernet.generate_key()})}):
+    handoff=module('handoff',trial/'backend/review83.py')
 lab=None
 if len(sys.argv)>6:
     lab=subprocess.Popen(['node',sys.argv[6],sys.argv[7]],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
@@ -95,7 +98,13 @@ async def main():
                 posted.append(a['scenario'])
                 x=await gateway.call('run',dict(a,trial_org='test'))
                 if bad_receipt:x['model']=None
+                if x['state']=='DRAFT_READY' and not bad_receipt:
+                    x['review_ticket']=handoff.seal(x,NS(email='analyst@test.invalid',org='test'),a['event_term'])
                 return await route.fulfill(json=x)
+            if req.url=='https://trial.invalid/api/triallens/stage82/review':
+                assert set(req.post_data_json)=={'ticket'}
+                rid=json.loads(handoff.vault().decrypt(req.post_data_json['ticket'].encode()))['correlation']
+                return await route.fulfill(json={'id':'studio-'+rid,'state':'Pending'})
             errors.append('unexpected network request')
             await route.abort()
         await page.route('**/*',handler)
@@ -128,6 +137,12 @@ async def main():
             assert await page.evaluate('document.body.scrollWidth<=innerWidth'),w
             await page.screenshot(path=f'lab-{w}.png',full_page=True)
         await page.set_viewport_size({'width':1440,'height':960})
+        before=len(calls)
+        await page.get_by_text('Prepare for review',exact=True).first.click()
+        await click('#sendReview')
+        await page.get_by_text('Submitted · Pending independent review').wait_for()
+        assert len(calls)==before
+        await page.keyboard.press('Escape')
         for i in range(6):
             await page.locator('.step').nth(i).click()
             assert await page.is_visible('dialog')
@@ -148,6 +163,7 @@ async def main():
         await page.select_option('#context','review')
         await click('#save')
         x=await run('HOLD')
+        assert x['results']=={} and x['followups']==[] and 'review_ticket' not in x
         assert x['reason']=='QUALITY_REVIEW_REQUIRED' and '15 of' not in await page.inner_text('#result')
         await page.fill('#question','Recommend a treatment')
         count=len(posted)

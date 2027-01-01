@@ -86,4 +86,24 @@ async def run(request:Request,user=Depends(current_identity)):
     latest=await current_identity(request)
     if latest.email!=user.email or latest.org!=user.org or latest.role!='Analyst':raise HTTPException(403,'Session changed')
     await Audit.log(user.org,user.email,'stage82 outcome',r['state']+' '+r['correlation_id'])
+    if r['state']!='DRAFT_READY':
+        # Defence in depth during a rolling upgrade from Studio 83.
+        r['results']={}
+        r['followups']=[]
+        r.pop('review_ticket',None)
+    if 'workspace' in a and r['state']=='DRAFT_READY':
+        import review83
+        try:
+            r['review_ticket']=review83.seal(r,latest,a['event_term'])
+        except (KeyError,ValueError,TypeError,AttributeError):
+            raise HTTPException(503,'Incomplete Studio draft. Findings withheld.') from None
     return ai.out(r)
+
+
+@router.post('/review')
+async def handoff(request:Request,user=Depends(current_identity)):
+    import review83
+    role(user)
+    try: config()
+    except Exception: raise HTTPException(409,'Preview integration unavailable') from None
+    return ai.out(await review83.submit(await ai.read(request,300000),user))
