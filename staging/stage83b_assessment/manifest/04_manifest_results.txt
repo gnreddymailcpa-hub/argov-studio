@@ -1,0 +1,43 @@
+STAGE83.sha256 (1b43899):
+backend/routes/stage82_service.py: OK
+backend/triallens82/safety83.py: OK
+tests/stage83.py: OK
+STAGE83.md: OK
+staging/pilot/source.json: OK
+
+TrialLens STAGE83A.sha256 (b075e03):
+frontend/build.js: OK
+frontend/server.js: OK
+frontend/judges.html: OK
+frontend/landing81.html: OK
+frontend/welcome.html: OK
+frontend/advanced83.html: OK
+frontend/study-tools.html: OK
+frontend/workspace.html: OK
+tests/ui83.py: OK
+tests/workspace83a.py: OK
+tests/welcome.py: OK
+local78/demo.py: OK
+tests/verify.py: OK
+tests/contracts78.py: OK
+tests/kernel74.mjs: OK
+tests/paid_ui79.py: OK
+tests/planner76.py: OK
+tests/policy76.mjs: OK
+tests/stage73.py: OK
+tests/stage74.py: OK
+tests/stage75.py: OK
+tests/stage75a.py: OK
+tests/stage76.py: OK
+tests/stage77.py: OK
+STAGE83A.md: OK
+
+Target source.json stage83-safety-sha256:6db034b93cb4718a9f4402252f9cfcf2f3a9dc1d0607197f2708299d6c78e460: 253/253 match in isolated checkout
+Runtime (/app) vs target manifest:
+  DIFFERS backend/routes/stage82_management.py
+  DIFFERS backend/routes/stage82_service.py
+  DIFFERS frontend/src/App.js
+  MISSING backend/triallens82/safety83.py
+  MISSING tests/stage83.py
+  MISSING STAGE83.md
+  Extra in runtime: frontend/src/pages/Championship82.jsx
