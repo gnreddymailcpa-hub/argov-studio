@@ -243,7 +243,7 @@ async def audit(execution_id, ctx, agent, step, decision: Decision, outcome, usa
                     "charge_nanousd": u.get("charge")}
     await database.execution_audit.insert_one({
         **actions.evidence(ctx),
-        **{key: ctx[key] for key in ("result_hash","artifact_hash","release_evidence","policy_fingerprint","stage82_correlation","stage82_policy_versions","provider_receipt") if key in ctx},
+        **{key: ctx[key] for key in ("result_hash","artifact_hash","release_evidence","policy_fingerprint","stage82_correlation","stage82_policy_versions","provider_receipt","provider_model") if key in ctx},
         "event_id": new_id(), "execution_id": execution_id, "tenant_id": ctx["tenant_id"], "user_id": ctx["user_id"], "step": step,
         "agent_id": (agent or {}).get("asset_id"),
         "agent_version": ctx.get("published_version") if ctx.get("mode") == "published" else (agent or {}).get("version"), "agent_name": (agent or {}).get("name"), "kind": ctx["kind"], "mode": ctx.get("mode", "draft"),

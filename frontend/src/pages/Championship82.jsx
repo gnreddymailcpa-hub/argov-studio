@@ -58,7 +58,7 @@ function Evaluation({ state, busy, submit }) {
     {!enabled && <p>Paid evaluation is off. Existing evidence remains available.</p>}
     {c.binding && <p>Locked drift threshold · {c.threshold} percentage points</p>}
     {rows.map(r => <p key={r.case}>Case {r.case} · {r.passed ?
-      `Passed · ${r.plan.join(" → ")} · ${r.tokens} tokens · ${r.cost_nanousd} nano-USD` :
+      `Passed · Configured model: ${r.configured_model} · Reported model: ${r.provider_model} · ${r.plan.join(" → ")} · ${r.tokens} tokens · ${r.cost_nanousd} nano-USD` :
       "Withheld. Reconcile audit and usage before continuing."}</p>)}
     {c.running && <p>Case claimed. Refresh state to reconcile before taking any further action.</p>}
     {evidence && <p>Plan conformance · {evidence.baseline.score}% across two cases. This small sample does not establish general model accuracy.</p>}

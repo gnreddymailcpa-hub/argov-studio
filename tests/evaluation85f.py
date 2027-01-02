@@ -83,7 +83,7 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads(messages[1]["content"]), dict(required=list(ev.CASES[self.rate]), optional=["population"]))
         plan = list(ev.CASES[self.rate])
         self.rate += 1
-        return NS(response_id="fixture-"+str(self.rate), response_model=PROFILE["model"],
+        return NS(response_id="fixture-"+str(self.rate), response_model=getattr(self, "reported", PROFILE["model"]),
                   finish_reason="stop", tool_calls=[], usage=NS(input_tokens=20, output_tokens=10),
                   raw=NS(usage=NS(prompt_tokens_details=NS(cached_tokens=0))),
                   content=json.dumps({"plan": plan[::-1] if self.bad else plan}))
@@ -114,9 +114,38 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.post.await_count, 2)
         self.assertEqual((await self.db.stage82_budget.find_one({}))["attempts"], 2)
 
+    async def test_snapshot_release(self):
+        self.reported = "gpt-5.4-mini-2026-03-17"
+        await self.test_release()
+        for row in (await ev.read(self.db, OID))["results"]:
+            self.assertEqual(row["configured_model"], "gpt-5.4-mini")
+            self.assertEqual(row["provider_model"], self.reported)
+            audit = await self.db.execution_audit.find_one({"event_id": row["audit"]})
+            self.assertEqual(audit["provider_model"], self.reported)
+            self.assertEqual(audit["model"], "openai:gpt-5.4-mini")
+
+    def test_exact_models(self):
+        alias = "gpt-5.4-mini"
+        for name in (None, "", [], alias+" ", alias+"-2026-03-18", alias+"-2026-03-17-extra",
+                     "gpt-5.4-nano", "openai:"+alias, alias.upper()):
+            self.assertFalse(svc.compatible_response_model(alias, name))
+        self.assertFalse(svc.compatible_response_model("other", alias))
+        receipt = dict(configured_model=alias, model=alias+"-2026-03-17")
+        held = svc.safe_outcome(dict(state="HOLD", model=receipt, results={"unsafe": True}))
+        self.assertEqual(held["model"], receipt)
+        self.assertFalse(held["results"])
+
+    async def test_unknown_snapshot_metered(self):
+        self.reported = "gpt-5.4-mini-2099-01-01"
+        await self.assert_withheld()
+        self.assertFalse((await ev.read(self.db, OID))["results"][0]["passed"])
+
     async def test_invalid_metered(self):
-        await self.lock()
         self.bad = True
+        await self.assert_withheld()
+
+    async def assert_withheld(self):
+        await self.lock()
         with self.assertRaises(HTTPException):
             await self.run_case(1)
         self.assertTrue(await self.db.usage_events.find_one({"state": "Completed"}))
@@ -161,7 +190,11 @@ class Checks(unittest.IsolatedAsyncioTestCase):
         evidence = ev.evidence(await ev.read(self.db, OID))
         item = releases.Proposal(action="propose", revision=0, routeRevision=1, reason="Offline",
             profile=FP, pins=[models.digest(self.pin)], **evidence)
-        await self.db.execution_audit.delete_one({"provider_receipt":"fixture-1"})
+        query = {"provider_receipt": "fixture-1"}
+        await self.db.execution_audit.update_one(query, {"$set": {"provider_model": "gpt-5.4-mini-2026-03-17"}})
+        with self.assertRaises(HTTPException):
+            await ev.require_evidence(*self.params, item)
+        await self.db.execution_audit.delete_one(query)
         with self.assertRaises(HTTPException):
             await ev.require_evidence(*self.params, item)
 

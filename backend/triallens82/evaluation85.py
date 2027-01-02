@@ -133,7 +133,8 @@ async def command(db, oid, aid, pins, actor, data, reason):
         result = await rt.invoke("triallens.plan", {"tasks": tasks, "optional": list(OPTIONAL),
                                  "evaluation": token},
                                  lambda ctx: rt._metered_plan(ctx, tasks, OPTIONAL, evaluation=(i, token, binding)))
-        record.update(plan=result["plan"], receipt=result["response_id"], usage=result["usage_event_id"],
+        record.update(configured_model=result["configured_model"], provider_model=result["model"],
+                      plan=result["plan"], receipt=result["response_id"], usage=result["usage_event_id"],
                       tokens=result["total_tokens"], audit=rt.trace[-1]["attempt_id"])
         usage = await verify_row(rt, record, i)
         record.update(passed=True, cost_nanousd=usage["cost"], charge_nanousd=usage["charge"])
@@ -149,7 +150,10 @@ async def command(db, oid, aid, pins, actor, data, reason):
 
 
 async def verify_row(rt, record, i):
+    from routes.stage82_service import compatible_response_model
     from triallens82.safety83 import plan_ids
+    check(record.get("configured_model") == rt.route["model"] and
+          compatible_response_model(rt.route["model"], record.get("provider_model")))
     db = rt.database
     plan_ids({"plan": record["plan"]}, list(CASES[i]), OPTIONAL)
     check(record["case"] == i+1 and record["receipt"] and record["usage"])
@@ -160,6 +164,7 @@ async def verify_row(rt, record, i):
         "event_id": record["audit"], "tenant_id": rt.scope, "agent_id": rt.cfg["AGENT_ID"],
         "stage82_correlation": record["correlation"], "tool_name": "triallens.plan",
         "model": "openai:gpt-5.4-mini", "outcome": "completed", "meter_state": "Completed",
+        "provider_model": record["provider_model"],
         "provider_receipt": record["receipt"], "usage_event_id": record["usage"],
         "cost_nanousd": usage["cost"], "charge_nanousd": usage["charge"]}))
     return usage

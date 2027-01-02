@@ -27,6 +27,7 @@ window.fetch=async(url,opts)=>{
    state.evaluation.criteria={threshold:cmd.data.threshold,binding:"bound",results:[]};
  }else{
    state.evaluation.criteria.results.push({case:cmd.data.case,passed:true,
+     configured_model:"gpt-5.4-mini",provider_model:"gpt-5.4-mini-2026-03-17",
      plan:["quality","safety"],tokens:10,cost_nanousd:1});
    if(cmd.data.case===2) state.evaluation.evidence={cohort:"fixture",evaluator:"fixture",baseline:{score:100},threshold:6};
  }
@@ -58,6 +59,7 @@ with sync_playwright() as pw:
                 box.get_by_text("Run paid case 2 of 2").wait_for()
                 assert page.get_by_test_id("c82-release-prepare").is_disabled()
         box.get_by_text("Plan conformance", exact=False).wait_for()
+        assert box.inner_text().count("Configured model: gpt-5.4-mini · Reported model: gpt-5.4-mini-2026-03-17") == 2
         assert page.evaluate("sent.map(s=>s.data.case||0)") == [0,1,2]
         page.get_by_test_id("c82-release-prepare").click()
         page.wait_for_function("""() => [...document.querySelectorAll("textarea")].some(e=>e.value.includes('"score": 100'))""")

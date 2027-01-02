@@ -89,6 +89,12 @@ async def signed_request(request,path):
     finally:
         if client is not None:client.close()
 
+def compatible_response_model(configured, reported):
+    """Only the approved managed route and its explicitly reviewed snapshot."""
+    return (configured == 'gpt-5.4-mini' and type(reported) is str
+            and reported in ('gpt-5.4-mini', 'gpt-5.4-mini-2026-03-17'))
+
+
 def safe_outcome(result):
     """Only release analytical payloads for a verified draft. Keep decision evidence."""
     if result.get('state') == 'DRAFT_READY':
@@ -101,7 +107,7 @@ def safe_outcome(result):
     trace = [{k:t[k] for k in fields if k in t} for t in result.get('trace',[])]
     model = result.get('model')
     if model:
-        model = {k:model[k] for k in ('model','response_id','usage_event_id','total_tokens',
+        model = {k:model[k] for k in ('model','configured_model','response_id','usage_event_id','total_tokens',
                                       'plan','required_tasks','optional_tasks') if k in model}
     return dict(metadata, trace=trace, model=model, results={}, followups=[])
 
@@ -267,8 +273,9 @@ class Runtime:
             if isinstance(r.response_id,str) and r.response_id:
                 ctx['provider_receipt']=r.response_id
         ensure(rec and rec.get('state')=='Completed' and await self.database.usage_events.find_one({'event_id':ticket['id'],'scope':self.scope,'state':'Completed'}) and type(usage['input']) is int and type(usage['output']) is int and usage['output']>0
-               and isinstance(r.response_id,str) and r.response_id and r.response_model==self.route['model']
+               and isinstance(r.response_id,str) and r.response_id and compatible_response_model(self.route['model'],getattr(r,'response_model',None))
                and r.finish_reason=='stop' and not r.tool_calls,'PROVIDER_RECEIPT_INVALID')
+        ctx['provider_model']=r.response_model
         try:
             def unique_object(pairs):
                 if len(pairs) != len(dict(pairs)):
@@ -280,7 +287,7 @@ class Runtime:
             raise Hold('INVALID_MODEL_PLAN') from exc
         ensure(set(answer)=={'plan'} and isinstance(p,list) and all(type(x) is str for x in p) and len(set(p))==len(p)
                and set(tasks)<=set(p)<=set(tasks)|set(optional),'INVALID_MODEL_PLAN')
-        return {'plan':p,'model':r.response_model,'response_id':r.response_id,'total_tokens':usage['input']+usage['output'],
+        return {'plan':p,'configured_model':self.route['model'],'model':r.response_model,'response_id':r.response_id,'total_tokens':usage['input']+usage['output'],
                 'required_tasks':tasks,'optional_tasks':list(optional),'usage_event_id':ticket['id']},rec
 
 def validate(body,cfg):
