@@ -224,6 +224,29 @@ details[open]>summary{margin-bottom:10px}
  .grid article{break-inside:auto}
  .hyp,.flow,#path,tr{break-inside:avoid}
 }
+
+.intake{display:flex;gap:18px;justify-content:space-between;align-items:center;border-radius:18px;border:1px solid #cec2ee;background:white;padding:22px;margin-bottom:22px}
+.intake p{margin:6px 0 14px;font-size:15px}
+.intake h2,.controls h2{font-size:20px}
+.pickActions,.liveActions{display:flex;flex-wrap:wrap;gap:10px}
+#choose{background:#580cc1;color:white}
+#fileStatus{border-radius:10px;background:#f4f2fa;color:#534578;font-size:15px;padding:14px;overflow-wrap:anywhere;max-width:340px}
+#fileStatus.ready{background:#dff7f2;color:#005d52}
+#fileStatus.error{background:#fff1df;color:#843700}
+.controls{margin:0 0 12px;flex-wrap:wrap}
+.controls label{cursor:pointer;display:flex;align-items:center;font-weight:600;gap:6px}
+#manual{accent-color:#5e13c5;width:18px;height:18px}
+#runtime{padding:22px;border-radius:16px;background:#231744;color:white;margin-bottom:18px}
+#guide p{margin:14px 0}#runtime h2{font-size:21px}
+#runtime ol{padding-left:23px}
+#runtime li{padding:5px 0}
+#runtime small{color:#aedfd9}
+#liveStatus{color:#89f4de;margin:10px 0}
+#elapsed{color:inherit;margin-top:9px;font-size:14px}
+#run{order:4}
+@media(max-width:960px){.intake{display:block;padding:16px}#fileStatus{margin-top:14px;max-width:none}.tools #run{width:100%}}
+@media(max-width:560px){.pickActions button,.liveActions button{width:100%}.intake h2,.controls h2{font-size:18px}}
+@media print{.intake,.controls,#runtime{display:none!important}}
 </style></head><body>
 <header><nav>
 <a class="brand" href="#home" aria-label="ARGOV CPVIA home"><span class="logo"><svg viewBox="0 0 430 455" fill="currentColor" aria-hidden="true">
@@ -245,7 +268,7 @@ details[open]>summary{margin-bottom:10px}
 <div class="note"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M8 10V6a4 4 0 018 0"/></svg> No sign-in required</div>
 </section>
 <section class="wide" id="how"><h2>How it works</h2>
-<div class="steps"><a href="#investigate"><div class="between"><b>1</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0018 0V5M3 12a9 3 0 0018 0"/></svg></div><h3>Explore CPVIA</h3><p>Follow 96 event reports.</p></a>
+<div class="steps"><a href="#investigate"><div class="between"><b>1</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0018 0V5M3 12a9 3 0 0018 0"/></svg></div><h3>Explore CPVIA</h3><p>Select the supplied Excel file.</p></a>
 <a href="#plan"><div class="between"><b>2</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21V11h4v10zM10 21V7h4v14zM18 21V2h4v19z"/></svg></div><h3>Follow the plan</h3><p>See which checks the agent chose.</p></a>
 <a href="#evidence"><div class="between"><b>3</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22H4V2h10l4 4v4M13 2v5h5M7 10h5M7 14h3M19 19l4 4"/><circle cx="16" cy="16" r="4.5"/></svg></div><h3>Verify the count</h3><p>Trace each report to its source row.</p></a>
 <a href="#governance"><div class="between"><b>4</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v6q1 7 9 10 8-3 9-10V6zM8 12l3 3 5-6"/></svg></div><h3>Review governance</h3><p>See why ARGOV blocked a model release.</p></a></div></section>
@@ -253,12 +276,32 @@ details[open]>summary{margin-bottom:10px}
 <main id="work" hidden>
 <div class="between"><h1 tabindex="-1" id="heading">Investigation workspace</h1>
 <a class="button" id="book"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13m-6-6 6 6 6-6M3 15v6h18v-6"/></svg> Download CPVIA extract</a></div>
+<section class="intake" aria-labelledby="pickTitle">
+<div><h2 id="pickTitle">1. Select the CPVIA workbook</h2>
+<p>Choose the supplied Excel file or use the included extract. Your file stays in this browser.</p>
+<div class="pickActions">
+<button id="choose" type="button"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/></svg>Choose Excel file</button>
+<input hidden id="picker" type="file" accept=".xlsx" aria-label="CPVIA Excel file">
+<button id="sample" type="button">Use included CPVIA file</button>
+</div></div>
+<div id="fileStatus" role="status">Waiting for a workbook</div>
+</section>
+<div class="between controls"><h2>2. Choose an investigation</h2><label><input type="checkbox" id="manual"> Step through checks</label></div>
 <div class="tools">
 <div class="tabs" id="tabs" role="group" aria-label="Investigation"></div>
 <button class="primary" id="run">Run investigation <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h19m-8-8 8 8-8 8"/></svg></button></div>
+<section id="runtime" hidden>
+<div class="between"><h2>Investigation in progress</h2><button id="cancel">Stop</button></div>
+<div id="liveStatus" role="status"></div><ol id="log"></ol>
+<div id="liveActions" class="liveActions" hidden><button id="next">Next check</button><button id="finish">Run remaining checks</button></div>
+<small>Local rules · No model call or upload</small></section>
 <section id="plan" tabindex="-1" hidden></section>
 <div class="grid">
-<article>
+<article id="guide"><h2>Watch TrialLens work</h2>
+<p>Start with <b>All events</b>. Follow the reports from the event sheet to the participant roster and see why some records are excluded.</p>
+<p>Turn on <b>Step through checks</b> to pause after each check. You can continue one step at a time or finish the run.</p>
+<small>Everything runs locally with fixed rules. No live model or approval request.</small></article>
+<article id="finding" hidden>
 <div class="between"><h2 id="question"></h2><span class="pill dot">Calculated locally</span></div>
 <p id="stats"></p>
 <div id="results" aria-live="polite"></div>
@@ -295,6 +338,25 @@ details[open]>summary{margin-bottom:10px}
 <footer>Local calculations &nbsp; · &nbsp; Recorded AI evaluation &nbsp; · &nbsp; No live model calls</footer>
 <script>
 'use strict'
+// Use only the safety and censoring fields, preserving physical row numbers.
+function projectOriginal(ts){
+ if(ts.digest!==originalSHA)return
+ const aliases=new Map()
+ for(const [name,fields] of [['ADSL',['USUBJID','SAFFL','TRT01A']],['ADAE',['USUBJID','TRTEMFL','AEDECOD','AESER','AESEV']],['ADTTE',['USUBJID','CNSR']]]){
+  const sheet=ts.find(x=>x.name===name)
+  const ix=fields.map(k=>sheet.head.indexOf(k))
+  if(ix.includes(-1))throw Error()
+  for(const row of sheet.rows){
+   const values=ix.map(i=>row.v[i])
+   if(name==='ADSL')aliases.set(values[0],'P'+String(row.n-1).padStart(3,'0'))
+   values[0]=aliases.get(values[0])
+   if(!values[0])throw Error()
+   row.v=values
+  }
+  sheet.head=fields
+ }
+ ts.splice(ts.findIndex(x=>x.name==='ADTR'),1)
+}
 const localSafety=(()=>{
 function fail(msg){throw Error(msg)}
 function table(name,rows){return {name,head:rows[0],rows:rows.slice(1).map((v,i)=>({v,n:i+2})).filter(r=>r.v.some(Boolean))}}
@@ -430,6 +492,7 @@ function verifySafety76([a,b,c],result){
 
 return async (file,view,term)=>{
  const ts=await excel(file)
+ projectOriginal(ts)
  const a=ts[guess(ts,1)],b=ts[guess(ts,4)]
  if(!a||!b||a===b||!a.rows.length||!b.rows.length)fail('Choose Study tools to review the roster and event mappings.')
  const c=labels.map((_,i)=>match(i<3?a:b,i))
@@ -471,12 +534,12 @@ const get=id=>document.getElementById(id)
 const books=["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"]
 const studyName='CPVIA original'
 // Bounded rule-based agent. Demo policy checks are local and cannot grant a release.
-function investigate(study,goal,r){
+async function investigate(study,goal,r,progress=async()=>{}){
  const tasks=[],tests=[],nodes=[],edges=[],done=new Set()
  const check=ok=>{if(!ok)throw Error('Evidence mismatch')}
  const roster=new Map(r.roster.map(p=>[p.id,p]))
  const approved=['quality','link','filter','eligibility','timing','repeat','classification','verify']
- function step(id,why,work){
+ async function step(id,why,work){
   check(approved.includes(id)&&!done.has(id)&&
    (id==='quality'||done.has('quality'))&&(id==='quality'||id==='link'||done.has('link'))&&
    (['quality','link','filter'].includes(id)||done.has('filter')))
@@ -484,9 +547,19 @@ function investigate(study,goal,r){
    eligibility:'population',timing:'quality_evidence',repeat:'repeat_verification',classification:'compare',verify:'evidence',quality:'quality'}[id]
   const decision=guard(capability)
   check(decision==='MONITOR')
+  await progress(why)
+  const started=performance.now()
   work()
+  const computeMs=performance.now()-started
   done.add(id)
-  tasks.push({id,why,capability:'triallens.'+capability,decision})
+  const outcome=id==='quality'?r.roster.length+' participants, '+r.events.length+' event records':
+    id==='link'?edges.length+' reports linked to the roster':
+    id==='filter'?raw.length+' matching reports → '+hits.length+' qualifying':
+    id==='verify'?people.size+' of '+r.denominator+' people verified':
+    id==='classification'?'Same people with serious and severe events? '+tests.at(-1).answer:
+    tests.at(-1).detail
+  tasks.push({id,why,outcome,capability:'triallens.'+capability,decision,computeMs})
+  await progress(why,tasks.at(-1))
  }
  const cases={event:x=>x.term.toLowerCase()==='diarrhoea',overview:()=>true,
   serious:x=>x.serious==='Y',severe:x=>x.severity==='SEVERE'}
@@ -494,21 +567,21 @@ function investigate(study,goal,r){
  const ids=rows=>new Set(rows.map(x=>x.id))
  const link=(a,b)=>edges.push([study+'/'+a,study+'/'+b])
  let raw,hits,people
- step('quality','Check identifiers, safety flags and event fields.',()=>{
+ await step('quality','Check identifiers, safety flags and event fields.',()=>{
   check(Object.hasOwn(cases,goal)&&study===studyName&&roster.size===r.roster.length)
   check(r.roster.every(p=>p.id&&['Y','N'].includes(p.safe))&&r.events.every(x=>
     roster.has(x.id)&&x.term&&['Y','N'].includes(x.emergent)&&['Y','N'].includes(x.serious)&&
     ['MILD','MODERATE','SEVERE'].includes(x.severity)))
   check(!r.groups.some(g=>g.suppressed))
  })
- step('link','Connect each event to one participant in this study.',()=>{
+ await step('link','Connect each event to one participant in this study.',()=>{
   for(const p of r.roster)nodes.push({...p,key:study+'/ADSL/'+p.row})
   for(const x of r.events){
    nodes.push({...x,key:study+'/ADAE/'+x.row})
    link('ADAE/'+x.row,'ADSL/'+roster.get(x.id).row)
   }
  })
- step('filter','Select matching reports, then apply both inclusion rules.',()=>{
+ await step('filter','Select matching reports, then apply both inclusion rules.',()=>{
   raw=r.events.filter(match)
   hits=raw.filter(x=>safe(x)&&during(x))
   people=ids(hits)
@@ -548,7 +621,7 @@ function investigate(study,goal,r){
    detail:'Seriousness and severity are separate criteria. Serious only — '+only(a,b)+'. Severe only — '+only(b,a)+'. Both — '+([...a].filter(id=>b.has(id)).join(', ')||'none')+'.',
    rows:all.filter(x=>cases.serious(x)||cases.severe(x)).map(x=>x.row)})
  }))
- while(agenda.length)agenda.shift()()
+ while(agenda.length)await agenda.shift()()
  const seen=new Set()
  const paths=raw.map(x=>{
   const p=roster.get(x.id)
@@ -560,7 +633,7 @@ function investigate(study,goal,r){
   link('ADAE/'+x.row,'decision/'+x.row)
   return {x,p,status}
  })
- step('verify','Reconcile report rows, unique people and group totals with the workbook calculation.',()=>{
+ await step('verify','Reconcile report rows, unique people and group totals with the workbook calculation.',()=>{
   check(r.denominator===r.roster.filter(p=>p.safe==='Y').length&&people.size===r.participants&&
     hits.length===r.event_records&&hits.length===r.evidence.length&&hits.every((x,i)=>x.row===r.evidence[i][0]&&x.id===r.evidence[i][1]))
   check(r.groups.every(g=>r.roster.filter(p=>p.safe==='Y'&&p.arm===g.group).length===g.denominator&&
@@ -579,10 +652,11 @@ function showAgent(a){
  const labels={quality:'Check data',link:'Link records',filter:'Select events',timing:'Check timing',eligibility:'Check eligibility',repeat:'Find repeats',classification:'Compare flags',verify:'Verify totals'}
  get('plan').innerHTML=`
  <div class="between"><h2>TrialLens investigation plan</h2><span class="pill">${a.tasks.length} checks complete</span></div>
+ <p id="elapsed">Workbook and safety calculation · ${ms(a.runtime.workbookMs)} &nbsp; / &nbsp; Checks · ${ms(a.runtime.checksMs)} &nbsp; / &nbsp; Elapsed including pauses · ${ms(a.runtime.elapsedMs)}</p>
  <ol class="rail">${a.tasks.map(t=>'<li>'+labels[t.id]+'</li>').join('')}</ol>
  <details><summary>Why TrialLens chose these checks</summary>
  <p style="color:white">Local rules choose follow-up checks from your question and the records found. No model or live policy service was called.</p>
- <ol class="stepsList">${a.tasks.map((t,i)=>'<li>'+(i+1)+'. '+e(t.why)+' <small>'+t.capability+' · '+t.decision+'</small></li>').join('')}</ol></details>`
+ <ol class="stepsList">${a.tasks.map((t,i)=>'<li>'+(i+1)+'. '+e(t.why)+'<br>'+e(t.outcome)+' <small>'+t.capability+' · '+t.decision+' · '+e(ms(t.computeMs))+'</small></li>').join('')}</ol></details>`
  get('plan').hidden=false
  get('agent').innerHTML=`
  <div class="between"><h2>Time-to-event quality</h2><span class="pill">Local rules</span></div>
@@ -630,16 +704,73 @@ function clearAgent(){get('plan').hidden=true;get('plan').replaceChildren();get(
 function reset(){
  clearAgent()
  generation++
- get('run').disabled=false
+ busy(false)
+ get('runtime').hidden=true
+ get('finding').hidden=true
+ get('guide').hidden=false
+ get('stats').textContent=''
  get('print').disabled=true
  get('source').textContent=''
  get('results').textContent='Choose Run investigation to see counts and source evidence.'
  get('question').textContent={event:'Diarrhoea reports',overview:'All events',serious:'Serious events',severe:'Severe events'}[mode]
  for(const btn of get('tabs').children)btn.setAttribute('aria-pressed',btn.dataset.key===mode)
 }
-file=new File([Uint8Array.from(atob(books[0]),x=>x.charCodeAt(0))],'CPVIA-original-extract.xlsx')
-get('book').href=URL.createObjectURL(file)
-get('book').download=file.name
+const originalSHA='2d086cb06fa04ec004229c85791890ba540bfd221021192c2d1bf545393ac4fd'
+const bundled=new File([Uint8Array.from(atob(books[0]),x=>x.charCodeAt(0))],'CPVIA-original-extract.xlsx')
+get('book').href=URL.createObjectURL(bundled)
+get('book').download=bundled.name
+async function fingerprint(f){
+ const hash=await crypto.subtle.digest('SHA-256',await f.arrayBuffer())
+ return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')
+}
+let sourceHash,extractHash,selection=0,resume
+const statusBox=get('fileStatus')
+async function selectWorkbook(candidate){
+ if(!candidate)return
+ const current=++selection
+ file=null
+ reset()
+ statusBox.className=''
+ statusBox.textContent='Verifying workbook…'
+ try{
+  if(!/\.xlsx$/i.test(candidate.name)||!candidate.size||candidate.size>5242880)throw Error()
+  const [digest,expected]=await Promise.all([fingerprint(candidate),fingerprint(bundled)])
+  if(current!==selection)return
+  if(digest!==originalSHA&&digest!==expected)throw Error()
+  file=candidate
+  sourceHash=digest
+  extractHash=expected
+  statusBox.className='ready'
+  statusBox.textContent='✓ Verified · '+(digest===originalSHA?'Original CPVIA workbook':'CPVIA extract')+' · '+candidate.name
+  reset()
+ }catch(error){
+  if(current!==selection)return
+  statusBox.className='error'
+  statusBox.textContent='File not accepted. Select the unchanged adam_test_cpvia.xlsx or the downloaded CPVIA extract.'
+ }
+}
+get('choose').onclick=()=>get('picker').click()
+get('picker').onchange=event=>{
+ const candidate=event.target.files[0]
+ event.target.value=''
+ selectWorkbook(candidate)
+}
+get('sample').onclick=()=>selectWorkbook(bundled)
+function busy(value){
+ for(const b of document.querySelectorAll('#tabs button,#sample,#choose,#picker,#manual'))b.disabled=value
+ get('run').disabled=value||!file
+}
+function advance(action){
+ const wake=resume
+ resume=null
+ get('liveActions').hidden=true
+ if(wake)wake(action)
+}
+get('next').onclick=()=>advance('next')
+get('finish').onclick=()=>advance('finish')
+get('cancel').onclick=()=>{advance('stop');reset()}
+const ms=value=>value<0.1?'<0.1 ms':value.toFixed(1)+' ms'
+const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
 for(const [key,title] of Object.entries(choices)){
  const b=document.createElement('button')
  b.textContent=title
@@ -663,18 +794,62 @@ function renderRows(r){
   '</details>'+(repeated.size?'<details><summary>View '+repeated.size+' participants with repeat reports</summary><p>'+explain+'</p></details>':'')
 }
 async function run(){
+ if(!file||get('run').disabled)return
  const out=get('results'),ticket=++generation
- get('run').disabled=true
+ let manual=get('manual').checked
+ const assertCurrent=()=>{if(ticket!==generation)throw Error()}
+ busy(true)
  clearAgent()
- out.textContent='Checking source rows…'
- get('source').textContent=''
+ get('finding').hidden=true
+ get('guide').hidden=true
+ get('runtime').hidden=false
+ get('log').replaceChildren()
+ get('liveStatus').textContent='Reading the workbook and calculating the safety population…'
+ get('runtime').scrollIntoView({block:'nearest'})
+ get('source').replaceChildren()
  get('print').disabled=true
  try{
   if(guard('investigate')!=='MONITOR')throw Error()
+  await paint()
+  assertCurrent()
+  const start=performance.now()
+  if(await fingerprint(file)!==sourceHash)throw Error()
+  assertCurrent()
   const r=await localSafety(file,mode,'diarrhoea')
-  if(ticket!==generation)return
-  const a=investigate(studyName,mode,r)
+  const workbookMs=performance.now()-start
+  assertCurrent()
+  if(r.digest!==sourceHash)throw Error()
+  const a=await investigate(studyName,mode,r,async(why,task)=>{
+   assertCurrent()
+   if(!task){
+    get('liveStatus').textContent='Running · '+why
+    get('liveStatus').scrollIntoView({block:'nearest'})
+    await paint()
+    assertCurrent()
+    return
+   }
+   const item=document.createElement('li')
+   item.textContent=task.outcome+' · '+ms(task.computeMs)
+   get('log').append(item)
+   if(manual&&task.id!=='verify'){
+    get('liveStatus').textContent='Paused after check '+get('log').children.length+'. Choose Next check to continue.'
+    get('liveActions').hidden=false
+    get('next').focus()
+    const action=await new Promise(resolve=>{resume=resolve})
+    assertCurrent()
+    if(action==='finish')manual=false
+   }
+  })
+  assertCurrent()
+  a.inputSHA256=sourceHash
+  a.extractSHA256=extractHash
+  a.inputType=sourceHash===originalSHA?'original':'extract'
+  a.runtime={workbookMs,checksMs:a.tasks.reduce((n,t)=>n+t.computeMs,0),elapsedMs:performance.now()-start}
   showAgent(a)
+  get('finding').hidden=false
+  get('runtime').hidden=true
+  get('plan').focus({preventScroll:true})
+  get('plan').scrollIntoView({block:'nearest'})
   get('agent').hidden=false
   get('stats').textContent=a.study+' · '+r.denominator+' of '+r.roster.length+' in the safety population · IDs replaced with aliases'
   const bars=r.groups.map(g=>'<div><b>'+escapeText(g.group)+'</b> · '+g.participants+' of '+g.denominator+
@@ -685,8 +860,8 @@ async function run(){
   renderRows(r)
   get('print').disabled=false
  }catch(e){
-  if(ticket===generation){clearAgent();get('source').replaceChildren();out.textContent='Result withheld. Unable to reconcile the source records.'}
- }finally{if(ticket===generation)get('run').disabled=false}
+  if(ticket===generation){get('runtime').hidden=true;get('finding').hidden=false;clearAgent();get('source').replaceChildren();out.textContent='Result withheld. Unable to reconcile the source records.'}
+ }finally{if(ticket===generation)busy(false)}
 }
 get('run').onclick=run
 let printPanels=[]
@@ -704,11 +879,14 @@ async function navigate(){
  get('home').hidden=show
  get('work').hidden=!show
  if(get('audit').open)get('audit').close()
+ if(!show&&!get('runtime').hidden){advance('stop');reset()}
  if(show){
-  if(!get('source').children.length||get('run').disabled)await run()
+  if(!get('source').children.length&&['plan','evidence'].includes(route)){
+   get('fileStatus').textContent=file?'Run the investigation to inspect these checks.':'Select a workbook, then run the investigation to inspect the evidence.'
+  }
   if(location.hash!=='#'+route)return
   if(route==='plan'||route==='evidence'){const panel=document.querySelector(route==='plan'?'#plan details':'#source details');if(panel)panel.open=true}
-  const target=get(route)||get('heading')
+  const target=get(route)&&!get(route).hidden?get(route):get('heading')
   target.focus({preventScroll:true})
   if(route!=='investigate'){target.scrollIntoView({block:'start'});return}
  }

@@ -2,7 +2,7 @@
 from pathlib import Path
 from io import BytesIO
 from urllib.request import urlopen
-import json, subprocess, hashlib
+import json, subprocess, hashlib, sys
 from openpyxl import load_workbook
 from playwright.sync_api import sync_playwright
 
@@ -18,7 +18,7 @@ extra = """tte:ts.find(t=>t.name==='ADTTE').rows.map(({n,v})=>({row:n,id:v[0],va
   // Expose only the matching synthetic worksheet fields for the judge table.
   evidence:hits.map(r=>[r.n,r.v[c[3]],r.v[code],r.v[yes],r.v[severity]]),
   """
-assert extra in source and engine in source.replace(extra,'')
+assert extra in source and engine in source.replace(extra,'').replace('\n projectOriginal(ts)','')
 for name in ('judges/index.html', 'judges.html'):
     assert (front / 'build' / name).read_text() == source
 for forbidden in ('fetch(', '/api/', 'localStorage', 'sessionStorage', 'document.cookie', 'XMLHttpRequest'):
@@ -49,7 +49,8 @@ try:
             return route.abort()
         page.route('**/*', allow_document)
         page.goto(origin + '/judges')
-        assert not page.locator('input,form,iframe').count()
+        assert not page.locator('form,iframe').count()
+        assert page.locator('input[type=file]').count()==1
         assert page.is_visible('#start') and not page.is_visible('#work')
         assert 'A governed digital employee for clinical research' in page.inner_text('#home')
         page.click('a[href="#governance"]')
@@ -61,6 +62,9 @@ try:
         page.keyboard.press('Escape')
         page.go_back()
         page.click('#start')
+        assert page.is_disabled('#run') and not page.is_visible('#finding')
+        page.click('#sample')
+        page.click('#run')
         page.wait_for_selector('.metric')
         assert '42 / 57' in page.inner_text('#results')
         assert page.locator('#plan .rail li').count()==7
@@ -95,9 +99,9 @@ try:
         assert log['investigation']['protectedAction']=='DENY'
         assert page.evaluate("""async()=>{
           const r=await localSafety(file,'event','diarrhoea')
-          const invalid=patch=>{try{investigate('CPVIA original','event',{...r,...patch});return false}catch{return true}}
-          return guard('unrecognised')==='DENY' && invalid({participants:8}) &&
-            invalid({roster:r.roster.slice(1)}) && invalid({roster:[...r.roster,r.roster[0]]})
+          const invalid=async patch=>{try{await investigate('CPVIA original','event',{...r,...patch});return false}catch{return true}}
+          return guard('unrecognised')==='DENY' && await invalid({participants:8}) &&
+            await invalid({roster:r.roster.slice(1)}) && await invalid({roster:[...r.roster,r.roster[0]]})
         }""")
         page.click('.brand')
         page.click('a[href="#evidence"]')
@@ -108,6 +112,24 @@ try:
             page.click('#book')
         assert download.value.suggested_filename == 'CPVIA-original-extract.xlsx'
         assert hashlib.sha256(download.value.path().read_bytes()).hexdigest()==record['extractSHA256']
+        assert record['runtime']['elapsedMs']>0 and all(t['computeMs']>=0 for t in record['tasks'])
+        page.set_input_files('#picker',{'name':'adam_test_cpvia.xlsx','mimeType':'application/octet-stream','buffer':b'wrong'})
+        page.wait_for_selector('#fileStatus.error')
+        assert page.is_disabled('#run') and not page.is_visible('#finding')
+        page.set_input_files('#picker',{'name':download.value.suggested_filename,'mimeType':'application/octet-stream','buffer':download.value.path().read_bytes()})
+        page.wait_for_selector('#fileStatus.ready')
+        page.check('#manual')
+        page.click('#run')
+        page.wait_for_selector('#next')
+        assert page.locator('#log li').count()==1 and not page.is_visible('#finding')
+        page.click('#next')
+        page.wait_for_selector('#log li:nth-child(2)')
+        page.click('#cancel')
+        assert not page.is_visible('#runtime') and not page.is_visible('#finding')
+        page.click('#run')
+        page.click('#finish')
+        page.wait_for_selector('#elapsed')
+        page.uncheck('#manual')
         wb = load_workbook(BytesIO(download.value.path().read_bytes()), data_only=True)
         eligible = {r[0]:r[2] for r in list(wb['ADSL'].values)[1:] if r[1]=='Y'}
         assert len(eligible) == 57
@@ -150,6 +172,22 @@ try:
             page.evaluate("window.dispatchEvent(new Event('afterprint'))")
             assert not page.is_visible('#source table')
             print("CPVIA", mode, len(people), len(hits))
+        if len(sys.argv)>1:
+            from cpvia89_extract import PIN
+            original=Path(sys.argv[1])
+            assert hashlib.sha256(original.read_bytes()).hexdigest()==PIN
+            page.set_input_files('#picker',original)
+            page.wait_for_selector('#fileStatus.ready')
+            page.click('[data-key=overview]')
+            page.click('#run')
+            page.wait_for_selector('.metric')
+            with page.expect_download() as downloaded:
+                page.click('#saveTrace')
+            checked=json.loads(downloaded.value.path().read_text())['investigation']
+            assert checked['inputSHA256']==PIN and checked['inputType']=='original'
+            for key in ('nodes','edges','paths','people','total','quality','tests','extractSHA256'):
+                assert checked[key]==record[key],key
+            print('PASS original workbook and downloaded extract yield identical aliased evidence')
         page.evaluate('window.print=()=>window.printed=true')
         page.click('#print')
         assert page.evaluate('window.printed')

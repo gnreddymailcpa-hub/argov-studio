@@ -43,6 +43,8 @@ def verify_browser(base):
             for width in [390,1152]:
                 page.set_viewport_size({'width':width,'height':850})
                 panel.locator('#start').click()
+                panel.locator('#sample').click()
+                panel.locator('#run').click()
                 panel.locator('.metric').wait_for()
                 assert panel.locator('.metric').inner_text()=='42 / 57'
                 assert panel.locator('#plan .rail li').count()==7
