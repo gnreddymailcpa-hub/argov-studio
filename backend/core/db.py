@@ -364,8 +364,17 @@ class ReleaseStore:
     async def replace(scope, doc, route, state, route_revision, revision, *, database=None):
         # Unique key serializes first enrollment against AI Costs.
         database = db if database is None else database
-        guard = {"key":"models:"+scope, "value.revision":route_revision,
-                 "release.revision":revision if "release" in doc else {"$exists":False}}
+        guard = {"key": "models:"+scope, "value.revision": route_revision}
+        original = doc.get("release", {})
+        if not isinstance(original, dict):
+            return False
+        if "revision" in original:
+            guard["release.revision"] = revision
+        elif revision == 0:
+            # Match the exact initial placeholder so a concurrent edit cannot be lost.
+            guard["release"] = original if "release" in doc else {"$exists": False}
+        else:
+            return False
         try:
             result = await database.platform_settings.update_one(
                 guard, {"$set":{"release":state, "value":route}}, upsert=not doc)

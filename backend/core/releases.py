@@ -127,9 +127,21 @@ async def inventory(scope, *, database=None):
     return agents
 
 
+def _release_state(doc):
+    # Route upserts can materialize null active/pending fields before the first proposal.
+    state = doc.get("release", {})
+    if isinstance(state, dict):
+        if "revision" in state:
+            if type(state["revision"]) is int and state["revision"] >= 0:
+                return state.copy()
+        elif all(k in ("active", "pending") and v is None for k, v in state.items()):
+            return dict(state, revision=0)
+    raise HTTPException(409, "Invalid release state. Review the stored revision before continuing.")
+
+
 async def view(scope, actor, *, database=None):
     doc = await read(scope, database=database)
-    control = doc.get("release", {"revision": 0})
+    control = _release_state(doc)
     pending = control.get("pending")
     return dict(control=control, routeRevision=doc.get("value", {}).get("revision", 0),
                 profiles=await options(scope, database=database), agents=await inventory(scope, database=database),
@@ -151,7 +163,7 @@ async def verify(scope, candidate, *, database=None):
 
 async def change(scope, actor, body, *, database=None):
     doc = await read(scope, database=database)
-    state = doc.get("release", {"revision": 0})
+    state = _release_state(doc)
     route = doc.get("value", dict(id="default", revision=0, agents=[], region="unspecified"))
     if body.revision != state["revision"] or body.routeRevision != route["revision"]:
         raise HTTPException(409, "Review changed. Refresh before deciding.")
