@@ -33,6 +33,8 @@ TRIALLENS82_TOOLS = frozenset("triallens."+x for x in (
     "ingest","plan","quality","population","safety","event_count","compare",
     "serious_events","discontinuation","efficacy","survival","evidence",
     "quality_evidence","repeat_verification","protected_action"))
+TRIALLENS82_INVESTIGATOR_TOOLS = frozenset({"triallens.investigate"})
+TRIALLENS82_TOOLS = TRIALLENS82_TOOLS | TRIALLENS82_INVESTIGATOR_TOOLS
 for _name in sorted(TRIALLENS82_TOOLS):
     CONTRACTS[_name] = Contract(_name, "TrialLens governed "+_name.split(".")[-1], "workspace",
                                 roles=() if _name.endswith(".protected_action") else ("Editor",))
