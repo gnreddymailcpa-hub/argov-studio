@@ -144,6 +144,28 @@ main,.grid{display:block;margin:0;padding:0}
 article{box-shadow:none;padding:10px;break-inside:avoid}
 tr{break-inside:avoid}
 }
+
+#agent{margin-bottom:18px}
+#agent li{margin:9px 0}
+#agent p,#reasoning p,#comparison p{margin:9px 0;line-height:1.45}
+#agent .full{margin:7px 0}
+#agent small,#path small{display:block;color:#524788}
+#decision{color:#924704;font-weight:bold}
+.flow,#path{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:16px 0 24px}
+.flow>div,#path>div{position:relative;background:#f5f2ff;padding:12px;border-radius:12px;font-size:14px;overflow-wrap:anywhere}
+.flow b,#path b{display:block;color:#5219af;font-size:16px;margin:4px 0}
+.flow b{font-size:24px}
+#path>div:last-child{background:#def8f3}
+.flow>div+div:before,#path>div+div:before{content:'→';position:absolute;left:-17px;top:40%;color:#682adc}
+#keys{display:flex;flex-wrap:wrap;gap:6px}
+#keys button{padding:8px 10px;font-size:14px}
+#keys [aria-pressed=true]{background:#5321be;color:white}
+.hyp{border-left:3px solid #07887d;padding:6px 12px;margin:16px 0;background:#f7fbfb}
+@media(max-width:580px){
+ #path{grid-template-columns:1fr}
+ #path>div+div:before{content:'↓';top:-18px;left:45%}
+ .flow>div{font-size:12px;padding:6px}
+}
 </style></head><body>
 <header><nav>
 <a class="brand" href="#home" aria-label="ARGOV CPVIA home"><span class="logo"><svg viewBox="0 0 430 455" fill="currentColor" aria-hidden="true">
@@ -158,14 +180,14 @@ tr{break-inside:avoid}
 <div class="title"><svg class="wave" aria-hidden="true" viewBox="0 0 540 200" preserveAspectRatio="none"><defs><linearGradient id="ink"><stop stop-color="#ce41f3"/><stop offset=".55" stop-color="#657ced"/><stop offset="1" stop-color="#1addef"/></linearGradient><g id="ribbons"></g></defs><use href="#ribbons"/></svg>
 <h1>Trial<span>Lens</span></h1>
 <svg class="wave mirror" aria-hidden="true" viewBox="0 0 540 200" preserveAspectRatio="none"><use href="#ribbons"/></svg></div>
-<h2>How many people reported a headache?</h2>
-<p>Explore a synthetic study and see why four reports count as three participants.</p>
+<h2>Six headache reports. How many people?</h2>
+<p>Follow TrialLens as it checks Cedar’s synthetic study records, tests explanations and traces each decision.</p>
 <a class="button primary" id="start" href="#investigate">Start interactive demo <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h19m-8-8 8 8-8 8"/></svg></a>
 <div class="note"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M8 10V6a4 4 0 018 0"/></svg> No sign-in required</div>
 </section>
 <section class="wide" id="how"><h2>How it works</h2>
 <div class="steps"><a href="#investigate"><div class="between"><b>1</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0018 0V5M3 12a9 3 0 0018 0"/></svg></div><h3>Choose a study</h3><p>Select Cedar or Iris.</p></a>
-<a href="#investigate"><div class="between"><b>2</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21V11h4v10zM10 21V7h4v14zM18 21V2h4v19z"/></svg></div><h3>Run a check</h3><p>Compare event rates by group.</p></a>
+<a href="#investigate"><div class="between"><b>2</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21V11h4v10zM10 21V7h4v14zM18 21V2h4v19z"/></svg></div><h3>Follow the plan</h3><p>See which checks the agent chose.</p></a>
 <a href="#evidence"><div class="between"><b>3</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22H4V2h10l4 4v4M13 2v5h5M7 10h5M7 14h3M19 19l4 4"/><circle cx="16" cy="16" r="4.5"/></svg></div><h3>Verify the count</h3><p>Trace each report to its source row.</p></a>
 <a href="#governance"><div class="between"><b>4</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v6q1 7 9 10 8-3 9-10V6zM8 12l3 3 5-6"/></svg></div><h3>Review governance</h3><p>See why ARGOV blocked a model release.</p></a></div></section>
 </div>
@@ -181,12 +203,12 @@ tr{break-inside:avoid}
 <div class="between"><h2 id="question"></h2><span class="pill dot">Calculated locally</span></div>
 <p id="stats"></p>
 <div id="results" aria-live="polite"></div>
-<div id="source"></div>
+<div id="reasoning"></div><div id="source"></div>
 <details><summary>How are people counted?</summary><p>Link ADSL and ADAE by participant ID. Include only safety participants (SAFFL = Y) and treatment-emergent reports (TRTEMFL = Y). Count each participant once per investigation. Serious events use AESER = Y. Severe events use AESEV = SEVERE.</p></details>
 <button class="full" id="print">Print / save PDF</button>
 <small>Fictional data for demonstration only. Independent review is required for clinical reporting.</small>
 </article>
-<article id="governance" tabindex="-1">
+<div><article id="agent" hidden></article><article id="governance" tabindex="-1">
 <h2 class="row"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v6q1 7 9 10 8-3 9-10V6zM8 12l3 3 5-6"/></svg> ARGOV governance</h2>
 <p class="history">Historical evaluation · Stage 85I</p>
 <aside><b>Release blocked</b><br>1 of 2 plans passed</aside>
@@ -200,7 +222,7 @@ tr{break-inside:avoid}
 <button class="full" id="inspect">View evaluation evidence <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h19m-8-8 8 8-8 8"/></svg></button>
 <small>The current study uses local calculations. The historical model tests received only instructions and task IDs.</small>
 </article>
-</div></main>
+</div></div></main>
 <dialog id="audit" aria-labelledby="auditTitle">
 <div class="between"><span class="history">ARGOV · Stage 85I</span><button id="close">Close</button></div>
 <h2 id="auditTitle">Evaluation evidence</h2>
@@ -377,7 +399,9 @@ return async (file,view,term)=>{
  if(!verifySafety76(args,result)||result.y!==[...freq.values()].filter(n=>n>=min).length||base.kept!==qualified.length)fail('Source reconciliation needs review.')
  const groups=Array.from(result.groups,([group,{n,y}])=>({group,denominator:n,participants:n<5?null:y,suppressed:n<5}))
  return {participants:result.y,denominator:result.n,groups,repeat_events:hits.length-freq.size,event_records:hits.length,
-  distinct_people:freq.size,source_sheet:b.name,roster_sheet:a.name,min_reports:min,// Expose only the matching synthetic worksheet fields for the judge table.
+  distinct_people:freq.size,source_sheet:b.name,roster_sheet:a.name,min_reports:min,roster:a.rows.map(({n,v})=>({row:n,id:v[c[0]],safe:v[c[1]],arm:v[c[2]]})),
+  events:b.rows.map(({n,v})=>({row:n,id:v[c[3]],emergent:v[c[4]],term:v[code],serious:v[yes],severity:v[severity]})),
+  // Expose only the matching synthetic worksheet fields for the judge table.
   evidence:hits.map(r=>[r.n,r.v[c[3]],r.v[code],r.v[yes],r.v[severity]]),
   source_rows:groups.some(g=>g.suppressed)?[]:hits.slice(0,100).map(r=>r.n)}
 }
@@ -385,10 +409,159 @@ return async (file,view,term)=>{
 const get=id=>document.getElementById(id)
 const books=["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"]
 const studies=['Cedar','Iris']
+// Bounded rule-based agent. Demo policy checks are local and cannot grant a release.
+function investigate(study,goal,r){
+ const tasks=[],tests=[],nodes=[],edges=[],done=new Set()
+ const check=ok=>{if(!ok)throw Error('Evidence mismatch')}
+ const roster=new Map(r.roster.map(p=>[p.id,p]))
+ const approved=['quality','link','filter','eligibility','timing','repeat','classification','verify']
+ function step(id,why,work){
+  check(approved.includes(id)&&!done.has(id)&&
+   (id==='quality'||done.has('quality'))&&(id==='quality'||id==='link'||done.has('link'))&&
+   (['quality','link','filter'].includes(id)||done.has('filter')))
+  const capability={link:'population',filter:goal==='event'?'event_count':goal==='overview'?'safety':goal==='serious'?'serious_events':'safety',
+   eligibility:'population',timing:'quality_evidence',repeat:'repeat_verification',classification:'compare',verify:'evidence',quality:'quality'}[id]
+  const decision=guard(capability)
+  check(decision==='MONITOR')
+  work()
+  done.add(id)
+  tasks.push({id,why,capability:'triallens.'+capability,decision})
+ }
+ const cases={event:x=>x.term.toLowerCase()==='headache',overview:()=>true,
+  serious:x=>x.serious==='Y',severe:x=>x.severity==='SEVERE'}
+ const match=cases[goal],safe=x=>roster.get(x.id).safe==='Y',during=x=>x.emergent==='Y'
+ const ids=rows=>new Set(rows.map(x=>x.id))
+ const link=(a,b)=>edges.push([study+'/'+a,study+'/'+b])
+ let raw,hits,people
+ step('quality','Check identifiers, safety flags and event fields.',()=>{
+  check(Object.hasOwn(cases,goal)&&studies.includes(study)&&roster.size===r.roster.length)
+  check(r.roster.every(p=>p.id&&['Y','N'].includes(p.safe))&&r.events.every(x=>
+    roster.has(x.id)&&x.term&&['Y','N'].includes(x.emergent)&&['Y','N'].includes(x.serious)&&
+    ['MILD','MODERATE','SEVERE'].includes(x.severity)))
+  check(!r.groups.some(g=>g.suppressed))
+ })
+ step('link','Connect each event to one participant in this study.',()=>{
+  for(const p of r.roster)nodes.push({...p,key:study+'/ADSL/'+p.row})
+  for(const x of r.events){
+   nodes.push({...x,key:study+'/ADAE/'+x.row})
+   link('ADAE/'+x.row,'ADSL/'+roster.get(x.id).row)
+  }
+ })
+ step('filter','Select matching reports, then apply both inclusion rules.',()=>{
+  raw=r.events.filter(match)
+  hits=raw.filter(x=>safe(x)&&during(x))
+  people=ids(hits)
+ })
+ const agenda=[]
+ function test(id,why,question,alternative,explain){
+  agenda.push(()=>step(id,why,()=>{
+   const changed=alternative()
+   tests.push({question,answer:changed.value!==people.size?'Yes':'No',
+    detail:explain(changed),rows:changed.rows.map(x=>x.row)})
+  }))
+ }
+ for(const [id,rule,other,label] of [['eligibility',safe,during,'safety eligibility'],['timing',during,safe,'treatment emergence']]){
+  const excluded=raw.filter(x=>!rule(x))
+  if(excluded.length)test(id,'Check '+label+' because '+excluded.length+' matching record(s) failed this rule.',
+   'Does '+label+' change the count?',()=>({value:ids(raw.filter(other)).size,rows:excluded}),
+   x=>'Removing only this rule gives '+x.value+' people. Verified count — '+people.size+'.')
+ }
+ if(hits.length>people.size)test('repeat','Investigate repeated IDs in the qualifying reports.',
+  'Would counting reports overstate the number of people?',()=>({value:hits.length,
+    rows:hits.filter((x,i)=>hits.findIndex(y=>y.id===x.id)<i)}),
+  x=>x.value+' reports represent '+people.size+' people. Each person counts once.')
+ if(['serious','severe','overview'].includes(goal))agenda.push(()=>step('classification','Check whether seriousness and severity identify the same people.',()=>{
+  const all=r.events.filter(x=>safe(x)&&during(x))
+  const a=ids(all.filter(cases.serious)),b=ids(all.filter(cases.severe))
+  const only=(a,b)=>[...a].filter(id=>!b.has(id)).join(', ')||'none'
+  tests.push({question:'Do serious and severe events affect the same people?',
+   answer:[...a,...b].every(id=>a.has(id)&&b.has(id))?'Yes':'No',
+   detail:'Serious only — '+only(a,b)+'. Severe only — '+only(b,a)+'. Both — '+([...a].filter(id=>b.has(id)).join(', ')||'none')+'.',
+   rows:all.filter(x=>cases.serious(x)||cases.severe(x)).map(x=>x.row)})
+ }))
+ while(agenda.length)agenda.shift()()
+ const seen=new Set()
+ const paths=raw.map(x=>{
+  const p=roster.get(x.id)
+  const status=!safe(x)?'Outside safety population':!during(x)?'Not treatment-emergent':seen.has(x.id)?'Repeat report':'Counted once'
+  if(safe(x)&&during(x))seen.add(x.id)
+  const key=study+'/decision/'+x.row
+  nodes.push({key,status})
+  link('ADSL/'+p.row,'decision/'+x.row)
+  link('ADAE/'+x.row,'decision/'+x.row)
+  return {x,p,status}
+ })
+ step('verify','Reconcile report rows, unique people and group totals with the workbook calculation.',()=>{
+  check(r.denominator===r.roster.filter(p=>p.safe==='Y').length&&people.size===r.participants&&
+    hits.length===r.event_records&&hits.length===r.evidence.length&&hits.every((x,i)=>x.row===r.evidence[i][0]&&x.id===r.evidence[i][1]))
+  check(r.groups.every(g=>r.roster.filter(p=>p.safe==='Y'&&p.arm===g.group).length===g.denominator&&
+   [...people].filter(id=>roster.get(id).arm===g.group).length===g.participants))
+ })
+ return {study,goal,recipe:'TrialLens safety review v1',tasks,tests,nodes,edges,paths,
+  reports:raw.length,qualifying:hits.length,people:people.size,total:r.denominator,
+  policy:'Local demonstration only. Automatic approval denied. Independent review required.'}
+}
+function guard(action){
+ return ['investigate','compare','quality','population','event_count','safety','serious_events','quality_evidence','repeat_verification','evidence'].includes(action)?'MONITOR':'DENY'
+}
+function showAgent(a){
+ const e=escapeText
+ const other=a.study==='Iris'?'Cedar':'Iris'
+ get('agent').innerHTML=`
+ <div class="between"><h2>Investigation plan</h2><span class="pill">Local rules</span></div>
+ <p>TrialLens chose ${a.tasks.length} steps for this question. No model was called.</p>
+ <details><summary>Review the steps and decisions</summary><ol>${a.tasks.map(t=>'<li>'+e(t.why)+' <small>'+t.capability+' · '+t.decision+'</small></li>').join('')}</ol></details>
+ <hr><h3>Test a protected action</h3><p>Local demonstration of ARGOV’s independent review rule.</p>
+ <button id="deny" class="full">Try automatic approval</button><div role="status" id="decision"></div>
+ <hr><h3>Reuse this investigation</h3><p>Apply the same question and checks to a different study. Each study keeps its own participant IDs.</p>
+ <button class="full" id="reuse">Compare with ${other} →</button><div id="comparison" role="status"></div>
+ <button id="saveTrace" class="full">Save investigation evidence · JSON</button>`
+ get('deny').onclick=()=>{a.protectedAction=guard('protected_action');get('decision').textContent=a.protectedAction+' · A separate reviewer must decide. No approval was submitted.'}
+ let comparison
+ get('saveTrace').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify({investigation:a,comparison},null,2)],{type:'application/json'}))
+  const anchor=document.createElement('a')
+  anchor.href=url
+  anchor.download=a.study+'-'+a.goal+'-evidence.json'
+  anchor.click()
+  setTimeout(()=>URL.revokeObjectURL(url),1000)
+ }
+ get('reuse').onclick=async()=>{
+  const ticket=generation, target=get('comparison')
+  get('reuse').disabled=true
+  try{
+   if(guard('compare')!=='MONITOR')throw Error()
+   const second=await localSafety(workbook(studies.indexOf(other)),a.goal,'headache')
+   if(ticket!==generation)return
+   comparison=investigate(other,a.goal,second)
+   target.innerHTML=[a,comparison].map(x=>'<p><b>'+x.study+' · '+x.people+' of '+x.total+'</b><br>'+x.reports+' matched → '+x.qualifying+' qualifying → '+x.people+' people</p>').join('')+
+    '<small>Separate synthetic studies. These counts cannot establish a treatment effect.</small>'
+  }catch(err){target.textContent='Comparison withheld. Check the second workbook.'}
+ }
+ get('reasoning').innerHTML=`
+ <hr><h3>How the count changes</h3>
+ <div class="flow">${[[a.reports,'Matching reports'],[a.qualifying,'Qualifying reports'],[a.people,'People']].map(([n,label])=>'<div><b>'+n+'</b>'+label+'</div>').join('')}</div>
+ <h3>Evidence graph</h3><p>Choose a report to follow its link to the participant roster.</p>
+ <div id="keys">${a.paths.map(({x})=>'<button data-row="'+x.row+'">Row '+x.row+'</button>').join('')}</div>
+ <div id="path" aria-live="polite"></div>
+ <h3>What explains the difference?</h3>
+ <p>These checks explain counting differences. They cannot determine what caused a medical event.</p>
+ ${a.tests.map(t=>'<div class="hyp"><b>'+e(t.question)+'</b><p>'+t.answer+'. '+e(t.detail)+'</p><small>ADAE rows '+(t.rows.join(', ')||'—')+'</small></div>').join('')||'<p>No excluded or repeated reports were found.</p>'}`
+ for(const button of get('keys').children)button.onclick=()=>{
+  const {x,p,status}=a.paths.find(q=>q.x.row===Number(button.dataset.row))
+  for(const b of get('keys').children)b.setAttribute('aria-pressed',String(b===button))
+  get('path').innerHTML=`<div><small>ADAE · ${x.row}</small><b>${e(x.term)}</b>${x.emergent==='Y'?'Treatment-emergent':'Not treatment-emergent'}</div><div><small>ADSL · ${p.row}</small><b>${e(p.id)} · ${e(p.arm)}</b>${p.safe==='Y'?'Eligible':'Ineligible'}</div><div><small>Decision</small><b>${status}</b></div>`
+ }
+ const first=a.paths.find(q=>q.status==='Outside safety population')||a.paths[0]
+ if(first)get('keys').querySelector('[data-row="'+first.x.row+'"]').click()
+}
+
 const choices={event:'Headache',overview:'All events',serious:'Serious',severe:'Severe'}
 let mode='event',file,generation=0
 const escapeText=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+function clearAgent(){get('reasoning').replaceChildren();get('agent').hidden=true;get('agent').replaceChildren()}
 function reset(){
+ clearAgent()
  generation++
  get('run').disabled=false
  get('print').disabled=true
@@ -397,11 +570,12 @@ function reset(){
  get('question').textContent={event:'Headache reports',overview:'All events',serious:'Serious events',severe:'Severe events'}[mode]
  for(const btn of get('tabs').children)btn.setAttribute('aria-pressed',btn.dataset.key===mode)
 }
+function workbook(index){return new File([Uint8Array.from(atob(books[index]),x=>x.charCodeAt(0))],studies[index]+'.xlsx')}
 function selectStudy(){
  const index=get('study').selectedIndex
  const name=studies[index]+'.xlsx'
  if(file)URL.revokeObjectURL(get('book').href)
- file=new File([Uint8Array.from(atob(books[index]),x=>x.charCodeAt(0))],name)
+ file=workbook(index)
  get('book').href=URL.createObjectURL(file)
  get('book').download=name
  get('stats').textContent=studies[index]+' · '+(index===0?'12 of 13 participants in the safety population':'20 of 21 participants in the safety population')
@@ -433,12 +607,17 @@ function renderRows(r){
 async function run(){
  const out=get('results'),ticket=++generation
  get('run').disabled=true
+ clearAgent()
  out.textContent='Checking source rows…'
  get('source').textContent=''
  get('print').disabled=true
  try{
+  if(guard('investigate')!=='MONITOR')throw Error()
   const r=await localSafety(file,mode,'headache')
   if(ticket!==generation)return
+  const a=investigate(studies[get('study').selectedIndex],mode,r)
+  showAgent(a)
+  get('agent').hidden=false
   const bars=r.groups.map(g=>'<div><b>'+escapeText(g.group)+'</b> · '+g.participants+' of '+g.denominator+
     '<span class="bar"><i style="width:'+100*g.participants/g.denominator+'%"></i></span></div>').join('')
   const rate=Number((100*r.participants/r.denominator).toFixed(1))
@@ -447,7 +626,7 @@ async function run(){
   renderRows(r)
   get('print').disabled=false
  }catch(e){
-  if(ticket===generation)out.textContent='Unable to verify this workbook. Use a current version of Chrome or Edge.'
+  if(ticket===generation){clearAgent();get('source').replaceChildren();out.textContent='Result withheld. Unable to reconcile the source records.'}
  }finally{if(ticket===generation)get('run').disabled=false}
 }
 get('run').onclick=run
