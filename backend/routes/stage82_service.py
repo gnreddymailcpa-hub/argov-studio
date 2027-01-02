@@ -16,6 +16,7 @@ from triallens82.stage81_catalog import CATALOG
 from triallens82.stage80_analysis import MAX_BYTES, load_study, quality, safety, population
 from triallens82.stage80_revision import compare_studies
 from triallens82.stage80_extended import serious_events, discontinuation, efficacy, survival, evidence
+from triallens82.investigator import Investigator, GROUPS
 
 router=APIRouter(prefix='/api/internal/triallens82')
 class Hold(RuntimeError): pass
@@ -100,7 +101,7 @@ class Runtime:
                and database.name!=os.environ['DB_NAME'],'CHAMPIONSHIP_DATABASE_REQUIRED')
         self.database=database
         self.cfg=cfg;self.scope='org-'+cfg['ORG_ID'];self.correlation=correlation;self.trace=[];self.count=0
-    async def init(self):
+    async def init(self, investigation=False):
         ensure(not os.getenv('STUDIO82D_MANAGEMENT_ENABLED'), 'SETUP_MODE_MUST_BE_OFF')
         ensure(os.getenv('STUDIO82D_RECOVERY_VERIFIED')=='yes','DEDICATED_RECOVERY_NOT_VERIFIED')
         marker=await self.database.platform_settings.find_one({'key':'stage82d:schema','value.status':'verified','value.version':'stage82d3'})
@@ -131,7 +132,8 @@ class Runtime:
                and state.get('activation',{}).get('actor')==reviewer
                and state.get('activation',{}).get('requester')==owner,'APPROVED_MODEL_RELEASE_REQUIRED')
         # Each capability needs a real owner-created explicit policy, including the denial probe.
-        for name in actions.TRIALLENS82_TOOLS:
+        required_tools=actions.TRIALLENS82_TOOLS if investigation else actions.TRIALLENS82_TOOLS-actions.TRIALLENS82_INVESTIGATOR_TOOLS
+        for name in required_tools:
             expected=['DENY'] if name.endswith('.protected_action') else ['ALLOW','MONITOR']
             ensure(await self.database.governance_policies.find_one({'tenant_id':self.scope,'enabled':True,'conditions.capability':name,
                         'effect':{'$in':expected},'conditions.role':'Editor','stage82_requester':owner,'stage82_reviewer':reviewer,'version':{'$gte':2}}),'CAPABILITY_POLICY_MISSING')
@@ -238,7 +240,7 @@ def validate(body,cfg):
     ensure(set(body)<={'scenario','event_term','workbook','revised_workbook','alignment','mapping','synthetic_consent','model_consent','trial_org'}
            and body.get('trial_org')==cfg['TRIAL_ORG'] and body.get('synthetic_consent') is True and body.get('model_consent') is True,'CONSENT_OR_SCOPE_REQUIRED')
     task=body.get('scenario');term=body.get('event_term','');mapping=body.get('mapping',{});alignment=body.get('alignment','keyed')
-    ensure(isinstance(task,str) and task in CATALOG and isinstance(term,str) and len(term)<=100 and
+    ensure(isinstance(task,str) and (task in CATALOG or task=='agentic_investigation') and isinstance(term,str) and len(term)<=100 and
            bool(term.strip())==(task=='event_count'),'UNSUPPORTED_INVESTIGATION')
     ensure(isinstance(mapping,dict) and not set(mapping)-{'roster','events'} and all(isinstance(v,str) and 0<len(v)<=31 for v in mapping.values())
            and alignment in ('keyed','confirmed_rows'),'INVALID_MAPPING')
@@ -254,7 +256,9 @@ async def execute(cfg,nonce,body,database):
     try:
         task,term,raw,revised,mapping,alignment=validate(body,cfg)
         out['workbook_sha256']=proto.digest(raw)
-        await rt.init()
+        if task=='agentic_investigation':
+            ensure(os.getenv('STUDIO82_INVESTIGATOR_ENABLED')=='yes','INVESTIGATOR_NOT_RELEASED')
+        await rt.init(investigation=task=='agentic_investigation')
         base={'workbook_sha256':out['workbook_sha256']}
         async def local(fn):
             return await asyncio.to_thread(fn),None
@@ -263,6 +267,33 @@ async def execute(cfg,nonce,body,database):
             await rt.invoke('triallens.protected_action',base,forbidden)
             raise Hold('PROTECTED_TOOL_MISCONFIGURED')
         study=await rt.invoke('triallens.ingest',base,lambda _:local(lambda:load_study(raw,mapping)))
+        if task=='agentic_investigation':
+            # Live model decides probe order and the optional counter-test. No workbook
+            # values, patient identifiers, graph or free-form workbook text reach inference.
+            required=list(GROUPS)
+            first=await rt.invoke('triallens.plan',{**base,'tasks':required,'optional':[]},lambda ctx:rt.plan(ctx,required,()))
+            out['model']=first
+            # The state remains request-local; every execution and result hash is audited.
+            inv=None
+            def prepare():
+                nonlocal inv
+                inv=Investigator(study)
+                return {'schema':'canonical ADaM','required_groups':list(GROUPS)}
+            await rt.invoke('triallens.investigate',{**base,'task':'prepare'},lambda _:local(prepare))
+            for probe in first['plan']:
+                await rt.invoke('triallens.investigate',{**base,'task':'probe:'+probe},lambda _,p=probe:local(lambda:inv.run_group(p)))
+            required=inv.candidates();optional=inv.optional_candidates()
+            second=await rt.invoke('triallens.plan',{**base,'tasks':required,'optional':optional},lambda ctx:rt.plan(ctx,required,optional))
+            out['followups'].append({'tool':'live_hypothesis_plan','result':second})
+            # The combined test dispatch is bounded by the server validated plan; no
+            # arbitrary execution or knowledge publishing capability is exposed.
+            def test_all():
+                return {name:inv.test(name) for name in second['plan']}
+            await rt.invoke('triallens.investigate',{**base,'task':'hypothesis_tests','plan':second['plan']},lambda _:local(test_all))
+            result=await rt.invoke('triallens.investigate',{**base,'task':'evidence_report'},lambda _:local(inv.report))
+            out['results']['agentic_investigation']=result
+            out.update(state='DRAFT_READY',reason='INDEPENDENT_REVIEW_REQUIRED')
+            return out
         other=None
         if revised is not None:
             out['revised_sha256']=proto.digest(revised)
