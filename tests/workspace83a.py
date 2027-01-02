@@ -66,7 +66,7 @@ try:
             role='Analyst'
             page.click('#submit')
             if entry.endswith('next=judges'):
-                page.wait_for_selector('#study')
+                page.wait_for_selector('#start')
                 assert page.url==origin+'/judges'
             else:
                 page.wait_for_selector('#work')
@@ -130,7 +130,7 @@ try:
             page.keyboard.press('Escape')
         enabled=True
         goto('/judges')
-        assert page.is_visible('#study') and page.url==origin+'/judges'
+        assert page.is_visible('#start') and page.url==origin+'/judges'
         goto('/demo')
         page.wait_for_selector('#work')
         assert page.url==origin+'/workspace' and page.is_visible('#buildBtn')

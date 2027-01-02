@@ -10,7 +10,11 @@ front = Path(__file__).resolve().parents[1] / 'frontend'
 subprocess.run(['node', 'build.js'], cwd=front, check=True)
 source = (front / 'judges.html').read_text()
 workspace = (front / 'workspace.html').read_text()
-assert workspace[workspace.index('const localSafety='):workspace.index('function localPanel')].strip() in source
+engine = workspace[workspace.index('const localSafety='):workspace.index('function localPanel')].strip()
+extra = """// Expose only the matching synthetic worksheet fields for the judge table.
+  evidence:hits.map(r=>[r.n,r.v[c[3]],r.v[code],r.v[yes],r.v[severity]]),
+  """
+assert extra in source and engine in source.replace(extra,'')
 for name in ('judges/index.html', 'judges.html'):
     assert (front / 'build' / name).read_text() == source
 for forbidden in ('fetch(', '/api/', 'localStorage', 'sessionStorage', 'document.cookie', 'XMLHttpRequest'):
@@ -42,11 +46,22 @@ try:
         page.route('**/*', allow_document)
         page.goto(origin + '/judges')
         assert not page.locator('input,form,iframe').count()
+        assert page.is_visible('#start') and not page.is_visible('#work')
+        page.click('a[href="#governance"]')
+        page.wait_for_selector('#governance')
+        page.click('#inspect')
         assert 'INVALID_MODEL_PLAN' in page.inner_text('body')
         assert 'Release blocked' in page.inner_text('body')
-        page.locator('summary').last.click()
         assert '564 tokens' in page.inner_text('body')
-        page.locator('summary').last.click()
+        page.keyboard.press('Escape')
+        page.go_back()
+        page.click('#start')
+        page.wait_for_selector('.metric')
+        assert '3 / 12' in page.inner_text('#results')
+        page.click('.brand')
+        page.click('a[href="#evidence"]')
+        page.wait_for_selector('#evidence')
+        assert page.locator('tbody tr').count()==4
         for i, name in enumerate(('Cedar', 'Iris')):
             page.select_option('#study', str(i))
             assert not page.locator('.metric').count() and not page.inner_text('#source')
@@ -70,7 +85,9 @@ try:
                 assert f'{len(hits)} qualifying reports · {len(hits)-len(people)} additional' in result
                 for arm in set(eligible.values()):
                     assert f'{arm} · {sum(eligible[p]==arm for p in people)} of {list(eligible.values()).count(arm)}' in result
-                assert page.inner_text('#source p').endswith(', '.join(map(str,hits)))
+                assert page.locator('tbody td:first-child').all_text_contents()==list(map(str,hits))
+                assert page.locator('tbody td:nth-child(2)').all_text_contents()==list(hits.values())
+                assert page.locator('tbody .repeat').count()==len(hits)-len(people)
                 for width in (1440,1024,820,768,390,320):
                     page.set_viewport_size({'width':width,'height':900})
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), width
