@@ -122,6 +122,10 @@ async def send(scope, route, messages, tools, *, stage82=False):
             or os.getenv("STUDIO82D_RECOVERY_VERIFIED") != "yes"
             or os.getenv("STUDIO82D_MANAGEMENT_ENABLED")):
         raise ValueError("Championship managed inference refused")
+    return await _post(p, messages, tools, stage82)
+
+
+async def _post(p, messages, tools, stage82):
     headers = {"Authorization":"Bearer "+os.environ[p["keyEnv"]]} if p.get("keyEnv") else {}
     payload = dict(model=p["model"], messages=messages, max_tokens=1800)
     if stage82 and p["provider"]=="openai" and p["model"].startswith("gpt-5.4-mini"):

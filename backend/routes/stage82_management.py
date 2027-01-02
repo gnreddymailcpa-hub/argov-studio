@@ -88,7 +88,7 @@ async def scoped(request, ident, *, write=False):
 class Command(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     action: Literal["join", "draft", "model", "publish", "policy_propose", "policy_review", "policy_package",
-                    "approval_review", "release", "billing"]
+                    "approval_review", "release", "billing", "evaluate"]
     reason: str = Field(min_length=3, max_length=240)
     data: dict = Field(default_factory=dict)
 
@@ -125,6 +125,8 @@ async def state(request: Request, ident: Identity = Depends(current_identity)):
                       billing=await database.platform_settings.find_one({"key": "stage82d:billing"}, {"_id": 0}),
                       configured_budget={"cap_usd": championship_recovery.budget_nanousd(os.environ) / 1_000_000_000,
                                          "attempt_limit": int(os.environ["STUDIO82_MODEL_LIMIT"])})
+        from triallens82 import evaluation85
+        result["evaluation"] = await evaluation85.summary(database, oid)
         if role == "REVIEWER":
             try:
                 owner = await Orgs.membership(oid, pins["OWNER"], database=database)
@@ -260,11 +262,16 @@ async def command(body: Command, request: Request, ident: Identity = Depends(cur
                               "decided_by": ident.email, "decided_by_id": actor, "decided_as": "Owner",
                               "decision_reason": body.reason, "decided_at": now_iso()}})
                 require(res.modified_count == 1, "Pending approval not found", 409)
+            elif action == "evaluate":
+                from triallens82 import evaluation85
+                await evaluation85.command(database, oid, aid, pins, actor, data, body.reason)
             elif action == "release":
+                from triallens82 import evaluation85
                 from pydantic import TypeAdapter
                 item = TypeAdapter(releases.Command).validate_python({**data, "reason": body.reason})
                 require((role == "OWNER" and item.action == "propose")
                         or (role == "REVIEWER" and item.action in {"approve", "reject"}))
+                await evaluation85.require_evidence(database, oid, aid, pins, item)
                 await releases.change(scope, actor, item, database=database)
         await Audit.log(scope, ident.email, "stage82d_" + action, body.reason, subject=aid, database=database)
         return {"status": "saved", "action": action}

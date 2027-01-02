@@ -81,8 +81,8 @@ export function OwnerSetup({ state, refresh, send, busy, setBusy, onPrepareRelea
     </div>}
     {busy && <button data-testid="c82-setup-stop" className="c82-secondary" onClick={() => { stop.current = true; }}>Stop after current step</button>}
     {log.length > 0 && <ol data-testid="c82-setup-log">{log.map((l, i) => <li key={i}>{l}</li>)}</ol>}
-    <button data-testid="c82-release-prepare" className="c82-secondary" disabled={busy || progress(state).review !== "done" || progress(state).publish !== "done"}
-      onClick={() => onPrepareRelease(releaseTemplate(state))}>Prepare release proposal</button>
+    <button data-testid="c82-release-prepare" className="c82-secondary" disabled={busy || !state.evaluation?.evidence || !!state.release?.control?.pending || !!state.release?.control?.active || progress(state).review !== "done" || progress(state).publish !== "done"}
+      onClick={() => onPrepareRelease({ ...releaseTemplate(state), ...state.evaluation.evidence })}>Prepare release proposal</button>
   </section>;
 }
 

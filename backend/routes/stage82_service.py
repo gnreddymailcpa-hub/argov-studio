@@ -121,6 +121,9 @@ class Runtime:
         self.cfg=cfg;self.scope='org-'+cfg['ORG_ID'];self.correlation=correlation;self.trace=[];self.count=0
     async def init(self):
         ensure(not os.getenv('STUDIO82D_MANAGEMENT_ENABLED'), 'SETUP_MODE_MUST_BE_OFF')
+        await self._prepare()
+
+    async def _prepare(self, *, evaluation=False, approving=False):
         ensure(os.getenv('STUDIO82D_RECOVERY_VERIFIED')=='yes','DEDICATED_RECOVERY_NOT_VERIFIED')
         marker=await self.database.platform_settings.find_one({'key':'stage82d:schema','value.status':'verified','value.version':'stage82d3'})
         ensure(marker,'CHAMPIONSHIP_SCHEMA_NOT_VERIFIED')
@@ -146,9 +149,13 @@ class Runtime:
                and proto.digest(self.pub['instructions'].encode())==self.cfg['PROMPT_SHA256'] and len(self.pub['instructions'])<=4000,'APPROVED_STATIC_AGENT_PROMPT_REQUIRED')
         self.pin=releases.pin(self.cfg['AGENT_ID'],self.pub)
         state=(await releases.read(self.scope, database=self.database)).get('release',{})
-        ensure(state.get('active') and not state.get('blocked')
-               and state.get('activation',{}).get('actor')==reviewer
-               and state.get('activation',{}).get('requester')==owner,'APPROVED_MODEL_RELEASE_REQUIRED')
+        if evaluation:
+            ensure(not state.get('active') and bool(state.get('pending')) == approving and not state.get('blocked'),
+                   'EVALUATION_REQUIRES_UNRELEASED_CANDIDATE')
+        else:
+            ensure(state.get('active') and not state.get('blocked')
+                   and state.get('activation',{}).get('actor')==reviewer
+                   and state.get('activation',{}).get('requester')==owner,'APPROVED_MODEL_RELEASE_REQUIRED')
         # Each capability needs a real owner-created explicit policy, including the denial probe.
         for name in actions.TRIALLENS82_TOOLS:
             expected=['DENY'] if name.endswith('.protected_action') else ['ALLOW','MONITOR']
@@ -222,11 +229,15 @@ class Runtime:
             await self.record(eid,fresh,a2,d2,'withheld',usage)
             raise
     async def plan(self,ctx,tasks,optional):
+        return await self._metered_plan(ctx,tasks,optional)
+
+    async def _metered_plan(self,ctx,tasks,optional,*,evaluation=None):
         # Existing Studio model route, metering, release and subscription guard; only IDs sent to provider.
         body=self.plan_body(tasks,optional)
         budget='stage82:'+self.scope
         await self.database.stage82_budget.update_one({'_id':budget},{'$setOnInsert':{'attempts':0}},upsert=True)
-        if not (await self.database.stage82_budget.update_one({'_id':budget,'attempts':{'$lt':int(self.cfg['MODEL_LIMIT'])}},{'$inc':{'attempts':1}})).modified_count:
+        limit = int(self.cfg['MODEL_LIMIT']) if evaluation is None else 2
+        if not (await self.database.stage82_budget.update_one({'_id':budget,'attempts':{'$lt':limit}},{'$inc':{'attempts':1}})).modified_count:
             raise Hold('LIFETIME_MODEL_BUDGET_EXHAUSTED')
         ticket=await meter.reserve(self.scope,self.org['name'],body,30,self.cap_nanousd,
                                   self.route.get('rates'),ctx['model'], database=self.database)
@@ -238,7 +249,11 @@ class Runtime:
             ensure(await models.active(self.scope, database=self.database)==self.route and await releases.check(ctx,self.route, database=self.database),'MODEL_RELEASE_CHANGED')
             dispatched=await meter.mark_dispatch(ticket, database=self.database)
             ensure(dispatched,'METER_DISPATCH_UNAVAILABLE')
-            r=await models.send(self.scope,self.route,[{'role':'system','content':body['instructions']},{'role':'user','content':body['input']}],[],stage82=True)
+            if evaluation is None:
+                r=await models.send(self.scope,self.route,[{'role':'system','content':body['instructions']},{'role':'user','content':body['input']}],[],stage82=True)
+            else:
+                from triallens82.evaluation85 import dispatch
+                r=await dispatch(self, evaluation, body)
         except Exception as exc:
             if reserved and not dispatched:await subscriptions.refund_call(self.cfg['ORG_ID'],self.org['month'], database=self.database)
             code=getattr(getattr(exc,'response',None),'status_code',None)
@@ -254,7 +269,15 @@ class Runtime:
         ensure(rec and rec.get('state')=='Completed' and await self.database.usage_events.find_one({'event_id':ticket['id'],'scope':self.scope,'state':'Completed'}) and type(usage['input']) is int and type(usage['output']) is int and usage['output']>0
                and isinstance(r.response_id,str) and r.response_id and r.response_model==self.route['model']
                and r.finish_reason=='stop' and not r.tool_calls,'PROVIDER_RECEIPT_INVALID')
-        answer=json.loads(r.content);p=safety83.plan_ids(answer,tasks,optional)
+        try:
+            def unique_object(pairs):
+                if len(pairs) != len(dict(pairs)):
+                    raise ValueError('INVALID_MODEL_PLAN')
+                return dict(pairs)
+            answer=json.loads(r.content, object_pairs_hook=unique_object)
+            p=safety83.plan_ids(answer,tasks,optional)
+        except (ValueError, TypeError) as exc:
+            raise Hold('INVALID_MODEL_PLAN') from exc
         ensure(set(answer)=={'plan'} and isinstance(p,list) and all(type(x) is str for x in p) and len(set(p))==len(p)
                and set(tasks)<=set(p)<=set(tasks)|set(optional),'INVALID_MODEL_PLAN')
         return {'plan':p,'model':r.response_model,'response_id':r.response_id,'total_tokens':usage['input']+usage['output'],

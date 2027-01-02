@@ -24,6 +24,10 @@ def plan_ids(reply, required, optional):
     if (type(plan) is not list or not all(type(x) is str for x in plan)
             or len(plan) != len(set(plan)) or not set(required) <= set(plan) <= set(required+list(optional))):
         raise ValueError('INVALID_MODEL_PLAN')
+    # Preconditions precede every analytical task, including when selected as optional.
+    rank = {'quality': 0, 'population': 1}
+    if plan != sorted(plan, key=lambda task: rank.get(task, 2)):
+        raise ValueError('INVALID_MODEL_PLAN')
     return plan
 
 def hold(reason):
