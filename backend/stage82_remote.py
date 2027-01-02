@@ -49,7 +49,29 @@ async def call(action,payload):
         if result['state']=='BLOCK' and not any(x.get('tool_id')=='triallens.protected_action' and x.get('status')=='DENIED' and x.get('decision')=='DENY' and any(p.get('effect')=='DENY' for p in x.get('policy_version',[])) for x in result.get('trace',[])):
             raise ValueError('NO_RECORDED_POLICY_DENIAL')
         if result.get('results') and not result.get('model',{}).get('response_id'):raise ValueError('NO_LIVE_MODEL_RECEIPT')
+    if action=='run' and payload.get('scenario')=='agentic_investigation' and result['state']=='DRAFT_READY':
+        from stage88_receipt import verify
+        verify(result)
     return result
+
+@router.get('/investigator/status')
+async def investigator_status(user=Depends(current_identity)):
+    role(user)
+    try:
+        if os.getenv('TL88_INVESTIGATOR_ENABLED')!='preview':
+            raise ValueError('NOT_ENABLED')
+        r=await call('status',{'trial_org':user.org,'scenario':'agentic_investigation'})
+        configured=(r.get('configured') is True and r.get('feature')=='agentic_investigation'
+                    and type(r.get('remaining_attempts')) is int and r['remaining_attempts']>=2
+                    and r.get('model')=='gpt-5.4-mini')
+        reason=r.get('reason','STUDIO_UNAVAILABLE') if not configured else 'STUDIO_READY_NOT_CERTIFIED'
+    except Exception:
+        configured=False;reason='INVESTIGATOR_REMOTE_CONFIGURATION_UNAVAILABLE';r={}
+    return ai.out({'configured':configured,'feature':'agentic_investigation','reason':reason,
+                   'model':r.get('model') if configured else None,
+                   'published_version':r.get('published_version') if configured else None,
+                   'remaining_attempts':r.get('remaining_attempts') if configured else None,
+                   'mode':'live-only','certified':False,'governance_engine':'ARGOV Studio'})
 
 @router.get('/status')
 async def status(user=Depends(current_identity)):
@@ -70,8 +92,13 @@ async def run(request:Request,user=Depends(current_identity)):
     a=await ai.read(request,proto.MAX_BODY)
     if (not isinstance(a,dict) or not {'scenario','event_term','workbook','synthetic_consent','model_consent'}<=set(a)
             or set(a)-{'scenario','event_term','workbook','synthetic_consent','model_consent','mapping','alignment','revised_workbook','workspace'}
-            or not isinstance(a['scenario'],str) or a['scenario'] not in CATALOG or a['synthetic_consent'] is not True or a['model_consent'] is not True):
+            or not isinstance(a['scenario'],str) or (a['scenario'] not in CATALOG and a['scenario']!='agentic_investigation') or a['synthetic_consent'] is not True or a['model_consent'] is not True):
         raise HTTPException(400,'Explicit authorization and registered investigation required')
+    if a['scenario']=='agentic_investigation':
+        if os.getenv('TL88_INVESTIGATOR_ENABLED')!='preview':
+            raise HTTPException(409,'Agentic investigation is not released')
+        if set(a)!={'scenario','event_term','workbook','synthetic_consent','model_consent'} or a['event_term']!='':
+            raise HTTPException(400,'Unsupported investigator scope')
     try:
         raw=base64.b64decode(a['workbook'],validate=True)
         if not 0<len(raw)<=2_000_000:raise ValueError()
