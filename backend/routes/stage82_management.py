@@ -225,7 +225,13 @@ async def command(body: Command, request: Request, ident: Identity = Depends(cur
             elif action == "policy_propose":
                 require(role == "OWNER" and set(data) == {"capability", "effect"})
                 name, effect = data["capability"], data["effect"]
-                require(name in actions.TRIALLENS82_TOOLS and effect in (
+                if name in actions.TRIALLENS88_TOOLS:
+                    # Preserve the fixed, independently evaluated 15-policy package.
+                    # Do not add an investigator policy before a valid baseline release.
+                    current = await releases.read(scope, database=database)
+                    require(current.get("release", {}).get("active") and not current["release"].get("blocked"),
+                            "A valid base release is required before the investigator policy", 409)
+                require(name in (actions.TRIALLENS82_TOOLS | actions.TRIALLENS88_TOOLS) and effect in (
                     {"DENY"} if name == "triallens.protected_action" else {"ALLOW", "MONITOR"}))
                 require(not await database.governance_policies.find_one({"tenant_id": scope, "conditions.capability": name}),
                         "Existing policy requires separate review", 409)

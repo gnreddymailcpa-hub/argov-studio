@@ -14,6 +14,7 @@ from triallens82 import protocol as proto
 from triallens82 import championship_recovery
 from triallens82.stage81_catalog import CATALOG
 from triallens82 import safety83
+from triallens82.investigator import Investigator, GROUPS
 from triallens82.stage80_analysis import MAX_BYTES, load_study, quality, safety, population
 from triallens82.stage80_revision import compare_studies
 from triallens82.stage80_extended import serious_events, discontinuation, efficacy, survival, evidence
@@ -103,7 +104,7 @@ def safe_outcome(result):
                'workspace','governance_engine','certification','reason')
     metadata = {key:result[key] for key in allowed if key in result}
     fields = ('attempt_id','execution_id','tool_id','policy_version','policy_fingerprint',
-              'status','decision','approval_id','request_hash','created_at')
+              'status','decision','approval_id','request_hash','created_at','step_id','result_hash','provider_receipt','provider_model','usage_event_id')
     trace = [{k:t[k] for k in fields if k in t} for t in result.get('trace',[])]
     model = result.get('model')
     if model:
@@ -184,7 +185,20 @@ class Runtime:
              'estimated_cost_usd':await meter.estimate_usd(self.plan_body(payload.get('tasks',[]),payload.get('optional',[])),route.get('rates'), database=self.database) if name=='triallens.plan' else 0,
              'inference':True,'request_pin':self.pin,'stage82_correlation':self.correlation,
              **actions.describe(name,{'payload_sha256':proto.digest(proto.encode(payload)),'workbook_sha256':payload.get('workbook_sha256','')})}
+        if payload.get('stage88_step'):
+            ctx['resource']['stage88_step']=payload['stage88_step']
         return ctx
+    async def investigator_ready(self):
+        ensure(os.getenv('STUDIO88_INVESTIGATOR_ENABLED')=='preview','INVESTIGATOR_NOT_RELEASED')
+        owner=os.environ['STUDIO82D_OWNER_USER_ID'];reviewer=os.environ['STUDIO82D_REVIEWER_USER_ID']
+        for name in actions.TRIALLENS88_TOOLS:
+            ensure(await self.database.governance_policies.find_one({'tenant_id':self.scope,'conditions.capability':name,
+                'conditions.role':'Editor','effect':{'$in':['ALLOW','MONITOR']},'enabled':True,
+                'stage82_requester':owner,'stage82_reviewer':reviewer,'version':{'$gte':2}}),'INVESTIGATOR_POLICY_NOT_APPROVED')
+        attempts=await self.database.stage82_budget.find_one({'_id':'stage82:'+self.scope})
+        left=int(self.cfg['MODEL_LIMIT'])-(attempts or {}).get('attempts',0)
+        ensure(left>=2,'TWO_PLANNER_ATTEMPTS_REQUIRED')
+        return left
     async def verdict(self,ctx,check=False):
         decision,agent=await gov.evaluate(ctx,consume=False,check_only=check, database=self.database)
         rows=await self.database.governance_policies.find({'tenant_id':{'$in':[self.scope,'platform']},'enabled':True,'policy_id':{'$in':decision.policy_ids}},{'_id':0}).to_list(501)
@@ -202,8 +216,14 @@ class Runtime:
                           'policy_version':row.get('stage82_policy_versions',[]),'policy_fingerprint':row.get('policy_fingerprint'),
                           'status':outcome.upper(),'decision':row['decision']['effect'],'decision_reason':'; '.join(row['decision']['reasons']),
                           'approval_id':row['decision'].get('approval_id'),'request_hash':row['input_hash'],'created_at':row['timestamp']})
+        if ctx.get('resource',{}).get('stage88_step'):
+            # Step identity is from the durable, server-written audit, never the browser.
+            ensure(row.get('resource',{}).get('stage88_step')==ctx['resource']['stage88_step'],'MISSING_STEP_AUDIT')
+            self.trace[-1]['step_id']=row['resource']['stage88_step']
+            for field in ('result_hash','provider_receipt','provider_model','usage_event_id'):
+                if row.get(field):self.trace[-1][field]=row[field]
     async def invoke(self,name,payload,fn):
-        ensure(name in actions.TRIALLENS82_TOOLS and self.count<10,'TOOL_LIMIT')
+        ensure(name in (actions.TRIALLENS82_TOOLS | actions.TRIALLENS88_TOOLS) and self.count<10,'TOOL_LIMIT')
         self.count+=1;eid=new_id();ctx=await self.context(name,payload)
         decision,agent,explicit=await self.verdict(ctx)
         if not explicit or decision.effect not in ('ALLOW','MONITOR') or decision.approval_id or decision.grant_id:
@@ -294,7 +314,7 @@ def validate(body,cfg):
     ensure(set(body)<={'scenario','event_term','workbook','revised_workbook','alignment','mapping','synthetic_consent','model_consent','trial_org','workspace'}
            and body.get('trial_org')==cfg['TRIAL_ORG'] and body.get('synthetic_consent') is True and body.get('model_consent') is True,'CONSENT_OR_SCOPE_REQUIRED')
     task=body.get('scenario');term=body.get('event_term','');mapping=body.get('mapping',{});alignment=body.get('alignment','keyed')
-    ensure(isinstance(task,str) and task in CATALOG and isinstance(term,str) and len(term)<=100 and
+    ensure(isinstance(task,str) and (task in CATALOG or task=='agentic_investigation') and isinstance(term,str) and len(term)<=100 and
            bool(term.strip())==(task=='event_count'),'UNSUPPORTED_INVESTIGATION')
     ensure(isinstance(mapping,dict) and not set(mapping)-{'roster','events'} and all(isinstance(v,str) and 0<len(v)<=31 for v in mapping.values())
            and alignment in ('keyed','confirmed_rows'),'INVALID_MAPPING')
@@ -310,6 +330,12 @@ async def execute(cfg,nonce,body,database):
     try:
         task,term,raw,revised,mapping,alignment=validate(body,cfg)
         out['workbook_sha256']=proto.digest(raw)
+        if task=='agentic_investigation':
+            ensure('workspace' not in body and not mapping and revised is None,
+                   'INVESTIGATOR_SCOPE_MISMATCH')
+            await rt.init()
+            await rt.investigator_ready()
+            return await execute_investigator(rt,raw,out)
         lens = 'workspace' in body
         if lens:
             required, optional = safety83.scope(body['workspace'], task)
@@ -366,14 +392,46 @@ async def execute(cfg,nonce,body,database):
     except Exception:out['reason']='RUNTIME_OR_INPUT_UNAVAILABLE'
     return safe_outcome(out)
 
+async def execute_investigator(rt, raw, out):
+    # This branch is reached only after the normal runtime, policy and budget gates.
+    base={'workbook_sha256':out['workbook_sha256']}
+    async def local(fn):return await asyncio.to_thread(fn),None
+    study=await rt.invoke('triallens.ingest',{**base,'stage88_step':'ingest'},lambda _:local(lambda:load_study(raw)))
+    inv=None
+    def prepare():
+        nonlocal inv
+        inv=Investigator(study)
+        return {'schema':'canonical ADaM','groups':list(GROUPS)}
+    await rt.invoke('triallens.investigate',{**base,'stage88_step':'prepare'},lambda _:local(prepare))
+    required=list(GROUPS)
+    first=await rt.invoke('triallens.plan',{**base,'stage88_step':'initial_plan','tasks':required,'optional':[]},
+                          lambda ctx:rt.plan(ctx,required,()))
+    out['model']=first
+    for probe in first['plan']:
+        await rt.invoke('triallens.investigate',{**base,'stage88_step':'probe:'+probe},
+                        lambda _,p=probe:local(lambda:inv.run_group(p)))
+    required=inv.candidates();optional=inv.optional_candidates()
+    second=await rt.invoke('triallens.plan',{**base,'stage88_step':'hypothesis_plan','tasks':required,'optional':optional},
+                           lambda ctx:rt.plan(ctx,required,optional))
+    out['followups'].append({'tool':'live_hypothesis_plan','result':second})
+    await rt.invoke('triallens.investigate',{**base,'stage88_step':'hypothesis_tests','plan':second['plan']},
+                    lambda _:local(lambda:{name:inv.test(name) for name in second['plan']}))
+    result=await rt.invoke('triallens.investigate',{**base,'stage88_step':'evidence_report'},lambda _:local(inv.report))
+    out['results']['agentic_investigation']=result
+    out.update(state='DRAFT_READY',reason='INDEPENDENT_REVIEW_REQUIRED')
+    return safe_outcome(out)
+
 @router.post('/status')
 async def status(request:Request):
     path='/api/internal/triallens82/status'
     async with signed_request(request,path) as (cfg,nonce,body,database):
         try:
-            ensure(body=={'trial_org':cfg['TRIAL_ORG']},'SCOPE_MISMATCH')
+            investigator=body=={'trial_org':cfg['TRIAL_ORG'],'scenario':'agentic_investigation'}
+            ensure(investigator or body=={'trial_org':cfg['TRIAL_ORG']},'SCOPE_MISMATCH')
             rt=Runtime(cfg,nonce,database);await rt.init()
             result={'workspace_version':83,'published_version':str(rt.pub['version']),'model':rt.route['model'],'configured':True,'reason':'STUDIO_CONFIGURATION_PRESENT_NOT_CERTIFIED','mode':'live-only'}
+            if investigator:
+                result.update(feature='agentic_investigation',remaining_attempts=await rt.investigator_ready())
         except Exception:result={'configured':False,'reason':'STUDIO_OPERATOR_PREREQUISITES_NOT_MET'}
         return reply(path,nonce,result)
 
