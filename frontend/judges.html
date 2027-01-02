@@ -170,6 +170,60 @@ tr{break-inside:avoid}
 .hyp,td,li,article p,.bars>div{overflow-wrap:anywhere}
 @media(max-width:650px){.bars{grid-template-columns:1fr}.tabs button{font-size:14px}.scrollRows table{table-layout:fixed}.scrollRows th{overflow-wrap:anywhere}}
 @media print{.scrollRows{max-height:none;overflow:visible}}
+
+.hero{background:radial-gradient(ellipse at 50% 15%,#f5f2ff,white 66%);padding:30px 0}
+.hero .title{margin-bottom:clamp(10px,1.45vw,25px)}
+.hero .title h1{font-size:clamp(60px,8vw,122px)}
+.hero h2{font-size:clamp(24px,2.6vw,40px);max-width:960px;text-wrap:balance}
+.hero .prompt{font-size:clamp(19px,1.85vw,26px);font-weight:700;color:#5417b2;margin:24px auto 4px}
+.hero .intro{font-size:clamp(16px,1.4vw,20px);max-width:730px;margin:6px auto 21px;text-wrap:balance}
+#how h2{font-size:28px}
+#plan{background:linear-gradient(112deg,#18143e,#342073 75%,#462595);border-radius:18px;color:white;padding:22px 26px;margin:0 0 20px}
+#plan h2{font-size:23px}
+#plan .between{flex-wrap:wrap}
+#plan .pill{background:#d3fff3;color:#005449}
+#plan summary{color:#e0d8ff}
+#plan small{color:#c8baff;display:block;overflow-wrap:anywhere}
+#plan ol{padding:0;list-style:none}
+#plan .rail{display:flex;margin:24px 0 16px}
+.rail li{position:relative;text-align:center;flex:1;font-size:14px;font-weight:600;line-height:1.32;padding:0 4px}
+.rail li:before{display:grid;place-items:center;content:'✓';font:bold 17px system-ui;color:#123b46;background:#75e8cd;border-radius:50%;height:29px;width:29px;margin:0 auto 9px;position:relative;z-index:1}
+.rail li+li:after{content:'';height:2px;background:#9588c8;position:absolute;top:14px;right:50%;width:100%}
+#plan details{border-top:1px solid #ffffff36;padding-top:11px;margin:0;font-size:14px}
+#plan .stepsList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}
+.stepsList li{padding-left:12px;border-left:2px solid #77ead0}
+#plan .stepsList small{margin:4px 0}
+#agent .qualityNote{margin:12px 0 6px}
+#reasoning .hyp{padding:12px 15px;border-radius:0 10px 10px 0}
+.hyp details{margin:6px 0 0;font-size:14px}
+.hyp details p{font-size:14px}
+#source details{padding:10px 0;border-bottom:1px solid var(--line);margin:0}
+#source h3{margin-bottom:6px}
+details[open]>summary{margin-bottom:10px}
+#path{margin-bottom:24px}
+#stats{font-size:14px}
+#plan,#evidence,#governance{scroll-margin-top:14px}
+@media(max-width:740px){
+ #plan{padding:15px}
+ #plan .rail,#plan .stepsList{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:15px 0}
+ #plan .stepsList{grid-template-columns:1fr}
+ .rail li{text-align:left;display:flex;align-items:center;gap:6px;padding:0;font-size:13px}
+ .rail li:before{margin:0;width:18px;height:18px;font-size:12px;flex:none}
+ .rail li+li:after{display:none}
+ .hero .prompt{margin-top:18px}
+ .hero .title{margin-top:2px}
+ .hero .intro{font-size:15px}
+ #plan h2{font-size:20px}
+}
+@media print{
+ #plan{background:white;color:var(--ink);border:1px solid var(--line)}
+ #plan small{color:var(--muted)}
+ #plan details{display:none}
+ .rail li+li:after{display:none}
+ #source summary{display:block!important}
+ .grid article{break-inside:auto}
+ .hyp,.flow,#path,tr{break-inside:avoid}
+}
 </style></head><body>
 <header><nav>
 <a class="brand" href="#home" aria-label="ARGOV CPVIA home"><span class="logo"><svg viewBox="0 0 430 455" fill="currentColor" aria-hidden="true">
@@ -180,18 +234,19 @@ tr{break-inside:avoid}
 </nav></header>
 <div id="home">
 <section class="hero">
-<div class="kicker">Clinical research demo</div>
+<div class="kicker">ARGOV · Clinical research demo</div>
 <div class="title"><svg class="wave" aria-hidden="true" viewBox="0 0 540 200" preserveAspectRatio="none"><defs><linearGradient id="ink"><stop stop-color="#ce41f3"/><stop offset=".55" stop-color="#657ced"/><stop offset="1" stop-color="#1addef"/></linearGradient><g id="ribbons"></g></defs><use href="#ribbons"/></svg>
 <h1>Trial<span>Lens</span></h1>
 <svg class="wave mirror" aria-hidden="true" viewBox="0 0 540 200" preserveAspectRatio="none"><use href="#ribbons"/></svg></div>
-<h2>96 event reports. How many people?</h2>
-<p>Investigate the CPVIA test study. Trace repeat reports and see how many participants had a treatment-emergent event.</p>
+<h2>A governed digital employee for clinical research</h2>
+<p class="prompt">96 event reports. How many people?</p>
+<p class="intro">Watch TrialLens check the CPVIA study, explain the count and show where a human reviewer must decide.</p>
 <a class="button primary" id="start" href="#investigate">Start interactive demo <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h19m-8-8 8 8-8 8"/></svg></a>
 <div class="note"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M8 10V6a4 4 0 018 0"/></svg> No sign-in required</div>
 </section>
 <section class="wide" id="how"><h2>How it works</h2>
 <div class="steps"><a href="#investigate"><div class="between"><b>1</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0018 0V5M3 12a9 3 0 0018 0"/></svg></div><h3>Explore CPVIA</h3><p>Follow 96 event reports.</p></a>
-<a href="#investigate"><div class="between"><b>2</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21V11h4v10zM10 21V7h4v14zM18 21V2h4v19z"/></svg></div><h3>Follow the plan</h3><p>See which checks the agent chose.</p></a>
+<a href="#plan"><div class="between"><b>2</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21V11h4v10zM10 21V7h4v14zM18 21V2h4v19z"/></svg></div><h3>Follow the plan</h3><p>See which checks the agent chose.</p></a>
 <a href="#evidence"><div class="between"><b>3</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22H4V2h10l4 4v4M13 2v5h5M7 10h5M7 14h3M19 19l4 4"/><circle cx="16" cy="16" r="4.5"/></svg></div><h3>Verify the count</h3><p>Trace each report to its source row.</p></a>
 <a href="#governance"><div class="between"><b>4</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v6q1 7 9 10 8-3 9-10V6zM8 12l3 3 5-6"/></svg></div><h3>Review governance</h3><p>See why ARGOV blocked a model release.</p></a></div></section>
 </div>
@@ -201,6 +256,7 @@ tr{break-inside:avoid}
 <div class="tools">
 <div class="tabs" id="tabs" role="group" aria-label="Investigation"></div>
 <button class="primary" id="run">Run investigation <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h19m-8-8 8 8-8 8"/></svg></button></div>
+<section id="plan" tabindex="-1" hidden></section>
 <div class="grid">
 <article>
 <div class="between"><h2 id="question"></h2><span class="pill dot">Calculated locally</span></div>
@@ -209,7 +265,7 @@ tr{break-inside:avoid}
 <div id="reasoning"></div><div id="source"></div>
 <details><summary>How are people counted?</summary><p>Link ADSL and ADAE by participant ID. Include only safety participants (SAFFL = Y) and treatment-emergent reports (TRTEMFL = Y). Count each participant once per investigation. Serious events use AESER = Y. Severe events use AESEV = SEVERE.</p></details>
 <button class="full" id="print">Print / save PDF</button>
-<small>CPVIA test extracts preserve source row numbers and replace participant IDs with aliases. Independent review is required for clinical reporting.</small>
+<small>The CPVIA extract preserves source row numbers and replaces participant IDs with aliases. Independent review is required for clinical reporting.</small>
 </article>
 <div><article id="agent" hidden></article><article id="governance" tabindex="-1">
 <h2 class="row"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v6q1 7 9 10 8-3 9-10V6zM8 12l3 3 5-6"/></svg> ARGOV governance</h2>
@@ -475,7 +531,7 @@ function investigate(study,goal,r){
  }
  for(const [id,rule,other,label] of [['eligibility',safe,during,'safety eligibility'],['timing',during,safe,'treatment emergence']]){
   const excluded=raw.filter(x=>!rule(x))
-  if(excluded.length)test(id,'Check '+label+' because '+excluded.length+' matching record(s) failed this rule.',
+  if(excluded.length)test(id,'Check '+label+' because '+excluded.length+(excluded.length===1?' matching record':' matching records')+' failed this rule.',
    'Does '+label+' change the count?',()=>({value:ids(raw.filter(other)).size,rows:excluded}),
    x=>'Removing only this rule gives '+x.value+' people. Verified count — '+people.size+'.')
  }
@@ -520,12 +576,17 @@ function guard(action){
 }
 function showAgent(a){
  const e=escapeText
+ const labels={quality:'Check data',link:'Link records',filter:'Select events',timing:'Check timing',eligibility:'Check eligibility',repeat:'Find repeats',classification:'Compare flags',verify:'Verify totals'}
+ get('plan').innerHTML=`
+ <div class="between"><h2>TrialLens investigation plan</h2><span class="pill">${a.tasks.length} checks complete</span></div>
+ <ol class="rail">${a.tasks.map(t=>'<li>'+labels[t.id]+'</li>').join('')}</ol>
+ <details><summary>Why TrialLens chose these checks</summary>
+ <p style="color:white">Local rules choose follow-up checks from your question and the records found. No model or live policy service was called.</p>
+ <ol class="stepsList">${a.tasks.map((t,i)=>'<li>'+(i+1)+'. '+e(t.why)+' <small>'+t.capability+' · '+t.decision+'</small></li>').join('')}</ol></details>`
+ get('plan').hidden=false
  get('agent').innerHTML=`
- <div class="between"><h2>Investigation plan</h2><span class="pill">Local rules</span></div>
- <p>TrialLens chose ${a.tasks.length} steps for this question. No model was called.</p>
- <details><summary>Review the steps and decisions</summary><ol>${a.tasks.map(t=>'<li>'+e(t.why)+' <small>'+t.capability+' · '+t.decision+'</small></li>').join('')}</ol></details>
- <hr><h3>Time-to-event quality check</h3>
- <p>Of ${a.quality.total} ADTTE rows, ${a.quality.invalid} contain an invalid censoring flag and ${a.quality.missing} have no flag. Review these rows before survival analysis. They do not enter the safety count.</p>
+ <div class="between"><h2>Time-to-event quality</h2><span class="pill">Local rules</span></div>
+ <p>${a.quality.invalid} of ${a.quality.total} time-to-event records have invalid censoring flags. Review these before survival analysis. These flags do not affect the safety count.</p>
  <details><summary>Show flagged rows</summary><ul>${a.nodes.filter(n=>n.key.includes('/ADTTE/')&&!['0','1'].includes(String(n.value))).map(n=>'<li>ADTTE '+n.row+' · '+e(n.id)+' · '+(e(n.value)||'Missing')+'</li>').join('')}</ul></details>
  <hr><h3>Test a protected action</h3><p>Local demonstration of ARGOV’s independent review rule.</p>
  <button id="deny" class="full">Try automatic approval</button><div role="status" id="decision"></div>
@@ -548,7 +609,12 @@ function showAgent(a){
  <div id="path" aria-live="polite"></div>
  <h3>What explains the difference?</h3>
  <p>These checks explain counting differences. They cannot determine what caused a medical event.</p>
- ${a.tests.map(t=>'<div class="hyp"><b>'+e(t.question)+'</b><p>'+t.answer+'. '+e(t.detail)+'</p><small>ADAE rows '+(t.rows.join(', ')||'—')+'</small></div>').join('')||'<p>No excluded or repeated reports were found.</p>'}`
+ ${a.tests.map(t=>{
+   const classification=t.question.startsWith('Do serious')
+   const detail=classification?'Seriousness and severity are separate criteria.':t.detail
+   return '<div class="hyp"><b>'+e(t.question)+'</b><p>'+t.answer+'. '+e(detail)+'</p><details><summary>'+(classification?'Participant breakdown and ':'')+t.rows.length+' source rows</summary>'+
+    (classification?'<p>'+e(t.detail)+'</p>':'')+'<small>ADAE rows '+(t.rows.join(', ')||'—')+'</small></details></div>'
+ }).join('')||'<p>No excluded or repeated reports were found.</p>'}`
  get('keys').onchange=()=>{
   const {x,p,status}=a.paths.find(q=>q.x.row===Number(get('keys').value))
   get('path').innerHTML=`<div><small>ADAE · ${x.row}</small><b>${e(x.term)}</b>${x.emergent==='Y'?'Treatment-emergent':'Not treatment-emergent'}</div><div><small>ADSL · ${p.row}</small><b>${e(p.id)} · ${e(p.arm)}</b>${p.safe==='Y'?'Eligible':'Ineligible'}</div><div><small>Decision</small><b>${status}</b></div>`
@@ -560,7 +626,7 @@ function showAgent(a){
 const choices={overview:'All events',event:'Diarrhoea',serious:'Serious',severe:'Severe'}
 let mode='overview',file,generation=0
 const escapeText=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
-function clearAgent(){get('reasoning').replaceChildren();get('agent').hidden=true;get('agent').replaceChildren()}
+function clearAgent(){get('plan').hidden=true;get('plan').replaceChildren();get('reasoning').replaceChildren();get('agent').hidden=true;get('agent').replaceChildren()}
 function reset(){
  clearAgent()
  generation++
@@ -592,9 +658,9 @@ function renderRows(r){
   return '<tr><td>'+n+'</td><td>'+escapeText(id)+'</td><td>'+escapeText(term)+context+'</td><td><span class="pill '+(repeat?'repeat':'')+'">'+(repeat?'Repeat':'First')+'</span></td></tr>'
  }).join('')
  const explain=repeated.size?'Each repeated ID counts once. Repeated IDs — '+[...repeated].map(escapeText).join(', ')+'.':'Each matched participant appears once.'
- get('source').innerHTML='<hr><h3 tabindex="-1" id="evidence">Source evidence</h3><div class="scrollRows" tabindex="0">'+
+ get('source').innerHTML='<hr><h3 tabindex="-1" id="evidence">Source evidence</h3><details><summary>View '+r.event_records+' qualifying reports</summary><div class="scrollRows" tabindex="0">'+
   '<table aria-label="Qualifying reports"><thead><tr><th>Row</th><th>Participant</th><th>Event</th><th>Count</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
-  '<p>'+explain+'</p>'
+  '</details>'+(repeated.size?'<details><summary>View '+repeated.size+' participants with repeat reports</summary><p>'+explain+'</p></details>':'')
 }
 async function run(){
  const out=get('results'),ticket=++generation
@@ -623,18 +689,25 @@ async function run(){
  }finally{if(ticket===generation)get('run').disabled=false}
 }
 get('run').onclick=run
+let printPanels=[]
+window.addEventListener('beforeprint',()=>{
+ printPanels=[...document.querySelectorAll('#source details:not([open]),.hyp details:not([open])')]
+ for(const panel of printPanels)panel.open=true
+})
+window.addEventListener('afterprint',()=>{for(const panel of printPanels)panel.open=false;printPanels=[]})
 get('print').onclick=()=>window.print()
 get('inspect').onclick=()=>get('audit').showModal()
 get('close').onclick=()=>get('audit').close()
 async function navigate(){
  const route=location.hash.slice(1)
- const show=['investigate','governance','evidence'].includes(route)
+ const show=['investigate','governance','evidence','plan'].includes(route)
  get('home').hidden=show
  get('work').hidden=!show
  if(get('audit').open)get('audit').close()
  if(show){
   if(!get('source').children.length||get('run').disabled)await run()
   if(location.hash!=='#'+route)return
+  if(route==='plan'||route==='evidence'){const panel=document.querySelector(route==='plan'?'#plan details':'#source details');if(panel)panel.open=true}
   const target=get(route)||get('heading')
   target.focus({preventScroll:true})
   if(route!=='investigate'){target.scrollIntoView({block:'start'});return}

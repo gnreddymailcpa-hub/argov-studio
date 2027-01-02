@@ -51,6 +51,7 @@ try:
         page.goto(origin + '/judges')
         assert not page.locator('input,form,iframe').count()
         assert page.is_visible('#start') and not page.is_visible('#work')
+        assert 'A governed digital employee for clinical research' in page.inner_text('#home')
         page.click('a[href="#governance"]')
         page.wait_for_selector('#governance')
         page.click('#inspect')
@@ -62,6 +63,13 @@ try:
         page.click('#start')
         page.wait_for_selector('.metric')
         assert '42 / 57' in page.inner_text('#results')
+        assert page.locator('#plan .rail li').count()==7
+        assert not page.is_visible('#source table')
+        assert not page.locator('.hyp details[open]').count()
+        page.click('.brand')
+        page.click('a[href="#plan"]')
+        page.wait_for_selector('#plan .stepsList')
+        assert page.locator('#plan .stepsList li').count()==7
         assert page.locator('#keys option').count()==96
         for status in ('Not treatment-emergent','Repeat report','Counted once'):
             val=page.locator('#keys option',has_text=status).first.get_attribute('value')
@@ -94,6 +102,7 @@ try:
         page.click('.brand')
         page.click('a[href="#evidence"]')
         page.wait_for_selector('#evidence')
+        page.wait_for_selector('#source table')
         assert page.locator('tbody tr').count()==90
         with page.expect_download() as download:
             page.click('#book')
@@ -113,6 +122,11 @@ try:
             assert not page.locator('.metric').count() and not page.inner_text('#source')
             page.click('#run')
             page.wait_for_selector('.metric')
+            assert page.is_visible('#plan')
+            assert not page.is_visible('#source table')
+            for s in page.locator('#work summary').all():
+                s.click()
+            assert page.is_visible('#source table')
             if mode=='serious':
                 text=page.inner_text('#reasoning')
                 assert 'Serious only — none' in text and 'Severe only — none' in text
@@ -128,6 +142,13 @@ try:
             for width in (1440,1024,820,768,390,320):
                 page.set_viewport_size({'width':width,'height':900})
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), width
+            for s in page.locator('#work summary').all():
+                s.click()
+            assert not page.locator('#work details[open]').count()
+            page.evaluate("window.dispatchEvent(new Event('beforeprint'))")
+            assert page.is_visible('#source table')
+            page.evaluate("window.dispatchEvent(new Event('afterprint'))")
+            assert not page.is_visible('#source table')
             print("CPVIA", mode, len(people), len(hits))
         page.evaluate('window.print=()=>window.printed=true')
         page.click('#print')
