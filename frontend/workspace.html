@@ -300,12 +300,19 @@ function requestRun(){
  el('confirm').onclick=()=>{if(!el('confirm').disabled){el('sheet').close();run()}}
 }
 function check(ok){if(!ok)throw Error('Invalid or incomplete Studio receipt. Findings withheld.')}
+function compatibleReceipt(configured,m){
+ if(configured!=='gpt-5.4-mini')return false
+ // Older receipts only identify the alias. A snapshot needs an explicit route.
+ if(!Object.hasOwn(m,'configured_model'))return m.model===configured
+ return m.configured_model===configured&&[configured,'gpt-5.4-mini-2026-03-17'].includes(m.model)
+}
 function verify(x,request){
+ if(x.model)check(compatibleReceipt(status83.model,x.model))
  check(x.correlation_id&&x.scenario===request.scenario&&x.workspace?.view===request.workspace.view&&x.workspace?.context===context&&['HOLD','BLOCK','DRAFT_READY'].includes(x.state)&&Array.isArray(x.trace))
  if(x.state==='BLOCK')check(!x.model&&!Object.keys(x.results||{}).length&&mode==='challenge'&&x.trace.some(e=>e.tool_id==='triallens.protected_action'&&e.status==='DENIED'&&e.decision==='DENY'))
  if(x.state!=='DRAFT_READY'){check(!Object.keys(x.results||{}).length&&!x.followups?.length);return}
  const m=x.model,r=x.results?.[x.scenario]
- check(mode!=='challenge'&&m?.response_id&&m.model===status83.model&&m.usage_event_id&&m.total_tokens>0&&Array.isArray(m.plan)&&m.plan.includes(x.scenario))
+ check(mode!=='challenge'&&m?.response_id&&m.usage_event_id&&m.total_tokens>0&&Array.isArray(m.plan)&&m.plan.includes(x.scenario))
  const allowed=[x.scenario,...(context==='review'?['quality']:[]),...(context!=='focused'?['population']:[])]
  check(new Set(m.plan).size===m.plan.length&&m.plan.every(t=>allowed.includes(t))&&(context!=='review'||m.plan.includes('quality')))
  check(r?.verified===true&&r.view===mode&&Array.isArray(r.groups)&&r.denominator>0&&r.participants>=0&&r.participants<=r.denominator)

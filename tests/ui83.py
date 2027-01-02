@@ -54,7 +54,7 @@ class Fixture:
             print('LOCAL QWEN',reply,flush=True)
         else:reply={'plan':required}
         p=plan_ids(reply,required,optional)
-        return dict(plan=p,model='TEST LAB',response_id='test-only',usage_event_id='test-only',total_tokens=1),None
+        return dict(plan=p,model=reported,configured_model='gpt-5.4-mini',response_id='test-only',usage_event_id='test-only',total_tokens=1),None
 service.Runtime=Fixture
 reqkey,respkey=secrets.token_bytes(32),secrets.token_bytes(32)
 gateway.config=lambda:('https://studio.invalid',reqkey,respkey)
@@ -76,7 +76,8 @@ class Transport:
         yield raw
 gateway.httpx=NS(AsyncClient=Transport,Timeout=lambda *a,**k:None)
 async def main():
-    global bad_receipt
+    global bad_receipt,reported
+    reported="gpt-5.4-mini"
     bad_receipt=False
     async with async_playwright() as p:
         b=await p.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox','--disable-gpu'])
@@ -91,7 +92,7 @@ async def main():
             if req.url=='https://trial.invalid/api/me':
                 return await route.fulfill(json={'org':'test','role':'Analyst','email':'test@example.invalid'})
             if req.url=='https://trial.invalid/api/triallens/stage82/status':
-                return await route.fulfill(json={'configured':True,'workspace_version':83,'published_version':'TEST','model':'TEST LAB'})
+                return await route.fulfill(json={'configured':True,'workspace_version':83,'published_version':'TEST','model':'gpt-5.4-mini'})
             if req.url=='https://trial.invalid/api/triallens/stage82/run':
                 a=req.post_data_json
                 assert a['synthetic_consent'] and a['model_consent'] and 'question' not in a
@@ -152,7 +153,7 @@ async def main():
                 assert await page.inner_text('#dialogtitle')==title
                 assert await page.evaluate("el('sheet').scrollWidth<=el('sheet').clientWidth"),(w,title)
                 if selector=='#agentDetails':
-                    assert 'Received' in await page.inner_text('#body') and 'TEST LAB' in await page.inner_text('#body')
+                    assert 'Received' in await page.inner_text('#body') and 'gpt-5.4-mini' in await page.inner_text('#body')
                 await page.screenshot(path=f'lab-{w}-{title.split()[0]}.png')
                 await page.keyboard.press('Escape')
         await click('#buildBtn')
@@ -212,6 +213,21 @@ async def main():
         await page.fill('#question','How many participants reported headache?')
         x=await run('DRAFT_READY')
         assert x['results']['event_count']['participants']==3
+        reported='gpt-5.4-mini-2026-03-17'
+        await run('DRAFT_READY')
+        await click('#agentDetails')
+        details=await page.inner_text('#body')
+        assert 'Configured model' in details and 'Reported model' in details and reported in details
+        await page.keyboard.press('Escape')
+        assert await page.evaluate("""() => {
+            const a='gpt-5.4-mini', s=a+'-2026-03-17'
+            return compatibleReceipt(a,{model:a}) && !compatibleReceipt(a,{model:s}) &&
+                !compatibleReceipt(a,{model:s,configured_model:'other'}) &&
+                !compatibleReceipt('other',{model:a,configured_model:a})
+        }""")
+        for reported in ('gpt-5.4-mini-2026-03-18','gpt-5.4-nano','gpt-5.4-mini '):
+            assert not await run(None)
+            assert 'No verified result' in await page.inner_text('#result')
         bad_receipt=True
         assert not await run(None)
         assert 'No verified result' in await page.inner_text('#result')
