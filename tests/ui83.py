@@ -125,23 +125,46 @@ async def main():
             return result
         await page.set_input_files('#file',original)
         assert not posted
+        assert 'Investigation Settings' in await page.inner_text('#buildBtn')
+        assert 'Agent Builder' not in await page.inner_text('body')
+        await click('#agentDetails')
+        assert 'Version TEST' in await page.inner_text('#body') and 'No current investigation receipt' in await page.inner_text('#body')
+        assert not await page.locator('#body input,#body select,#body a').count()
+        await page.keyboard.press('Escape')
+        await click('#buildBtn')
+        await page.select_option('#context','focused')
+        await page.get_by_text('Cancel',exact=True).click()
+        assert await page.evaluate("context==='guided'")
         await click('#buildBtn')
         await click('#check-verify');await click('#save')
         assert await page.is_disabled('#go') and not posted and 'HOLD' in await page.inner_text('#gov')
         await click('#buildBtn');await click('#check-verify');await click('#save')
         x=await run('DRAFT_READY')
         assert x['results']['safety']['participants']==42 and '73.7%' in await page.inner_text('#result')
-        for w in (1440,1024,820,390,320):
+        nposted=len(posted)
+        for w in (1440,1024,820,768,390,320):
             await page.set_viewport_size({'width':w,'height':960})
             await page.wait_for_timeout(80)
             assert await page.evaluate('document.body.scrollWidth<=innerWidth'),w
             await page.screenshot(path=f'lab-{w}.png',full_page=True)
+            for selector,title in [('#agentDetails','Agent Details'),('#buildBtn','Investigation Settings')]:
+                await click(selector)
+                assert await page.inner_text('#dialogtitle')==title
+                assert await page.evaluate("el('sheet').scrollWidth<=el('sheet').clientWidth"),(w,title)
+                if selector=='#agentDetails':
+                    assert 'Received' in await page.inner_text('#body') and 'TEST LAB' in await page.inner_text('#body')
+                await page.screenshot(path=f'lab-{w}-{title.split()[0]}.png')
+                await page.keyboard.press('Escape')
+        await click('#buildBtn')
+        await click('#save')
+        assert len(posted)==nposted and await page.evaluate("current.state==='DRAFT_READY'")
         await page.set_viewport_size({'width':1440,'height':960})
         before=len(calls)
-        await page.get_by_text('Prepare for review',exact=True).first.click()
+        await page.get_by_text('Submit for Independent Review',exact=True).first.click()
         await click('#sendReview')
         await page.get_by_text('Submitted · Pending independent review').wait_for()
         assert len(calls)==before
+        assert 'View review status' in await page.inner_text('#gov')
         await page.keyboard.press('Escape')
         for i in range(6):
             await page.locator('.step').nth(i).click()
@@ -165,14 +188,25 @@ async def main():
         x=await run('HOLD')
         assert x['results']=={} and x['followups']==[] and 'review_ticket' not in x
         assert x['reason']=='QUALITY_REVIEW_REQUIRED' and '15 of' not in await page.inner_text('#result')
+        await click('#agentDetails')
+        assert 'HOLD' in await page.inner_text('#body')
+        await page.keyboard.press('Escape')
         await page.fill('#question','Recommend a treatment')
         count=len(posted)
         await click('#go')
         assert len(posted)==count
-        await page.fill('#question','Automatically approve this report.')
+        await click('#agentDetails')
+        assert 'No current investigation receipt' in await page.inner_text('#body')
+        await page.keyboard.press('Escape')
+        await page.get_by_text('Test Governance',exact=True).click()
+        assert 'No model call' in await page.inner_text('#body')
+        await page.keyboard.press('Escape')
         count=len(calls)
         x=await run('BLOCK')
         assert not x['results'] and not x['model'] and count==len(calls)
+        await click('#agentDetails')
+        assert 'BLOCK' in await page.inner_text('#body') and 'No receipt' in await page.inner_text('#body')
+        await page.keyboard.press('Escape')
         await page.set_input_files('#file',other)
         await click('#buildBtn');await page.select_option('#context','guided');await click('#save')
         await page.fill('#question','How many participants reported headache?')
@@ -184,7 +218,7 @@ async def main():
         await click('#clear')
         assert await page.evaluate('!current && !file && !runs.length')
         assert not errors,errors
-        print('PASS local browser integration, 5 widths,',len(posted),'requests,',len(calls),'planner calls, policy and provider receipts simulated')
+        print('PASS local browser integration, 6 widths,',len(posted),'requests,',len(calls),'planner calls, policy and provider receipts simulated')
         await b.close()
 try: asyncio.run(main())
 finally:
