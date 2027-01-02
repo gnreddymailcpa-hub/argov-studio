@@ -1,12 +1,14 @@
 const fs=require('fs'),http=require('http')
+// Set only on the preview frontend process. Never infer this from request headers.
+const judgesPreview=process.env.TL_JUDGES_PREVIEW==='on'
 http.createServer((req,res)=>{
  const path=req.url.split('?')[0].replace(/\/$/,'')
  const redirect=path==='/demo'
- const judges=path==='/judges'
- const welcome=process.env.TL_CPVIA_WELCOME==='on' &&
+ const judges=path==='/judges'||(judgesPreview&&(path===''||path==='/welcome'))
+ const welcome=!judgesPreview && process.env.TL_CPVIA_WELCOME==='on' &&
    (path==='/welcome'||(path===''&&req.headers['sec-fetch-dest']==='iframe'))
  const policy=judges
-   ? "default-src 'none'; connect-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+   ? "default-src 'none'; connect-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors "+(judgesPreview?"https://app.emergent.sh":"'none'")+"; base-uri 'none'; form-action 'none'"
    : welcome
    ? "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors https://app.emergent.sh; base-uri 'none'; form-action 'none'"
    : "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
