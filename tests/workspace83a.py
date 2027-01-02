@@ -14,11 +14,11 @@ require('./server.js')"""
 server=subprocess.Popen(['node','-e',start],cwd=front,env={**os.environ,'TL_CPVIA_WELCOME':'on'},stdout=subprocess.PIPE,text=True)
 try:
     origin='http://127.0.0.1:'+server.stdout.readline().strip()
-    for route in ['/judges','/judges/?from=legacy','/demo','/demo/']:
+    for route in ['/demo','/demo/']:
         with urlopen(origin+route,timeout=4) as r:
             assert r.geturl()==origin+'/workspace' and r.headers['Cache-Control']=='no-store'
             assert 'frame-ancestors' in r.headers['Content-Security-Policy']
-    for path in ('demo','judges'):
+    for path in ('demo',):
         assert 'url=/workspace' in (front/'build'/path/'index.html').read_text()
     assert 'Agent workflow' in (front/'build/workspace.html').read_text()
     assert 'Agent workflow' in urlopen(origin+'/workspace/').read().decode()
@@ -65,8 +65,12 @@ try:
             page.fill('#password','synthetic-test-only')
             role='Analyst'
             page.click('#submit')
-            page.wait_for_selector('#work')
-            assert page.url==origin+'/workspace'
+            if entry.endswith('next=judges'):
+                page.wait_for_selector('#study')
+                assert page.url==origin+'/judges'
+            else:
+                page.wait_for_selector('#work')
+                assert page.url==origin+'/workspace'
         role='Admin'
         goto('/workspace')
         page.wait_for_url(origin+'/admin')
@@ -126,6 +130,8 @@ try:
             page.keyboard.press('Escape')
         enabled=True
         goto('/judges')
+        assert page.is_visible('#study') and page.url==origin+'/judges'
+        goto('/demo')
         page.wait_for_selector('#work')
         assert page.url==origin+'/workspace' and page.is_visible('#buildBtn')
         assert page.is_visible('#advancedLink') and page.is_visible('#session')
