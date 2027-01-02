@@ -178,6 +178,13 @@ tr{break-inside:avoid}
 .hero .prompt{font-size:clamp(19px,1.85vw,26px);font-weight:700;color:#5417b2;margin:24px auto 4px}
 .hero .intro{font-size:clamp(16px,1.4vw,20px);max-width:730px;margin:6px auto 21px;text-wrap:balance}
 #how h2{font-size:28px}
+#how .assurances{font-size:15px;font-weight:600;color:#433676}
+.steps h3{text-wrap:balance}
+.steps p{font-size:clamp(15px,1.26vw,17px);line-height:1.45}
+.steps a:is(:hover,:focus-visible){background:#f8f6ff}
+@media(min-width:961px){.steps a{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0}.steps h3{align-self:start}}
+@media(max-width:540px){.steps{grid-template-columns:1fr}.steps a{padding:16px}.steps h3{margin-top:6px}}
+footer{margin-top:10px}
 #plan{background:linear-gradient(112deg,#18143e,#342073 75%,#462595);border-radius:18px;color:white;padding:22px 26px;margin:0 0 20px}
 #plan h2{font-size:23px}
 #plan .between{flex-wrap:wrap}
@@ -263,15 +270,16 @@ details[open]>summary{margin-bottom:10px}
 <svg class="wave mirror" aria-hidden="true" viewBox="0 0 540 200" preserveAspectRatio="none"><use href="#ribbons"/></svg></div>
 <h2>A governed digital employee for clinical research</h2>
 <p class="prompt">96 event reports. How many people?</p>
-<p class="intro">Watch TrialLens check the CPVIA study, explain the count and show where a human reviewer must decide.</p>
+<p class="intro">Follow each report back to the CPVIA study records. See who counts, why some reports are excluded and where human review is required.</p>
 <a class="button primary" id="start" href="#investigate">Start interactive demo <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h19m-8-8 8 8-8 8"/></svg></a>
 <div class="note"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M8 10V6a4 4 0 018 0"/></svg> No sign-in required</div>
 </section>
 <section class="wide" id="how"><h2>How it works</h2>
-<div class="steps"><a href="#investigate"><div class="between"><b>1</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0018 0V5M3 12a9 3 0 0018 0"/></svg></div><h3>Explore CPVIA</h3><p>Select the supplied Excel file.</p></a>
-<a href="#plan"><div class="between"><b>2</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21V11h4v10zM10 21V7h4v14zM18 21V2h4v19z"/></svg></div><h3>Follow the plan</h3><p>See which checks the agent chose.</p></a>
-<a href="#evidence"><div class="between"><b>3</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22H4V2h10l4 4v4M13 2v5h5M7 10h5M7 14h3M19 19l4 4"/><circle cx="16" cy="16" r="4.5"/></svg></div><h3>Verify the count</h3><p>Trace each report to its source row.</p></a>
-<a href="#governance"><div class="between"><b>4</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v6q1 7 9 10 8-3 9-10V6zM8 12l3 3 5-6"/></svg></div><h3>Review governance</h3><p>See why ARGOV blocked a model release.</p></a></div></section>
+<div class="steps"><a href="#investigate"><div class="between"><b>1</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0018 0V5M3 12a9 3 0 0018 0"/></svg></div><h3>Select the study</h3><p>Choose the supplied CPVIA Excel workbook or use the included extract. Your file stays in your browser.</p></a>
+<a href="#plan"><div class="between"><b>2</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21V11h4v10zM10 21V7h4v14zM18 21V2h4v19z"/></svg></div><h3>Watch TrialLens investigate</h3><p>Choose a clinical question. Run all seven checks or step through them to see findings and timings.</p></a>
+<a href="#evidence"><div class="between"><b>3</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22H4V2h10l4 4v4M13 2v5h5M7 10h5M7 14h3M19 19l4 4"/><circle cx="16" cy="16" r="4.5"/></svg></div><h3>Verify the answer</h3><p>See why 96 reports become 90 qualifying reports involving 42 people. Trace each finding to its source.</p></a>
+<a href="#governance"><div class="between"><b>4</b><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 6v6q1 7 9 10 8-3 9-10V6zM8 12l3 3 5-6"/></svg></div><h3>Review governance and evidence</h3><p>Test how ARGOV blocks automatic approval. Download the evidence for independent review.</p></a></div>
+<p class="assurances">Synthetic study data · Local investigation · Traceable evidence · Independent review</p></section>
 </div>
 <main id="work" hidden>
 <div class="between"><h1 tabindex="-1" id="heading">Investigation workspace</h1>
@@ -286,7 +294,7 @@ details[open]>summary{margin-bottom:10px}
 </div></div>
 <div id="fileStatus" role="status">Waiting for a workbook</div>
 </section>
-<div class="between controls"><h2>2. Choose an investigation</h2><label><input type="checkbox" id="manual"> Step through checks</label></div>
+<div class="between controls"><h2 id="chooseQuestion" tabindex="-1">2. Choose an investigation</h2><label><input type="checkbox" id="manual"> Step through checks</label></div>
 <div class="tools">
 <div class="tabs" id="tabs" role="group" aria-label="Investigation"></div>
 <button class="primary" id="run">Run investigation <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h19m-8-8 8 8-8 8"/></svg></button></div>
@@ -298,7 +306,7 @@ details[open]>summary{margin-bottom:10px}
 <section id="plan" tabindex="-1" hidden></section>
 <div class="grid">
 <article id="guide"><h2>Watch TrialLens work</h2>
-<p>Start with <b>All events</b>. Follow the reports from the event sheet to the participant roster and see why some records are excluded.</p>
+<p>Select your workbook, choose <b>All events</b> and press <b>Run investigation</b> to see the findings and source evidence.</p>
 <p>Turn on <b>Step through checks</b> to pause after each check. You can continue one step at a time or finish the run.</p>
 <small>Everything runs locally with fixed rules. No live model or approval request.</small></article>
 <article id="finding" hidden>
@@ -335,7 +343,7 @@ details[open]>summary{margin-bottom:10px}
 <hr><b>564 tokens · USD 0.00095925</b>
 <p>Both calls reported the configured model, gpt-5.4-mini. An independent Reviewer approved the policy package, including monitored planning and denial of protected actions. Policy approval does not grant release or report approval.</p>
 </dialog>
-<footer>Local calculations &nbsp; · &nbsp; Recorded AI evaluation &nbsp; · &nbsp; No live model calls</footer>
+<footer>Calculations run in your browser. The AI evaluation is historical. No live model calls.</footer>
 <script>
 'use strict'
 // Use only the safety and censoring fields, preserving physical row numbers.
@@ -881,12 +889,13 @@ async function navigate(){
  if(get('audit').open)get('audit').close()
  if(!show&&!get('runtime').hidden){advance('stop');reset()}
  if(show){
-  if(!get('source').children.length&&['plan','evidence'].includes(route)){
-   get('fileStatus').textContent=file?'Run the investigation to inspect these checks.':'Select a workbook, then run the investigation to inspect the evidence.'
+  if(!file&&!get('source').children.length&&['plan','evidence'].includes(route)&&!statusBox.classList.contains('error')){
+   get('fileStatus').textContent=route==='plan'?'Select a workbook first. Then choose a question and run the checks.':'Select a workbook and run an investigation to see the evidence.'
   }
   if(location.hash!=='#'+route)return
   if(route==='plan'||route==='evidence'){const panel=document.querySelector(route==='plan'?'#plan details':'#source details');if(panel)panel.open=true}
-  const target=get(route)&&!get(route).hidden?get(route):get('heading')
+  const pending=file&&['plan','evidence'].includes(route)&&get('finding').hidden
+  const target=pending?get('chooseQuestion'):get(route)&&!get(route).hidden?get(route):get('heading')
   target.focus({preventScroll:true})
   if(route!=='investigate'){target.scrollIntoView({block:'start'});return}
  }

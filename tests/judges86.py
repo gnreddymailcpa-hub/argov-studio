@@ -61,9 +61,25 @@ try:
         assert '564 tokens' in page.inner_text('body')
         page.keyboard.press('Escape')
         page.go_back()
+        cards=page.locator('#how .steps a')
+        assert cards.locator('h3').all_text_contents()==['Select the study','Watch TrialLens investigate','Verify the answer','Review governance and evidence']
+        for index, target in enumerate(['investigate','plan','evidence','governance']):
+            cards.nth(index).click()
+            assert page.url.endswith('#'+target)
+            assert page.is_disabled('#run') and not page.is_visible('#finding')
+            if index in (1,2):
+                assert 'Select a workbook' in page.inner_text('#fileStatus')
+            page.click('.brand')
         page.click('#start')
         assert page.is_disabled('#run') and not page.is_visible('#finding')
         page.click('#sample')
+        page.wait_for_selector('#run:enabled')
+        for index in (1,2):
+            page.click('.brand')
+            cards.nth(index).click()
+            assert page.locator('#chooseQuestion:focus').count()==1
+            assert not page.is_visible('#finding') and not page.is_visible('#runtime')
+            assert page.is_visible('#fileStatus.ready')
         page.click('#run')
         page.wait_for_selector('.metric')
         assert '42 / 57' in page.inner_text('#results')
