@@ -11,7 +11,9 @@ subprocess.run(['node', 'build.js'], cwd=front, check=True)
 source = (front / 'judges.html').read_text()
 workspace = (front / 'workspace.html').read_text()
 engine = workspace[workspace.index('const localSafety='):workspace.index('function localPanel')].strip()
-extra = """roster:a.rows.map(({n,v})=>({row:n,id:v[c[0]],safe:v[c[1]],arm:v[c[2]]})),
+extra = """tte:ts.find(t=>t.name==='ADTTE').rows.map(({n,v})=>({row:n,id:v[0],value:v[1]??''})),
+  digest:ts.digest,
+  roster:a.rows.map(({n,v})=>({row:n,id:v[c[0]],safe:v[c[1]],arm:v[c[2]]})),
   events:b.rows.map(({n,v})=>({row:n,id:v[c[3]],emergent:v[c[4]],term:v[code],serious:v[yes],severity:v[severity]})),
   // Expose only the matching synthetic worksheet fields for the judge table.
   evidence:hits.map(r=>[r.n,r.v[c[3]],r.v[code],r.v[yes],r.v[severity]]),
@@ -59,17 +61,20 @@ try:
         page.go_back()
         page.click('#start')
         page.wait_for_selector('.metric')
-        assert '3 / 12' in page.inner_text('#results')
-        assert page.locator('#keys button').count()==6
-        for n,answer in [(9,'Outside safety population'),(10,'Not treatment-emergent'),(3,'Repeat report'),(2,'Counted once')]:
-            page.click(f'[data-row="{n}"]')
-            assert answer in page.inner_text('#path')
-        assert page.locator('.hyp').count()==3
+        assert '42 / 57' in page.inner_text('#results')
+        assert page.locator('#keys option').count()==96
+        for status in ('Not treatment-emergent','Repeat report','Counted once'):
+            val=page.locator('#keys option',has_text=status).first.get_attribute('value')
+            page.select_option('#keys',val)
+            assert status in page.inner_text('#path')
+        assert '26 people with multiple reports' in page.inner_text('#reasoning')
         page.click('#deny')
         assert 'DENY' in page.inner_text('#decision')
         page.click('#reuse')
         page.wait_for_selector('#comparison p')
-        assert 'Iris · 5 of 20' in page.inner_text('#comparison')
+        assert 'CPVIA revised · 42 of 57' in page.inner_text('#comparison')
+        assert '8 invalid, 0 missing' in page.inner_text('#comparison')
+        assert '5 invalid, 3 missing' in page.inner_text('#comparison')
         with page.expect_download() as trace:
             page.click('#saveTrace')
         log=json.loads(trace.value.path().read_text())
@@ -82,16 +87,16 @@ try:
             assert record['tasks'][0]['id']=='quality' and record['tasks'][-1]['id']=='verify'
         assert log['investigation']['protectedAction']=='DENY'
         assert page.evaluate("""async()=>{
-          const r=await localSafety(file,'event','headache')
-          const invalid=patch=>{try{investigate('Cedar','event',{...r,...patch});return false}catch{return true}}
+          const r=await localSafety(file,'event','diarrhoea')
+          const invalid=patch=>{try{investigate('CPVIA original','event',{...r,...patch});return false}catch{return true}}
           return guard('unrecognised')==='DENY' && invalid({participants:8}) &&
             invalid({roster:r.roster.slice(1)}) && invalid({roster:[...r.roster,r.roster[0]]})
         }""")
         page.click('.brand')
         page.click('a[href="#evidence"]')
         page.wait_for_selector('#evidence')
-        assert page.locator('tbody tr').count()==4
-        for i, name in enumerate(('Cedar', 'Iris')):
+        assert page.locator('tbody tr').count()==90
+        for i, name in enumerate(('CPVIA original', 'CPVIA revised')):
             page.select_option('#study', str(i))
             assert not page.locator('.metric').count() and not page.inner_text('#source')
             with page.expect_download() as download:
@@ -99,19 +104,21 @@ try:
             assert download.value.suggested_filename == name+'.xlsx'
             wb = load_workbook(BytesIO(download.value.path().read_bytes()), data_only=True)
             eligible = {r[0]:r[2] for r in list(wb['ADSL'].values)[1:] if r[1]=='Y'}
-            assert len(eligible) == (12,20)[i]
-            for mode, matches in [('event', lambda r:r[2]=='Headache'), ('overview', lambda r:True),
+            assert len(eligible) == 57
+            for mode, matches in [('event', lambda r:r[2]=='DIARRHOEA'), ('overview', lambda r:True),
                                   ('serious', lambda r:r[3]=='Y'), ('severe', lambda r:r[4]=='SEVERE')]:
                 hits = {j:r[0] for j,r in enumerate(list(wb['ADAE'].values)[1:],2)
                         if r[0] in eligible and r[1]=='Y' and matches(r)}
                 people = set(hits.values())
+                assert len(people)=={'overview':42,'event':14,'serious':21,'severe':21}[mode]
+                assert len(hits)=={'overview':90,'event':20,'serious':23,'severe':23}[mode]
                 page.click('[data-key='+mode+']')
                 assert not page.locator('.metric').count() and not page.inner_text('#source')
                 page.click('#run')
                 page.wait_for_selector('.metric')
                 if not i and mode=='serious':
                     text=page.inner_text('#reasoning')
-                    assert 'Serious only — S02' in text and 'Severe only — S11' in text and 'Both — S08' in text
+                    assert 'Serious only — none' in text and 'Severe only — none' in text
                 assert not page.inner_text('#comparison') and not page.inner_text('#decision')
                 result = page.inner_text('#results')
                 assert f'{len(people)} / {len(eligible)}' in result
