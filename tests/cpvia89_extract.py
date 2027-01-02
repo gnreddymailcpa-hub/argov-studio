@@ -1,4 +1,4 @@
-"""Build the two minimized judges workbooks from the exact CPVIA test fixtures."""
+"""Build the judges extract from the original CPVIA test workbook."""
 from base64 import b64encode
 from hashlib import sha256
 from io import BytesIO
@@ -6,13 +6,12 @@ from pathlib import Path
 import json, re, sys
 from openpyxl import load_workbook, Workbook
 
-pins = ('2d086cb06fa04ec004229c85791890ba540bfd221021192c2d1bf545393ac4fd',
-        'c2424c1bd3f7a7c62b44a431fefa5940d0cea9bf658d738fc8dba96e4048d96e')
+PIN = '2d086cb06fa04ec004229c85791890ba540bfd221021192c2d1bf545393ac4fd'
 
 def extract(path, pin):
     data = Path(path).read_bytes()
     if sha256(data).hexdigest() != pin:
-        raise ValueError('Unexpected CPVIA test input or wrong version order')
+        raise ValueError('Unexpected CPVIA test input')
     source = load_workbook(BytesIO(data), data_only=True)
     book = Workbook()
     book.remove(book.active)
@@ -35,8 +34,8 @@ def extract(path, pin):
     return b64encode(buf.getvalue()).decode()
 
 if __name__ == '__main__':
-    original, revised, target = sys.argv[1:]
-    books = [extract(path, pin) for path,pin in zip((original,revised), pins)]
+    original, target = sys.argv[1:]
+    books = [extract(original, PIN)]
     page = Path(target)
     result, count = re.subn(r'^const books=.*$', 'const books='+json.dumps(books), page.read_text(), flags=re.M)
     if count != 1:

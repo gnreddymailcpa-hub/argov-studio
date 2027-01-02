@@ -2,7 +2,7 @@
 from pathlib import Path
 from io import BytesIO
 from urllib.request import urlopen
-import json, subprocess
+import json, subprocess, hashlib
 from openpyxl import load_workbook
 from playwright.sync_api import sync_playwright
 
@@ -70,21 +70,20 @@ try:
         assert '26 people with multiple reports' in page.inner_text('#reasoning')
         page.click('#deny')
         assert 'DENY' in page.inner_text('#decision')
-        page.click('#reuse')
-        page.wait_for_selector('#comparison p')
-        assert 'CPVIA revised · 42 of 57' in page.inner_text('#comparison')
-        assert '8 invalid, 0 missing' in page.inner_text('#comparison')
-        assert '5 invalid, 3 missing' in page.inner_text('#comparison')
+        assert not page.locator('#study,#reuse,#comparison').count()
+        assert page.evaluate('books.length')==1
+        assert 'revised' not in source.lower()
         with page.expect_download() as trace:
             page.click('#saveTrace')
         log=json.loads(trace.value.path().read_text())
-        for key in ('investigation','comparison'):
-            record=log[key]
-            node_keys={n['key'] for n in record['nodes']}
-            assert len(node_keys)==len(record['nodes'])
-            assert all(u in node_keys and v in node_keys for u,v in record['edges'])
-            assert all(k.startswith(record['study']+'/') for k in node_keys)
-            assert record['tasks'][0]['id']=='quality' and record['tasks'][-1]['id']=='verify'
+        assert set(log)=={'investigation'}
+        assert log['investigation']['quality']=={'total':120,'invalid':8,'missing':0}
+        record=log['investigation']
+        node_keys={n['key'] for n in record['nodes']}
+        assert len(node_keys)==len(record['nodes'])
+        assert all(u in node_keys and v in node_keys for u,v in record['edges'])
+        assert all(k.startswith(record['study']+'/') for k in node_keys)
+        assert record['tasks'][0]['id']=='quality' and record['tasks'][-1]['id']=='verify'
         assert log['investigation']['protectedAction']=='DENY'
         assert page.evaluate("""async()=>{
           const r=await localSafety(file,'event','diarrhoea')
@@ -96,49 +95,47 @@ try:
         page.click('a[href="#evidence"]')
         page.wait_for_selector('#evidence')
         assert page.locator('tbody tr').count()==90
-        for i, name in enumerate(('CPVIA original', 'CPVIA revised')):
-            page.select_option('#study', str(i))
+        with page.expect_download() as download:
+            page.click('#book')
+        assert download.value.suggested_filename == 'CPVIA-original-extract.xlsx'
+        assert hashlib.sha256(download.value.path().read_bytes()).hexdigest()==record['extractSHA256']
+        wb = load_workbook(BytesIO(download.value.path().read_bytes()), data_only=True)
+        eligible = {r[0]:r[2] for r in list(wb['ADSL'].values)[1:] if r[1]=='Y'}
+        assert len(eligible) == 57
+        for mode, matches in [('event', lambda r:r[2]=='DIARRHOEA'), ('overview', lambda r:True),
+                              ('serious', lambda r:r[3]=='Y'), ('severe', lambda r:r[4]=='SEVERE')]:
+            hits = {j:r[0] for j,r in enumerate(list(wb['ADAE'].values)[1:],2)
+                    if r[0] in eligible and r[1]=='Y' and matches(r)}
+            people = set(hits.values())
+            assert len(people)=={'overview':42,'event':14,'serious':21,'severe':21}[mode]
+            assert len(hits)=={'overview':90,'event':20,'serious':23,'severe':23}[mode]
+            page.click('[data-key='+mode+']')
             assert not page.locator('.metric').count() and not page.inner_text('#source')
-            with page.expect_download() as download:
-                page.click('#book')
-            assert download.value.suggested_filename == name+'.xlsx'
-            wb = load_workbook(BytesIO(download.value.path().read_bytes()), data_only=True)
-            eligible = {r[0]:r[2] for r in list(wb['ADSL'].values)[1:] if r[1]=='Y'}
-            assert len(eligible) == 57
-            for mode, matches in [('event', lambda r:r[2]=='DIARRHOEA'), ('overview', lambda r:True),
-                                  ('serious', lambda r:r[3]=='Y'), ('severe', lambda r:r[4]=='SEVERE')]:
-                hits = {j:r[0] for j,r in enumerate(list(wb['ADAE'].values)[1:],2)
-                        if r[0] in eligible and r[1]=='Y' and matches(r)}
-                people = set(hits.values())
-                assert len(people)=={'overview':42,'event':14,'serious':21,'severe':21}[mode]
-                assert len(hits)=={'overview':90,'event':20,'serious':23,'severe':23}[mode]
-                page.click('[data-key='+mode+']')
-                assert not page.locator('.metric').count() and not page.inner_text('#source')
-                page.click('#run')
-                page.wait_for_selector('.metric')
-                if not i and mode=='serious':
-                    text=page.inner_text('#reasoning')
-                    assert 'Serious only — none' in text and 'Severe only — none' in text
-                assert not page.inner_text('#comparison') and not page.inner_text('#decision')
-                result = page.inner_text('#results')
-                assert f'{len(people)} / {len(eligible)}' in result
-                assert f'{len(hits)} qualifying reports · {len(hits)-len(people)} additional' in result
-                for arm in set(eligible.values()):
-                    assert f'{arm} · {sum(eligible[p]==arm for p in people)} of {list(eligible.values()).count(arm)}' in result
-                assert page.locator('tbody td:first-child').all_text_contents()==list(map(str,hits))
-                assert page.locator('tbody td:nth-child(2)').all_text_contents()==list(hits.values())
-                assert page.locator('tbody .repeat').count()==len(hits)-len(people)
-                for width in (1440,1024,820,768,390,320):
-                    page.set_viewport_size({'width':width,'height':900})
-                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), width
-                print(name, mode, len(people), len(hits))
+            page.click('#run')
+            page.wait_for_selector('.metric')
+            if mode=='serious':
+                text=page.inner_text('#reasoning')
+                assert 'Serious only — none' in text and 'Severe only — none' in text
+            assert not page.inner_text('#decision')
+            result = page.inner_text('#results')
+            assert f'{len(people)} / {len(eligible)}' in result
+            assert f'{len(hits)} qualifying reports · {len(hits)-len(people)} additional' in result
+            for arm in set(eligible.values()):
+                assert f'{arm} · {sum(eligible[p]==arm for p in people)} of {list(eligible.values()).count(arm)}' in result
+            assert page.locator('tbody td:first-child').all_text_contents()==list(map(str,hits))
+            assert page.locator('tbody td:nth-child(2)').all_text_contents()==list(hits.values())
+            assert page.locator('tbody .repeat').count()==len(hits)-len(people)
+            for width in (1440,1024,820,768,390,320):
+                page.set_viewport_size({'width':width,'height':900})
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), width
+            print("CPVIA", mode, len(people), len(hits))
         page.evaluate('window.print=()=>window.printed=true')
         page.click('#print')
         assert page.evaluate('window.printed')
         assert calls == [origin+'/judges'] and not errors, (calls,errors)
         assert not page.context.cookies()
         browser.close()
-        print('PASS 2 XLSX, 8 investigations, 48 layout checks, historical evidence, print, one document request')
+        print('PASS 1 XLSX, 4 investigations, 24 layout checks, historical evidence, print, one document request')
 finally:
     proc.terminate()
     proc.wait()

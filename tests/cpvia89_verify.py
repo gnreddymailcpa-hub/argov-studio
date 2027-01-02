@@ -3,9 +3,12 @@ from base64 import b64decode
 from pathlib import Path
 from openpyxl import load_workbook
 import json,sys
+from hashlib import sha256
+from cpvia89_extract import PIN
 
 books=json.loads(next(line[12:] for line in Path('frontend/judges.html').read_text().splitlines() if line.startswith('const books=')))
-assert len(sys.argv)==3 and len(books)==2
+assert len(sys.argv)==2 and len(books)==1
+assert sha256(Path(sys.argv[1]).read_bytes()).hexdigest()==PIN
 for f,encoded in zip(sys.argv[1:],books):
     src=load_workbook(f,data_only=True)
     dst=load_workbook(BytesIO(b64decode(encoded)),data_only=True)
